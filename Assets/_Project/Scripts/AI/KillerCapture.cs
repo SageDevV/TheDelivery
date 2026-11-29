@@ -110,6 +110,9 @@ namespace TheDelivery.AI
                 while (pullOut.IsPlaying)
                     yield return null;
 
+            var shot = GetComponent<KillerCaptureShot>();
+            if (shot != null) yield return shot.Play();
+
             GameOverManager go = gameOver != null ? gameOver : GameOverManager.Instance;
             if (go != null)
                 go.TriggerGameOver(this);

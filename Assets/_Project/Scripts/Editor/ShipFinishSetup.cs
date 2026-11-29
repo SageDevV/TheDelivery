@@ -363,6 +363,7 @@ namespace TheDelivery.EditorTools
                 Vector3? sc = h.name.StartsWith("Engine_Cabinet") ? new Vector3(1.3f, 1.05f, 1.25f) : (Vector3?)null;
                 var model = Child(h, "Model", isContainer ? "ContainerOpen" : "Locker", h.position, h.rotation, meshCollider: true);
                 if (sc.HasValue) model.transform.localScale = sc.Value;
+                ShipHideoutSetup.Dress(h);
                 n++;
             }
             log.AppendLine($"{n} esconderijos com contêiner/armário.");

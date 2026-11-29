@@ -56,6 +56,9 @@ namespace TheDelivery.AI
         // --- API pública ---------------------------------------------------
 
         /// <summary>Transform de destino do player (hidePosition se atribuído, senão este transform).</summary>
+        [SerializeField] private Transform interiorWaypoint;
+        public Transform InteriorWaypoint => interiorWaypoint;
+
         public Transform GetHidePosition() => hidePosition != null ? hidePosition : transform;
 
         public float MaxYawAngle => maxYawAngle;

@@ -25359,6 +25359,8 @@ MonoBehaviour:
   loudEchoSound: {fileID: 8300000, guid: af874f24d83973448b9357e628972615, type: 3}
   hidePrompt: {fileID: 1201535107}
   antagonist: {fileID: 1119212358}
+  captureAttackLoop: {fileID: 8300000, guid: f783f0ab3e96832459f8947407784477, type: 3}
+  captureImpact: {fileID: 8300000, guid: 53c144a426802d64793ccd0ea8a193d0, type: 3}
   antagonistActivationPoint: {fileID: 1020612958}
   deadPhoneDelay: 30
   deadPhoneCheckInterval: 0.25

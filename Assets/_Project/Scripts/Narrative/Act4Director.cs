@@ -160,6 +160,7 @@ namespace TheDelivery.Narrative
 
         [Tooltip("O GameObject do Antagonist real (FSM da Fase 2). Começa desativado, é ativado no ponto de virada.")]
         [SerializeField] private GameObject antagonist;
+        [SerializeField] private AudioClip captureAttackLoop, captureImpact;
         [Tooltip("Posição distante onde o antagonista é ativado (dá tempo de reagir).")]
         [SerializeField] private Transform antagonistActivationPoint;
 
@@ -582,19 +583,29 @@ namespace TheDelivery.Narrative
         protected override bool DeferBeatSwitch => false;
 
         /// <summary>A coroutine de cada beat (ver <see cref="BeatDirector{TBeat}"/>).</summary>
-        protected override IEnumerator CreateBeatRoutine(Act4Beat beat) => beat switch
+        protected override IEnumerator CreateBeatRoutine(Act4Beat beat)
         {
-            Act4Beat.Awakening     => BeatAwakening(),
-            Act4Beat.Investigation => BeatInvestigation(),
-            Act4Beat.Discovery     => BeatDiscovery(),
-            Act4Beat.DeadPhone     => BeatDeadPhone(),
-            Act4Beat.RunToLandline => BeatRunToLandline(),
-            Act4Beat.TheCall       => BeatTheCall(),
-            Act4Beat.FinalHiding   => BeatFinalHiding(),
-            Act4Beat.Death         => BeatDeath(),
-            Act4Beat.Epilogue      => BeatEpilogue(),
-            _ => null,
-        };
+            var capture = antagonist ? antagonist.GetComponentInChildren<KillerCapture>(true) : null;
+            if (capture && !capture.TryGetComponent<KillerCaptureShot>(out _))
+            {
+                var shot = capture.gameObject.AddComponent<KillerCaptureShot>();
+                shot.attackLoop = captureAttackLoop;
+                shot.impact = captureImpact;
+            }
+            return beat switch
+            {
+                Act4Beat.Awakening     => BeatAwakening(),
+                Act4Beat.Investigation => BeatInvestigation(),
+                Act4Beat.Discovery     => BeatDiscovery(),
+                Act4Beat.DeadPhone     => BeatDeadPhone(),
+                Act4Beat.RunToLandline => BeatRunToLandline(),
+                Act4Beat.TheCall       => BeatTheCall(),
+                Act4Beat.FinalHiding   => BeatFinalHiding(),
+                Act4Beat.Death         => BeatDeath(),
+                Act4Beat.Epilogue      => BeatEpilogue(),
+                _ => null,
+            };
+        }
 
         /// <summary>O que roda em paralelo aos beats e precisa morrer em qualquer troca.</summary>
         protected override void OnBeatExit(Act4Beat beat)

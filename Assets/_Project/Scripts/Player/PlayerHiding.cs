@@ -368,6 +368,10 @@ namespace TheDelivery.Player
             isTransitioning = true;
 
             Vector3 startPos = playerController.transform.position;
+            var waypoint = CurrentHideSpot != null ? CurrentHideSpot.InteriorWaypoint : null;
+            Vector3 corner = waypoint != null ? waypoint.position : startPos;
+            float firstLeg = Vector3.Distance(startPos, corner);
+            float pathLength = firstLeg + Vector3.Distance(corner, targetPos);
             float startYaw = NormalizeAngle(playerController.transform.eulerAngles.y);
             float startPitch = NormalizeAngle(cameraHolder.localEulerAngles.x);
 
@@ -377,7 +381,10 @@ namespace TheDelivery.Player
             {
                 t += Time.deltaTime;
                 float k = Mathf.SmoothStep(0f, 1f, t / dur);
-                playerController.transform.position = Vector3.Lerp(startPos, targetPos, k);
+                float distance = k * pathLength;
+                playerController.transform.position = distance < firstLeg
+                    ? Vector3.MoveTowards(startPos, corner, distance)
+                    : Vector3.MoveTowards(corner, targetPos, distance - firstLeg);
                 playerController.transform.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(startYaw, targetYaw, k), 0f);
                 cameraHolder.localRotation = Quaternion.Euler(Mathf.LerpAngle(startPitch, targetPitch, k), 0f, 0f);
                 yield return null;

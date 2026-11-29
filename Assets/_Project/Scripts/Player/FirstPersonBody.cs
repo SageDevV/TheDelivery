@@ -41,6 +41,12 @@ namespace TheDelivery.Player
         private Renderer[] shadowRenderers;
         private float speed;
         private bool shown = true;
+        private Transform locker;
+        private Vector3 standingCenter;
+        private bool measuredStandingPose;
+        private Quaternion bodyRotation, shadowRotation;
+        private Vector3 bodyPosition, shadowPosition;
+        private float bodySpeed, shadowSpeed;
 
         public Animator BodyAnimator => bodyAnimator;
         public Animator ShadowAnimator => shadowAnimator;
@@ -66,11 +72,110 @@ namespace TheDelivery.Player
                 if (a != null) { a.applyRootMotion = false; a.transform.localPosition = new Vector3(0f, 0f, -backOffset); }
         }
 
+        private Animator[] lockerAnimators;
+
+        private void EnterLockerPose()
+        {
+            lockerAnimators ??= new[] { bodyAnimator, shadowAnimator };
+            bodyRotation = bodyAnimator.transform.localRotation;
+            shadowRotation = shadowAnimator.transform.localRotation;
+            bodyPosition = bodyAnimator.transform.localPosition;
+            shadowPosition = shadowAnimator.transform.localPosition;
+            bodySpeed = bodyAnimator.speed;
+            shadowSpeed = shadowAnimator.speed;
+            SetShown(true);
+            foreach (var a in lockerAnimators)
+            {
+                a.SetFloat(SpeedId, 0f);
+                a.SetBool(CrouchId, false);
+                a.Play("Base Layer.Stand", 0, 0f);
+                a.Update(0f);
+                a.speed = 0f;
+                a.enabled = false;
+                StraightenStandingPose(a);
+            }
+            if (measuredStandingPose) return;
+            var baked = new Mesh();
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            Bounds bounds = default;
+            bool first = true;
+            foreach (var renderer in shadowRenderers)
+            {
+                if (!(renderer is SkinnedMeshRenderer skin)) continue;
+                skin.BakeMesh(baked);
+                baked.GetVertices(vertices);
+                var matrix = shadowAnimator.transform.worldToLocalMatrix * skin.localToWorldMatrix;
+                foreach (var vertex in vertices)
+                {
+                    var point = matrix.MultiplyPoint3x4(vertex);
+                    if (first) { bounds = new Bounds(point, Vector3.zero); first = false; }
+                    else bounds.Encapsulate(point);
+                }
+            }
+            Destroy(baked);
+            standingCenter = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            measuredStandingPose = !first;
+        }
+
+        private static void StraightenStandingPose(Animator animator)
+        {
+            var bones = animator.GetComponentsInChildren<Transform>();
+            Transform Bone(string name) => System.Array.Find(bones, t => string.Equals(t.name, name, System.StringComparison.OrdinalIgnoreCase));
+            void Aim(Transform joint, Transform child, Vector3 direction)
+            {
+                if (joint == null || child == null) return;
+                joint.rotation = Quaternion.FromToRotation(child.position - joint.position, direction) * joint.rotation;
+            }
+            foreach (string side in new[] { "Left", "Right" })
+            {
+                var foot = Bone(side + "Foot");
+                if (foot == null) continue;
+                var footRotation = foot.rotation;
+                var knee = Bone(side + "Leg");
+                Aim(Bone(side + "UpLeg"), knee, Vector3.down);
+                Aim(knee, foot, Vector3.down);
+                foot.rotation = footRotation;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (locker == null) return;
+            ReleaseLockerPose();
+            locker = null;
+        }
+
+        private void ReleaseLockerPose()
+        {
+            bodyAnimator.enabled = shadowAnimator.enabled = true;
+            bodyAnimator.speed = bodySpeed;
+            shadowAnimator.speed = shadowSpeed;
+            bodyAnimator.transform.SetLocalPositionAndRotation(bodyPosition, bodyRotation);
+            shadowAnimator.transform.SetLocalPositionAndRotation(shadowPosition, shadowRotation);
+        }
+
         private void Update()
         {
             if (player == null) return;
 
-            bool active = player.CanMove || player.ScriptedMove != Vector2.zero;
+            var hiding = PlayerHiding.Instance;
+            Transform occupiedLocker = null;
+            if (hiding != null && hiding.IsHidden && !hiding.IsCaptured)
+            {
+                var spot = hiding.CurrentHideSpot;
+                var door = spot != null ? spot.transform.parent?.GetComponentInChildren<TheDelivery.Act5.ShipLockerDoor>() : null;
+                if (door != null && door.spot == spot && bodyAnimator != null && shadowAnimator != null) occupiedLocker = door.transform.parent;
+            }
+            bool inLockerTransition = occupiedLocker != null && hiding.IsTransitioning;
+            if (inLockerTransition) occupiedLocker = null;
+            if (locker != occupiedLocker)
+            {
+                if (locker != null) ReleaseLockerPose();
+                locker = occupiedLocker;
+                if (locker != null) EnterLockerPose();
+            }
+            if (locker != null) return;
+            bool active = inLockerTransition || player.CanMove || player.ScriptedMove != Vector2.zero;
             if (active != shown) SetShown(active);
             if (!shown) return;
 
@@ -88,6 +193,17 @@ namespace TheDelivery.Player
         private void LateUpdate()
         {
             if (!shown) return;
+            if (locker != null)
+            {
+                Vector3 floorCenter = locker.TransformPoint(new Vector3(0f, .105f, 0f));
+                foreach (var a in lockerAnimators)
+                {
+                    a.transform.rotation = locker.rotation * (a == bodyAnimator ? bodyRotation : shadowRotation);
+                    a.transform.position += floorCenter - a.transform.TransformPoint(standingCenter);
+                }
+                if (bodyHead != null) bodyHead.localScale = Vector3.one * .0001f;
+                return;
+            }
             // PESCOÇO SOB A CÂMERA: cada animação põe a cabeça num lugar (a corrida inclina para a
             // frente, a parada abre os braços), e com o corpo num ponto fixo a câmera ora ficava
             // na frente do peito, ora atrás das costas. Depois do Animator, o corpo inteiro é

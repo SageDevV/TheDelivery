@@ -118,10 +118,14 @@ namespace TheDelivery.Act5
         /// <summary>+1: a tela é o lado +eixo fino do FBX; −1: o lado −eixo fino. Ajustado olhando a evidência.</summary>
         public static float ScreenSign = 1f;
 
-        private void Update()
+        private void LateUpdate()
         {
             if (cam == null) return;
-            HandleToggle();
+            var hiding = PlayerHiding.Instance;
+            bool stowed = hiding != null && (hiding.IsHidden || hiding.IsTransitioning || hiding.IsCaptured);
+            if (root.gameObject.activeSelf == stowed) root.gameObject.SetActive(!stowed);
+            if (stowed) On = false;
+            else HandleToggle();
             TheDelivery.AI.PlayerLight.On = On && isActiveAndEnabled;
             // balanço ao andar
             bool moving = player != null && player.IsMoving;

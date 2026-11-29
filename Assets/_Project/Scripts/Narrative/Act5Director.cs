@@ -48,6 +48,7 @@ namespace TheDelivery.Narrative
         [Header("O Lenin")]
         [Tooltip("O captor (AntagonistAI). ComeÃ§a desligado; acorda no gerador de nÃºmero huntAtGenerator.")]
         [SerializeField] private GameObject lenin;
+        [SerializeField] private AudioClip captureAttackLoop, captureImpact;
         [SerializeField] private Transform[] leninSpawnPoints;
         [SerializeField] private int huntAtGenerator = 3;
         [SerializeField] private AudioClip huntSting;
@@ -101,6 +102,9 @@ namespace TheDelivery.Narrative
             if (lenin != null)
             {
                 // suspende ANTES de desligar: desligar mata a rotina da patrulha e ela ficaria marcada como ativa
+                var captureShot = lenin.AddComponent<KillerCaptureShot>();
+                captureShot.attackLoop = captureAttackLoop;
+                captureShot.impact = captureImpact;
                 var ai0 = lenin.GetComponent<AntagonistAI>(); if (ai0 != null) ai0.SuspendForDirector();
                 lenin.SetActive(false);
             }
