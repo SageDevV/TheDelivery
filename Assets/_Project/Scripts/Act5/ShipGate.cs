@@ -65,7 +65,19 @@ namespace TheDelivery.Act5
         private IEnumerator OpenRoutine()
         {
             IsOpen = true;
-            if (openClip != null) AudioSource.PlayClipAtPoint(openClip, leaf != null ? leaf.position : transform.position, 1f);
+            if (openClip != null)
+            {
+                var motor = new GameObject("Motor do portão").AddComponent<AudioSource>();
+                motor.transform.SetParent(transform, false);
+                motor.transform.position = leaf != null ? leaf.position : transform.position;
+                motor.spatialBlend = 1f;
+                motor.minDistance = 6f;
+                motor.maxDistance = 95f;
+                motor.rolloffMode = AudioRolloffMode.Linear;
+                motor.clip = openClip;
+                motor.Play();
+                Destroy(motor.gameObject, openClip.length);
+            }
             if (leaf == null) yield break;
             Vector3 a = leaf.localPosition, b = a + Vector3.up * openHeight;
             for (float t = 0f; t < openSeconds; t += Time.deltaTime)

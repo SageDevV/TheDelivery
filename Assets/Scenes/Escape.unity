@@ -101555,6 +101555,79 @@ Transform:
   - {fileID: 426433}
   m_Father: {fileID: 116587964}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &534004568
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1840485023}
+    m_Modifications:
+    - target: {fileID: 463445707232360175, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_Name
+      value: PierToCar
+      objectReference: {fileID: 0}
+    - target: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+--- !u!4 &534004569 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2700875426400731227, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+  m_PrefabInstance: {fileID: 534004568}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &534004570 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 965585287266750331, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+  m_PrefabInstance: {fileID: 534004568}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1116f53d0bed77b4fb455b8489220bad, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Act5.PierExitKillerEncounterController
 --- !u!1 &537208220
 GameObject:
   m_ObjectHideFlags: 0
@@ -242047,6 +242120,7 @@ Transform:
   - {fileID: 1185868151}
   - {fileID: 1713920196}
   - {fileID: 1339382474}
+  - {fileID: 534004569}
   m_Father: {fileID: 1125891692}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1840485024
@@ -254559,6 +254633,7 @@ MonoBehaviour:
   gate: {fileID: 1064267231}
   exitZone: {fileID: 1429754683}
   escapeCar: {fileID: 1339382479}
+  pierEncounter: {fileID: 534004570}
   exitRadius: 2.5
   lenin: {fileID: 78201051}
   leninSpawnPoints:

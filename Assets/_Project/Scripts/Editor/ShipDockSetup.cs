@@ -100,6 +100,7 @@ namespace TheDelivery.EditorTools
                 var col = crate.AddComponent<BoxCollider>();
                 col.center = cargoMesh.bounds.center; col.size = cargoMesh.bounds.size;
             }
+            PrefabUtility.InstantiatePrefab(Asset<GameObject>("Prefabs/Pier/PierToCar.prefab"), dock);
             return BuildCar(dock);
         }
 

@@ -45,7 +45,7 @@ namespace TheDelivery.Act5
         private static readonly Vector3 LeftGrip = new Vector3(-.497f,.818f,.5555f);
         private static readonly Vector3 RightGrip = new Vector3(-.197f,.818f,.5555f);
         private SkinnedMeshRenderer leftSkin, rightSkin;
-        private Transform leftForearm, rightForearm, leftElbowGuide, rightElbowGuide;
+        private DrivingArm leftArm, rightArm;
         private Camera cabinCamera;
         private DriverSeatBelt belt;
         private float previousNearClip;
@@ -59,10 +59,8 @@ namespace TheDelivery.Act5
             belt = new DriverSeatBelt(beltModel, transform, foley, beltDraw, beltLatch);
             leftSkin = leftHand.GetComponentInChildren<SkinnedMeshRenderer>(true);
             rightSkin = rightHand.GetComponentInChildren<SkinnedMeshRenderer>(true);
-            leftForearm = leftSkin.transform.Find("Forearm");
-            rightForearm = rightSkin.transform.Find("Forearm");
-            leftElbowGuide = leftSkin.transform.Find("ElbowGuide");
-            rightElbowGuide = rightSkin.transform.Find("ElbowGuide");
+            leftArm = new DrivingArm(leftSkin.transform);
+            rightArm = new DrivingArm(rightSkin.transform);
             leftSkin.SetBlendShapeWeight(WheelGripShape, 0f);
             rightSkin.SetBlendShapeWeight(WheelGripShape, 0f);
             leftSkin.SetBlendShapeWeight(WireReleaseShape, 0f);
@@ -394,7 +392,7 @@ namespace TheDelivery.Act5
             float roadTime=0f;
             for (; roadTime<.85f; roadTime+=Time.deltaTime)
             {
-                PoseDriver(holder,roadTime,0f);
+                PoseDriver(holder,roadTime,0f,0f);
                 yield return null;
             }
             const float accelerateTime = 6.2f;
@@ -408,14 +406,14 @@ namespace TheDelivery.Act5
                 cruiseSpeed = roadSpeed * throttle;
                 motor.pitch = Mathf.Lerp(.78f,1.12f,throttle);
                 motor.volume = Mathf.Lerp(.48f,.84f,throttle);
-                PoseDriver(holder,roadTime,4f*throttle*(1f-throttle));
+                PoseDriver(holder,roadTime,4f*throttle*(1f-throttle), Ease(t / 1.35f));
                 roadTime+=Time.deltaTime;
                 yield return null;
             }
             cruiseSpeed=roadSpeed;
             for (float t=0f;t<1.1f;t+=Time.deltaTime)
             {
-                PoseDriver(holder,roadTime,0f);
+                PoseDriver(holder,roadTime,0f,1f);
                 roadTime+=Time.deltaTime;
                 yield return null;
             }
@@ -496,10 +494,10 @@ namespace TheDelivery.Act5
                 +Vector3.down*(.032f*Mathf.Sin(Mathf.PI*u));
         }
 
-        private void PoseDriver(Transform head, float time, float acceleration)
+        private void PoseDriver(Transform head, float time, float acceleration, float leanForward)
         {
             float breath=Mathf.Sin(time*1.65f);
-            Vector3 offset=new Vector3(0f,.003f*breath-.007f*acceleration,-.045f-.027f*acceleration);
+            Vector3 offset=new Vector3(0f,.003f*breath-.007f*acceleration,-.045f + .12f*leanForward - .012f*acceleration);
             head.SetPositionAndRotation(transform.TransformPoint(seat.localPosition+offset),
                 transform.rotation*Quaternion.Euler(9f-.95f*acceleration-.19f*breath,0f,0f));
             // Os punhos cedem sob o peso dos braços, girando em torno da seção do aro.
@@ -509,20 +507,46 @@ namespace TheDelivery.Act5
             leftHand.localRotation=steering*Quaternion.AngleAxis(2.6f*acceleration+.35f*breath,tangent)*WheelRotation(-1f);
             rightHand.localRotation=steering*Quaternion.AngleAxis(-1.9f*acceleration-.25f*breath,tangent)*WheelRotation(1f);
             Quaternion undoTurn = transform.rotation * Quaternion.Inverse(steering) * Quaternion.Inverse(transform.rotation);
-            AimForearm(leftForearm, leftElbowGuide, undoTurn);
-            AimForearm(rightForearm, rightElbowGuide, undoTurn);
+            leftArm.Pose(undoTurn, steeringPivot.position);
+            rightArm.Pose(undoTurn, steeringPivot.position);
         }
 
-        private void AimForearm(Transform forearm, Transform elbowGuide, Quaternion undoTurn)
+        private sealed class DrivingArm
         {
-            // Pivot at the anatomical wrist. The elbow can travel as the hand rises,
-            // keeping the sleeve at its authored length through the whole turn.
-            Transform skin = forearm.parent;
-            Vector3 wrist = forearm.position;
-            Vector3 restDirection = undoTurn * (elbowGuide.position - wrist);
-            Vector3 seatedElbow = steeringPivot.position + undoTurn * (elbowGuide.position - steeringPivot.position);
-            Quaternion swing = Quaternion.FromToRotation(restDirection, seatedElbow - wrist);
-            forearm.rotation = swing * undoTurn * skin.rotation;
+            private readonly Transform skin, forearm, upperArm;
+            private readonly Vector3 elbowBind, shoulderBind;
+
+            public DrivingArm(Transform skin)
+            {
+                this.skin = skin;
+                forearm = skin.Find("Forearm");
+                upperArm = skin.Find("UpperArm");
+                elbowBind = upperArm.localPosition;
+                shoulderBind = skin.Find("ShoulderGuide").localPosition;
+            }
+
+            public void Pose(Quaternion undoTurn, Vector3 column)
+            {
+                Vector3 wrist = forearm.position;
+                Vector3 fore = undoTurn * skin.TransformVector(elbowBind - forearm.localPosition);
+                Vector3 upper = undoTurn * skin.TransformVector(shoulderBind - elbowBind);
+                Vector3 restWrist = column + undoTurn * (wrist - column);
+                Vector3 shoulder = restWrist + fore + upper + .18f * (wrist - restWrist);
+                Vector3 reach = shoulder - wrist;
+                Vector3 axis = reach.normalized;
+                float a = fore.magnitude, b = upper.magnitude;
+                // Allow a little shoulder travel before locking or folding the elbow.
+                float distance = Mathf.Clamp(reach.magnitude,
+                    Mathf.Sqrt(a*a + b*b + .52f*a*b), Mathf.Sqrt(a*a + b*b + 1.73f*a*b));
+                shoulder = wrist + axis * distance;
+                float along = (a*a - b*b + distance*distance) / (2f*distance);
+                Vector3 bend = Vector3.ProjectOnPlane(fore, (fore + upper).normalized);
+                bend = Vector3.ProjectOnPlane(bend, axis).normalized;
+                Vector3 elbow = wrist + axis * along + bend * Mathf.Sqrt(Mathf.Max(0f, a*a - along*along));
+                Quaternion rest = undoTurn * skin.rotation;
+                forearm.rotation = Quaternion.FromToRotation(fore, elbow - wrist) * rest;
+                upperArm.SetPositionAndRotation(elbow, Quaternion.FromToRotation(upper, shoulder - elbow) * rest);
+            }
         }
 
         public IEnumerator FadeDeparture(CanvasGroup black)
@@ -575,7 +599,7 @@ namespace TheDelivery.Act5
             distanceAlongRoad += cruiseSpeed * Time.deltaTime;
             // Integrate a smooth rise and fall in the lane-change slope. The tangent drives
             // the chassis and the curvature drives the steering, even at variable frame rates.
-            const float turnIn = 4.5f, unwind = 8.5f, laneOffset = 1.65f;
+            const float turnIn = 6f, unwind = 10f, laneOffset = 1.65f;
             const float peakSlope = 2f * laneOffset / (turnIn + unwind);
             bool entering = distanceAlongRoad < turnIn;
             float length = entering ? turnIn : unwind;

@@ -125,7 +125,10 @@ namespace TheDelivery.EditorTools
                 var gp = dso.FindProperty("generators"); gp.arraySize = gens.Count; for (int i = 0; i < gens.Count; i++) gp.GetArrayElementAtIndex(i).objectReferenceValue = gens[i];
                 dso.FindProperty("gate").objectReferenceValue = gateRef;
                 dso.FindProperty("exitZone").objectReferenceValue = exitZone;
-                dso.FindProperty("escapeCar").objectReferenceValue = ShipDockSetup.Build(R);
+                var car = ShipDockSetup.Build(R);
+                dso.FindProperty("escapeCar").objectReferenceValue = car;
+                dso.FindProperty("pierEncounter").objectReferenceValue =
+                    car.transform.parent.GetComponentInChildren<PierExitKillerEncounterController>();
                 dso.FindProperty("lenin").objectReferenceValue = kid != null ? kid.gameObject : null;
                 var sp = dso.FindProperty("leninSpawnPoints"); sp.arraySize = leninSpawns.Length; for (int i = 0; i < leninSpawns.Length; i++) sp.GetArrayElementAtIndex(i).objectReferenceValue = leninSpawns[i];
                 dso.FindProperty("leninWatchPoint").objectReferenceValue = watch;

@@ -42,6 +42,7 @@ namespace TheDelivery.Narrative
         [SerializeField] private ShipGate gate;
         [SerializeField] private Transform exitZone;
         [SerializeField] private EscapeCar escapeCar;
+        [SerializeField] private PierExitKillerEncounterController pierEncounter;
         [SerializeField] private float exitRadius = 2.5f;
 
         [Header("O Lenin")]
@@ -117,6 +118,7 @@ namespace TheDelivery.Narrative
         }
         private void OnDisable()
         {
+            if (pierEncounter) pierEncounter.Cancel();
             GeneratorStation.Started -= OnGeneratorStarted;
             PuzzleInteractable.Used -= OnPuzzleUsed;
         }
@@ -287,8 +289,12 @@ namespace TheDelivery.Narrative
 
         private IEnumerator BeatPowered()
         {
-            if (gate != null) { gate.SetPowered(running); gate.Open(); }
-            ThoughtSystem.Instance?.ShowImmediate(panelDiscovered ? "O portÃ£o! Agora!" : "Preciso encontrar a saÃ­da.");
+            if (gate != null && !gate.IsOpen)
+            {
+                gate.SetPowered(running);
+                gate.Open();
+                ThoughtSystem.Instance?.ShowImmediate("O portão de saída está abrindo. É por ali!");
+            }
             if (exitZone == null) yield break;
             while (!DirectorUtility.IsWithinRadiusXZ(playerController.transform.position, exitZone.position, exitRadius)
                 && Vector3.Dot(playerController.transform.position - exitZone.position, exitZone.forward) < 0f)
@@ -298,27 +304,10 @@ namespace TheDelivery.Narrative
 
         private IEnumerator BeatExit()
         {
-            var ai = lenin != null ? lenin.GetComponent<AntagonistAI>() : null;
-            if (ai != null) ai.SuspendForDirector();
-            var agent = lenin != null ? lenin.GetComponent<NavMeshAgent>() : null;
-            if (agent != null) agent.enabled = false;
-            bool watchingGate = false;
+            yield return pierEncounter.StartCoroutine(pierEncounter.Play(playerController, lenin, leninWatchPoint, escapeCar.transform));
             escapeCar.Available = true;
-            ThoughtSystem.Instance?.ShowImmediate("Um carro no cais. Preciso chegar atÃ© ele.");
-            while (escapeCar.Driver == null)
-            {
-                var cam = Camera.main;
-                if (!watchingGate && lenin != null && leninWatchPoint != null && cam != null &&
-                    !InCamera(cam, leninWatchPoint.position) && (!lenin.activeSelf || !InCamera(cam, lenin.transform.position)))
-                {
-                    lenin.transform.SetPositionAndRotation(leninWatchPoint.position, leninWatchPoint.rotation);
-                    lenin.SetActive(true);
-                    var anim = lenin.GetComponentInChildren<Animator>();
-                    if (anim != null) { anim.SetFloat("Speed", 0f); anim.SetBool("IsChasing", false); }
-                    watchingGate = true;
-                }
-                yield return null;
-            }
+            ThoughtSystem.Instance?.Show("Um carro no cais. Preciso chegar até ele.");
+            while (escapeCar.Driver == null) yield return null;
 
             yield return escapeCar.Board(playerController, flashlight);
 
@@ -390,12 +379,6 @@ namespace TheDelivery.Narrative
         private static Bounds BodyAt(Vector3 feet) =>
             new Bounds(feet + Vector3.up * 1.15f, spawnBodySize);
 
-        private bool InCamera(Camera cam, Vector3 feet)
-        {
-            GeometryUtility.CalculateFrustumPlanes(cam, viewPlanes);
-            return GeometryUtility.TestPlanesAABB(viewPlanes, BodyAt(feet));
-        }
-
         public AudioClip PrepareHuntCrank(GeneratorStation station)
         {
             if (CurrentBeat != Act5Beat.Explore || running + 1 != huntAtGenerator || huntStation != null ||
@@ -441,8 +424,7 @@ namespace TheDelivery.Narrative
                 && gate != null && gate.CanReadPanel(Camera.main))
             {
                 panelDiscovered = true;
-                if (gate.IsOpen) ThoughtSystem.Instance?.ShowImmediate("O portÃ£o! Agora!");
-                else Think("Cinco luzes no painel do portÃ£o... uma para cada gerador.");
+                if (!gate.IsOpen) Think("Cinco luzes no painel do portÃ£o... uma para cada gerador.");
             }
             if (CurrentBeat != Act5Beat.Hunt && CurrentBeat != Act5Beat.Powered) return;
             PlayHuntDoorAfterDeparture();
