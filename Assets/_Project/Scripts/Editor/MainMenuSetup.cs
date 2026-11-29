@@ -30,6 +30,9 @@ namespace TheDelivery.EditorTools
     [InitializeOnLoad]
     public static class MainMenuSetup
     {
+        private const string FranchiseName = "Static memory";
+        private const string GameTitle = "The Delivery";
+        internal const string MenuHeading = "<size=55%><color=#E9D9B8>" + FranchiseName + "</color></size>\n" + GameTitle;
         private const string ScenePath = "Assets/Scenes/MainMenu.unity";
         private const string PlayerPrefabPath = "Assets/_Project/Prefabs/Player.prefab";
         private const string FontSourceName = "StandUpPrompt";
@@ -165,7 +168,7 @@ namespace TheDelivery.EditorTools
                 Image bg = CreateImage("Background", canvas, Background);
                 Stretch(bg.rectTransform);
 
-                TextMeshProUGUI title = CreateText("Title", canvas, "THE DELIVERY", 110f, TextColor, font);
+                TextMeshProUGUI title = CreateText("Title", canvas, MenuHeading, 110f, TextColor, font);
                 title.characterSpacing = 12f;
                 Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 260f), new Vector2(1400f, 160f));
 
@@ -253,14 +256,12 @@ namespace TheDelivery.EditorTools
 
         private const float ButtonWidth = 460f;
         private const float ButtonHeight = 76f;
+        private const float TitleHeight = 110f;
         private const float ColumnSpacing = 18f;
         private const float LeftMargin = 140f;
 
         /// <summary>
-        /// MENU NO MEIO DA ESQUERDA, TÍTULO DO TAMANHO DE UM BOTÃO. O título vira o
-        /// PRIMEIRO item da coluna de botões: o VerticalLayoutGroup dá a ele a mesma largura
-        /// e o LayoutElement a mesma altura — nenhum número duplicado para sair de sincronia.
-        /// O texto usa auto-size para preencher essa caixa. Idempotente.
+        /// Posiciona a coluna à esquerda e reserva duas linhas para a franquia e o jogo.
         /// </summary>
         private static string ApplyLayout(Transform canvas)
         {
@@ -277,8 +278,8 @@ namespace TheDelivery.EditorTools
             var element = title.GetComponent<LayoutElement>();
             if (element == null)
                 element = title.gameObject.AddComponent<LayoutElement>();
-            element.preferredHeight = ButtonHeight;
-            element.minHeight = ButtonHeight;
+            element.preferredHeight = TitleHeight;
+            element.minHeight = TitleHeight;
 
             var text = title.GetComponent<TextMeshProUGUI>();
             if (text != null)
@@ -297,13 +298,13 @@ namespace TheDelivery.EditorTools
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
             rect.pivot = new Vector2(0f, 0.5f);
             rect.anchoredPosition = new Vector2(LeftMargin, 0f);
-            rect.sizeDelta = new Vector2(ButtonWidth, items * ButtonHeight + (items - 1) * ColumnSpacing);
+            rect.sizeDelta = new Vector2(ButtonWidth, TitleHeight + (items - 1) * (ButtonHeight + ColumnSpacing));
 
             var layout = column.GetComponent<VerticalLayoutGroup>();
             if (layout != null)
                 layout.spacing = ColumnSpacing;
 
-            return $"layout: coluna no meio-esquerda ({items} itens), título {ButtonWidth}x{ButtonHeight}";
+            return $"layout: coluna no meio-esquerda ({items} itens), título {ButtonWidth}x{TitleHeight}";
         }
 
         private static string RelayoutExisting()

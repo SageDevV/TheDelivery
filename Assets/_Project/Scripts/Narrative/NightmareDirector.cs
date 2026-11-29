@@ -82,7 +82,7 @@ namespace TheDelivery.Narrative
         [Header("Referências")]
         [Tooltip("PlayerController travado/liberado ao longo dos beats.")]
         [SerializeField] private PlayerController playerController;
-        [Tooltip("PlayerInteraction do player. Fica DESABILITADO o pesadelo inteiro: não há nada para interagir num sonho conduzido. Opcional.")]
+        [Tooltip("Permite ler os papéis durante a caminhada inicial. Opcional.")]
         [SerializeField] private PlayerInteraction playerInteraction;
         [Tooltip("UI \"Pressione Espaço para levantar\" (se o prefab do player trouxer uma). Garantida desativada. Opcional — e NÃO aponte para o Player.")]
         [SerializeField] private GameObject standUpPrompt;
@@ -1723,6 +1723,9 @@ namespace TheDelivery.Narrative
         /// <summary>O que roda em paralelo aos beats e precisa morrer em qualquer troca.</summary>
         protected override void OnBeatExit(NightmareBeat beat)
         {
+            if (playerInteraction != null)
+                playerInteraction.InteractionEnabled = beat == NightmareBeat.Corridor;
+
             // OS LOOPS SEM EMENDA NÃO SOBREVIVEM A UMA TROCA DE BEAT, e isto precisa ser
             // dito sem condição: o crossfade de cada um é um laço INFINITO em outra
             // coroutine (ver SeamlessLoopRoutine), e parar o beat não para uma coroutine que
@@ -1878,7 +1881,7 @@ namespace TheDelivery.Narrative
         // --- Helpers -------------------------------------------------------
 
         /// <summary>
-        /// Estado de caminhada do sonho: anda e olha, sem interagir com nada, correndo
+        /// Estado de caminhada do sonho: anda e olha, correndo
         /// só quando <paramref name="canRun"/> permite. Chamado no início dos beats em
         /// que a Clear se move — assim pular direto para um deles (debug) nunca a deixa
         /// travada de um beat anterior, nem com a corrida do beat errado.
@@ -1893,11 +1896,6 @@ namespace TheDelivery.Narrative
             playerController.WalkSpeed = dreamWalkSpeed;
             playerController.RunSpeed = chaseRunSpeed;
             playerController.CanRun = canRun;
-
-            // Num sonho conduzido não há nada para pegar nem abrir: a interação fica
-            // desligada o ato inteiro, senão a Clear poderia mexer na cenografia.
-            if (playerInteraction != null)
-                playerInteraction.InteractionEnabled = false;
 
             if (standUpPrompt != null)
                 standUpPrompt.SetActive(false);

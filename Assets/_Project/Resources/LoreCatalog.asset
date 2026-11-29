@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3077bd741eaf494190a7e72651cb9ea6, type: 3}
+  m_Name: LoreCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.LoreCatalog
+  entries:
+  - id: nightmare.despertador
+    act: 6
+    title: "Post-it da prova"
+    body: "Sexta, prova. S\u00e1bado, revisar com a Marina. Pus esse lembrete na porta de casa. Quem colou outro igual no elevador?"
+  - id: nightmare.cartaz
+    act: 6
+    title: "Escrito na margem do cartaz"
+    body: "Levei uma c\u00f3pia para cada andar. Acabei de passar pelo terceiro de novo. Nesta foto ela est\u00e1 olhando para o outro lado."
+  - id: cafeteria.caderno
+    act: 1
+    title: "Caderno da Clear"
+    body: "S\u00e1bado, mesa do fundo. Marina desenha a \u00e1rvore, eu sigo as chamadas. Se der duas respostas diferentes, a gente confere no verso do recibo. Da \u00faltima vez o gar\u00e7om levou a resposta junto com as x\u00edcaras."
+  - id: cafeteria.jornal
+    act: 1
+    title: "Di\u00e1rio do Porto"
+    body: "Helena M. ainda n\u00e3o voltou para o Porto Sereno. Na banca, a irm\u00e3 pediu que guardassem um exemplar de hoje. Foi ela quem escolheu a foto. Disse que nos documentos Helena nunca sa\u00eda sorrindo."
+  - id: road.banca
+    act: 5
+    title: "Bilhete do jornaleiro"
+    body: "Separei os jornais que voc\u00ea pediu. Os de cima molharam quando puxei o toldo. As fotos secas est\u00e3o no pacote de baixo. Pode levar tudo. Amanh\u00e3 a gente acerta."
+  - id: road.cartaz
+    act: 5
+    title: "No cartaz da Rua das Mar\u00e9s"
+    body: "Helena pegava o \u00faltimo \u00f4nibus comigo. Na quinta desci duas paradas antes por causa da chuva. J\u00e1 contei isso tr\u00eas vezes e s\u00f3 agora lembrei do guarda-chuva dela debaixo do meu banco. Deixei na portaria."
+  - id: reception.recado405
+    act: 2
+    title: "Recado do 405"
+    body: "Jorge, obrigada por guardar o guarda-chuva. \u00c9 o dela. Tem um ponto de linha verde no punho, onde eu costurei a al\u00e7a. Pode deixar atr\u00e1s do balc\u00e3o at\u00e9 eu passar. \u2014 L\u00facia"
+  - id: reception.ocorrencias
+    act: 2
+    title: "Livro de visitas"
+    body: "24/11. 19h40, entrega para o 503. 20h05, Marta, 201. Na \u00faltima linha s\u00f3 coube \u201cJ.\u201d e o come\u00e7o da hora, \u201c23:\u201d. A ponta da caneta furou a folha. A marca atravessou at\u00e9 a p\u00e1gina de amanh\u00e3."
+  - id: apartment.lista
+    act: 3
+    title: "Lista de s\u00e1bado"
+    body: "Caf\u00e9, p\u00e3o, pilhas para o r\u00e1dio. Comprar s\u00f3 depois da prova. Marina ainda me deve um almo\u00e7o. Se eu pedir pelo aplicativo outra vez, ela vai dizer que estou pagando para comer na minha pr\u00f3pria mesa."
+  - id: apartment.recadomarina
+    act: 3
+    title: "Para quando chover"
+    body: "Clear, se o \u00f4nibus atrasar, me liga do fixo quando chegar. A janela do meu quarto d\u00e1 para o ponto e eu sempre acabo olhando para ver se voc\u00ea desceu. O n\u00famero continua o mesmo. \u2014 Marina"
+  - id: apartment.canhoto
+    act: 4
+    title: "Via do entregador"
+    body: "PORTO SERENO \u00b7 302. No campo de quem recebeu, o papel ficou em branco. Logo abaixo, a mesma letra mi\u00fada ocupa duas linhas. \u201cA campainha se ouve da cozinha. Do quarto, s\u00f3 quando a casa est\u00e1 quieta.\u201d"
+  - id: escape.maquinas
+    act: 7
+    title: "Livro de m\u00e1quinas"
+    body: "Turno da noite. A \u00e1gua j\u00e1 cobre o primeiro degrau do por\u00e3o. Risquei o n\u00edvel no batente antes de subir. Se a marca sumir at\u00e9 a troca de turno, tragam as botas altas. As minhas ficaram l\u00e1 embaixo."
+  - id: escape.marco
+    act: 7
+    title: "Mar\u00e7o, no alojamento"
+    body: "Tinha um c\u00edrculo em volta da sexta. Ia descer no Porto, cortar o cabelo e buscar minha menina na escola. Quando a \u00e1gua chegou aos arm\u00e1rios, passei o c\u00edrculo para a sexta seguinte. O papel rasgou bem em cima do dia."

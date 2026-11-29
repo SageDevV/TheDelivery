@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using TheDelivery.Interaction;
+using TheDelivery.Narrative;
 using TheDelivery.Player;
 using UnityEngine;
 
@@ -43,7 +44,10 @@ namespace TheDelivery.Act5
             SetLamp(new Color(0.8f, 0.08f, 0.05f));
         }
 
-        public void Interact(PlayerInteraction source) => StartCoroutine(Crank(source != null ? source.GetComponent<PlayerController>() : null));
+        public void Interact(PlayerInteraction source)
+        {
+            if (CanInteract) StartCoroutine(Crank(source != null ? source.GetComponent<PlayerController>() : null));
+        }
 
         /// <summary>Partida por roteiro (demos/depuração).</summary>
         public void StartByScript() { if (CanInteract) StartCoroutine(Crank(FindAnyObjectByType<PlayerController>())); }
@@ -51,18 +55,44 @@ namespace TheDelivery.Act5
         private IEnumerator Crank(PlayerController pc)
         {
             busy = true;
-            if (pc != null) pc.CanMove = false;
-            if (startClip != null) src.PlayOneShot(startClip);
-            // engasga: a lâmpada pisca amarela enquanto o motor tenta pegar
-            for (float t = 0f; t < crankSeconds; t += Time.deltaTime)
+            var director = FindAnyObjectByType<Act5Director>();
+            var stalledStart = director != null ? director.PrepareHuntCrank(this) : null;
+            // Timing of the dropout authored into ShipGeneratorStall, in seconds.
+            const float stallAt = 1.35f, stallDuration = 1.95f;
+            float duration = stalledStart != null ? Mathf.Max(crankSeconds, stallAt) + stallDuration : crankSeconds;
+            var starter = stalledStart != null ? stalledStart : startClip;
+            bool previousLook = pc != null && pc.CanLookOverride;
+            bool lookReleased = false;
+            try
             {
-                SetLamp(Mathf.Repeat(t * 3f, 1f) < 0.5f ? new Color(0.9f, 0.6f, 0.05f) : new Color(0.2f, 0.12f, 0.02f));
-                yield return null;
+                if (pc != null) pc.CanMove = false;
+                if (starter != null) src.PlayOneShot(starter);
+                for (float t = 0f; t < duration; t += Time.deltaTime)
+                {
+                    if (stalledStart != null && !lookReleased && t >= stallAt)
+                    {
+                        lookReleased = true;
+                        if (pc != null) pc.CanLookOverride = true;
+                    }
+                    bool stalled = lookReleased && t < stallAt + stallDuration;
+                    bool flash = !stalled && Mathf.Repeat(t * 3f, 1f) < 0.5f;
+                    SetLamp(flash ? new Color(0.9f, 0.6f, 0.05f) : new Color(0.2f, 0.12f, 0.02f));
+                    yield return null;
+                }
+                Running = true;
             }
-            Running = true; busy = false;
+            finally
+            {
+                busy = false;
+                if (pc != null)
+                {
+                    if (lookReleased) pc.CanLookOverride = previousLook;
+                    pc.CanMove = true;
+                }
+                if (!Running && stalledStart != null && director != null) director.CancelHuntCrank(this);
+            }
             SetLamp(new Color(0.1f, 0.9f, 0.2f));
             if (runLoop != null) { src.clip = runLoop; src.loop = true; src.volume = 0.7f; src.Play(); }
-            if (pc != null) pc.CanMove = true;
             var noise = FindAnyObjectByType<PlayerNoise>();
             if (noise != null) noise.EmitBurst(noiseRadius, 2.5f);
             Started?.Invoke(this);

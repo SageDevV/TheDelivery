@@ -5,6 +5,8 @@
              nervuras, travessas em X, faixa de risco, estêncil), GatePanel (caixa com 5 soquetes e plaqueta) +
              GatePanelLamp, EngineBlock (motor diesel de 6 cilindros), PipeRun (feixe de 3 canos, 6 m, flanges e
              suportes)
+  generator: GeneratorBody (corpo do gerador com UV e atlas próprios). Usa Pillow no Python do Blender.
+             Exportar como GeneratorBody.fbx e GeneratorBody_textures. O LED continua no grupo machines.
   cell     : CellBars (módulo de grade 1 m), CellDoor (porta de grade 1 m, origem na dobradiça), Bucket (balde
              galvanizado com alça), Mattress (colchão manchado), LoosePanel (chapa 60 cm com 4 parafusos, uma quina
              torta), Key (chave antiga), KeyPost (poste de cantoneira com prego)
@@ -112,7 +114,10 @@ def build_machines():
     for k in range(9):                                                                     # grade do radiador
         z = 0.25 + k * 0.08
         box(0.655, 0.675, -0.33, 0.33, z, z + 0.035, M['steel'])
-    cyl(-0.12, 0.0, 1.06, 0.2, 0.9, M['genpaint'], axis='X', verts=28, bevel=0.01)       # tanque
+    tank = cyl(-0.12, 0.0, 1.06, 0.2, 0.9, M['genpaint'], axis='X', verts=28, bevel=0.01)
+    if GROUP == "generator":
+        for face in tank.data.polygons:
+            face.use_smooth = abs(face.normal.x) < 0.999  # reflexo contínuo no barril, tampas planas
     cyl(-0.5, 0.0, 1.26, 0.035, 0.06, M['steel'], verts=12)                                # tampa do tanque
     for x in (-0.5, 0.25):                                                                 # cintas do tanque
         box(x - 0.02, x + 0.02, -0.215, 0.215, 0.86, 1.27, M['steel'])
@@ -125,7 +130,8 @@ def build_machines():
         box(x - 0.003, x + 0.003, -0.468, -0.465, 0.72, 0.76, M['black'])
     for i, x in enumerate((-0.05, 0.05)):                                                  # chaves
         box(x - 0.02, x + 0.02, -0.47, -0.44, 0.58, 0.62, M['black'])
-    K.text("PERIGO", -0.2, -0.442, 0.49, 0.07, M['black'], rot=(math.pi / 2, 0, 0))
+    if GROUP != "generator":  # o atlas dedicado já traz o aviso impresso no painel
+        K.text("PERIGO", -0.2, -0.442, 0.49, 0.07, M['black'], rot=(math.pi / 2, 0, 0))
     # manivela de partida (lado -X)
     cyl(-0.66, 0.1, 0.55, 0.03, 0.12, M['steel'], axis='X', verts=12)
     box(-0.74, -0.71, 0.08, 0.12, 0.38, 0.6, M['steel'])
@@ -142,6 +148,8 @@ def build_machines():
         cyl(-0.45 + 0.052 * math.cos(a), -0.28 + 0.052 * math.sin(a), 1.035, 0.006, 0.1, M['steel'], verts=6)
     torus(-0.45, -0.28, 1.085, 0.052, 0.006, M['steel'], maj=20, mnr=5)
     parts["Generator"] += K.PARTS[s2:]
+    if GROUP == "generator":
+        return group({"GeneratorBody": parts["Generator"]})
     s = len(K.PARTS)
     cyl(-0.45, -0.28, 1.03, 0.042, 0.07, M['glass'], axis='Z', verts=20)                      # lâmpada de status, sobre a base
     parts["GeneratorLamp"] = K.PARTS[s:]
@@ -167,8 +175,6 @@ def build_machines():
         x0 = -W / 2 + 0.16 + k * 0.368
         box(x0, x0 + 0.368, -0.115, -0.105, 0.2, 0.55, M['yellow' if k % 2 == 0 else 'black'])
     rivets([-W / 2 + 0.08, W / 2 - 0.08], -0.13, [0.3 + 0.35 * i for i in range(11)], M['hulldark'])
-    K.text("PORÃO 2", 0, -0.12, 2.5, 0.38, M['stencil'], rot=(math.pi / 2, 0, 0))
-    K.text("NÃO OBSTRUIR", 0, -0.12, 1.5, 0.2, M['stencil'], rot=(math.pi / 2, 0, 0))
     parts["GateLeaf"] = K.PARTS[s:]
 
     # ---------- GatePanel: caixa 1,2 x 0,6 x 0,1 (montada na parede; origem embaixo, no centro)
@@ -683,7 +689,7 @@ def build_crew():
     parts["Bottles"] = K.PARTS[s:]
     return group(parts)
 
-ALL = {"machines": build_machines, "cell": build_cell, "cargo": build_cargo,
+ALL = {"machines": build_machines, "generator": build_machines, "cell": build_cell, "cargo": build_cargo,
        "structure": build_structure, "deck": build_deck, "crew": build_crew}[GROUP]()
 
 # ------------------------------------------------------------------ prévias
@@ -714,7 +720,7 @@ def preview_lineup():
     for o in ALL: o.location = (0, 0, 0)
     bpy.data.objects.remove(cam)
 
-HEROES = {"machines": ["Generator", "GateLeaf", "EngineBlock"], "cell": ["CellDoor", "Bucket", "LoosePanel"],
+HEROES = {"machines": ["Generator", "GateLeaf", "EngineBlock"], "generator": ["GeneratorBody"], "cell": ["CellDoor", "Bucket", "LoosePanel"],
           "cargo": ["ContainerOpen", "Locker", "Crate"],
           "structure": ["BulkheadDoor", "SteelStairs", "BreakerPanel"], "deck": ["LifeRing", "TarpCrate", "ChainPile"],
           "crew": ["MessTable", "RadioDesk", "SignDanger"]}[GROUP]
@@ -760,7 +766,11 @@ bpy.context.view_layer.objects.active = ALL[0]
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 K.unwrap(ALL, margin=0.003)
 bpy.context.scene.cycles.samples = 16
-K.bake_all(ALL, TEX_DIR, size=2048)
+if GROUP == "generator":
+    from generator_finish import bake_generator
+    bake_generator(ALL[0].data, TEX_DIR)
+else:
+    K.bake_all(ALL, TEX_DIR, size=2048)
 K.collapse_materials(ALL, GROUP + "Baked")
 K.export_fbx(OUT_FBX)
 print(f"[build_ship] OK {GROUP}:", OUT_FBX, [(o.name, len(o.data.polygons)) for o in ALL])

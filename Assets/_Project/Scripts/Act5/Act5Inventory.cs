@@ -15,8 +15,14 @@ namespace TheDelivery.Act5
         private static readonly List<(string id, string label)> items = new List<(string, string)>();
         public static event Action Changed;
         public static IReadOnlyList<(string id, string label)> Items => items;
+        public static bool HasHookMaterials => Has("rod") && Has("wire");
 
-        public static bool Has(string id) => items.Exists(i => i.id == id);
+        public static bool Has(string id)
+        {
+            foreach (var item in items)
+                if (item.id == id) return true;
+            return false;
+        }
         public static void Add(string id, string label)
         {
             if (string.IsNullOrEmpty(id) || Has(id)) return;

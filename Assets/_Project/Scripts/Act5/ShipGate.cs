@@ -25,6 +25,22 @@ namespace TheDelivery.Act5
 
         private void Awake() => SetPowered(0);
 
+        public bool CanReadPanel(Camera camera)
+        {
+            if (camera == null || panelLamps == null || panelLamps.Length == 0) return false;
+            var lamp = panelLamps[panelLamps.Length / 2];
+            if (lamp == null || !lamp.enabled || !lamp.gameObject.activeInHierarchy) return false;
+            Vector3 target = lamp.bounds.center;
+            Vector3 offset = target - camera.transform.position;
+            float distance = offset.magnitude;
+            if (distance > 5f) return false;
+            Vector3 view = camera.WorldToViewportPoint(target);
+            if (view.z <= 0f || view.x < 0.15f || view.x > 0.85f || view.y < 0.15f || view.y > 0.85f) return false;
+            // Stop at the face of the lamp, just in front of the panel's own collider.
+            return !Physics.Raycast(camera.transform.position, offset.normalized, Mathf.Max(0f, distance - 0.1f),
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        }
+
         public void SetPowered(int count)
         {
             if (count > lastCount && powerClip != null && panelLamps != null && panelLamps.Length > 0 && panelLamps[0] != null)

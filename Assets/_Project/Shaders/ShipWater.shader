@@ -22,11 +22,11 @@ Shader "TheDelivery/ShipWater"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-        float4 _ShipSlosh; // amplitude and world X of the flooded hold center
+        float4 _ShipSlosh; // amplitude, world X of the flooded hold center, surface slope
         float3 SloshingPosition(float3 positionOS)
         {
             float3 p = TransformObjectToWorld(positionOS);
-            p.y += (p.x - _ShipSlosh.y) * _ShipSlosh.x * 0.0035;
+            p.y += (p.x - _ShipSlosh.y) * _ShipSlosh.z;
             return p;
         }
         ENDHLSL

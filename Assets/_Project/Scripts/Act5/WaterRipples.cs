@@ -16,6 +16,13 @@ namespace TheDelivery.Act5
         private static readonly int WaderId = Shader.PropertyToID("_Wader");
         private static readonly int SloshId = Shader.PropertyToID("_ShipSlosh");
         public float Slosh { get; set; }
+        private float SurfaceSlope => Slosh * 0.0035f;
+
+        public float SurfaceHeightAt(float worldX)
+        {
+            var bounds = rend.bounds;
+            return bounds.max.y + (worldX - bounds.center.x) * SurfaceSlope;
+        }
         private Vector4 wader;
 
         /// <summary>Quem anda na água (a Clear): posição, intensidade 0..1 (0 = parada/fora) e direção do passo.</summary>
@@ -61,7 +68,7 @@ namespace TheDelivery.Act5
             mpb.SetVectorArray(RipplesId, data);
             mpb.SetFloat(NowId, Time.timeSinceLevelLoad);
             mpb.SetVector(WaderId, wader);
-            mpb.SetVector(SloshId, new Vector4(Slosh, rend.bounds.center.x, 0f, 0f));
+            mpb.SetVector(SloshId, new Vector4(Slosh, rend.bounds.center.x, SurfaceSlope, 0f));
             rend.SetPropertyBlock(mpb);
         }
     }

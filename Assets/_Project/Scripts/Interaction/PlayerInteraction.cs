@@ -1,4 +1,6 @@
 using System;
+using TheDelivery.Player;
+using TheDelivery.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -43,11 +45,14 @@ namespace TheDelivery.Interaction
         public event Action<IInteractable> FocusChanged;
 
         private InputAction interactAction;
+        private PlayerController player;
+        private LoreNoteReader reader;
         private Component currentBehaviour; // referência concreta para detectar destruição/desativação
-        private string cachedKeyDisplay = "E";
+        private string cachedKeyDisplay = "F";
 
         private void Awake()
         {
+            player = GetComponentInParent<PlayerController>();
             if (inputActions == null)
             {
                 Debug.LogError("[PlayerInteraction] InputActionAsset não atribuído.", this);
@@ -61,21 +66,31 @@ namespace TheDelivery.Interaction
             InputActionMap map = inputActions.FindActionMap(ActionMapName, throwIfNotFound: true);
             interactAction = map.FindAction(InteractActionName, throwIfNotFound: true);
 
-            // Binding index 0 = teclado (E). Atualiza sozinho se a tecla for remapeada.
+            // Binding index 0 = teclado (F).
             try { cachedKeyDisplay = interactAction.GetBindingDisplayString(0); }
-            catch { cachedKeyDisplay = "E"; }
+            catch { cachedKeyDisplay = "F"; }
         }
 
         private void OnEnable() => interactAction?.Enable();
 
         private void OnDisable()
         {
+            if (reader != null) reader.Close();
+            PressedOnNothing = false;
             interactAction?.Disable();
             ClearFocus();
         }
 
         private void Update()
         {
+            if (reader != null && reader.IsOpen)
+            {
+                PressedOnNothing = false;
+                if (!CanRead || InteractPressedThisFrame() ||
+                    !reader.InReach(playerCamera.transform.position, range + castRadius + 0.15f))
+                    reader.Close();
+                return;
+            }
             if (!InteractionEnabled)
             {
                 PressedOnNothing = false;
@@ -104,6 +119,15 @@ namespace TheDelivery.Interaction
                 // GetComponentInParent: collider pode estar num filho (mesh),
                 // script na raiz do prefab (ex: pivô da porta).
                 found = hit.collider.GetComponentInParent<IInteractable>();
+                if (found is LoreNote)
+                {
+                    // A máscara do foco inclui só Default e Interactable. Uma parede
+                    // de cenário em outra layer também precisa esconder o papel.
+                    Vector3 toPage = hit.point - cam.position;
+                    if (!CanRead || Physics.Raycast(cam.position, toPage, toPage.magnitude - 0.01f,
+                        Physics.DefaultRaycastLayers & ~(1 << gameObject.layer), QueryTriggerInteraction.Ignore))
+                        found = null;
+                }
             }
 
             // Só notifica quando a referência realmente troca (anti-flicker).
@@ -120,6 +144,18 @@ namespace TheDelivery.Interaction
             }
         }
 
+        private bool CanRead => InteractionEnabled && !PauseMenu.IsPaused &&
+            (player == null || player.CanMove) &&
+            (GameOverManager.Instance == null || !GameOverManager.Instance.IsActive);
+
+        internal void ReadNote(LoreNote note)
+        {
+            if (!CanRead) return;
+            if (reader == null) reader = LoreNoteReader.Create(transform);
+            reader.Open(note, GetInteractKeyDisplay());
+            ClearFocus();
+        }
+
         private void ClearFocus()
         {
             if (Current == null)
@@ -132,6 +168,8 @@ namespace TheDelivery.Interaction
 
         /// <summary>String da tecla para a UI montar "[E] Abrir". Atualiza com remapeamento.</summary>
         public string GetInteractKeyDisplay() => cachedKeyDisplay;
+
+        public bool InteractHeld => interactAction != null && interactAction.IsPressed();
 
         /// <summary>
         /// True no frame em que a tecla de interação foi pressionada, INDEPENDENTE de haver

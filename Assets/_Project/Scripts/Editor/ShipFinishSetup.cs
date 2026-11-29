@@ -49,7 +49,7 @@ namespace TheDelivery.EditorTools
             AssetDatabase.Refresh();
             Directory.CreateDirectory(MeshDir);
             meshes = new Dictionary<string, Mesh>(); mats = new Dictionary<string, Material>();
-            foreach (var g in new[] { "Machines", "Cell", "Cargo", "Structure", "Deck", "Crew" }) Load(g);
+            foreach (var g in new[] { "Machines", "GeneratorBody", "Cell", "Cargo", "Structure", "Deck", "Crew" }) Load(g);
             lampMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Ship/Ship_Lamp.mat");
             if (meshes.TryGetValue("GeneratorLamp", out var gl))
             {
@@ -112,6 +112,7 @@ namespace TheDelivery.EditorTools
                     if (wm && wsh) { wm.shader = wsh; wm.SetColor("_BaseColor", new Color(0.06f, 0.07f, 0.065f)); wm.SetFloat("_Smoothness", 0.93f); wm.SetFloat("_RippleSpeed", 0.45f); wm.SetFloat("_RippleLife", 2.8f); EditorUtility.SetDirty(wm); }
                     else log.AppendLine("FALTA shader TheDelivery/ShipWater");
                     if (water.GetComponent<TheDelivery.Act5.WaterRipples>() == null) water.gameObject.AddComponent<TheDelivery.Act5.WaterRipples>();
+                    DressFloodedHold(water.GetComponent<WaterRipples>());
                 }
 
                 FinishDressing(R);
@@ -143,6 +144,32 @@ namespace TheDelivery.EditorTools
         }
 
         // =============================================================================================== carga
+        internal static void DressFloodedHold(WaterRipples water)
+        {
+            var parent = water.transform.parent;
+            if (parent.Find("FloatingBodies") != null) return;
+
+            var poses = AssetDatabase.LoadAllAssetsAtPath($"{ModelDir}/FloatingBodies.fbx")
+                .OfType<Mesh>().ToDictionary(mesh => mesh.name);
+            var group = new GameObject("FloatingBodies");
+            group.transform.SetParent(parent, false);
+            group.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
+            float level = water.GetComponent<Renderer>().bounds.max.y;
+            void Place(string pose, string npc, float x, float z, float yaw, float freeboard)
+            {
+                var body = new GameObject(pose);
+                body.transform.SetParent(group.transform, false);
+                body.transform.SetPositionAndRotation(new Vector3(x, level + freeboard, z), Quaternion.Euler(0, yaw, 0));
+                body.AddComponent<MeshFilter>().sharedMesh = poses[pose];
+                body.AddComponent<MeshRenderer>().sharedMaterial =
+                    AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Project/Models/{npc}/{npc}_Mat.mat");
+                body.AddComponent<FloatingBody>().surface = water;
+            }
+            Place("Deckhand", "NPC5", 11.8f, 3.4f, 58f, 0.012f);
+            Place("Raincoat", "NPC4", 17.2f, 11.7f, -27f, 0.015f);
+            Place("Passenger", "NPC6", 22.1f, 14.4f, 116f, 0.01f);
+        }
+
         private static void Load(string g)
         {
             string path = $"{ModelDir}/{g}.fbx";
@@ -257,7 +284,7 @@ namespace TheDelivery.EditorTools
             {
                 var t = gs.transform;
                 foreach (Transform c in t.Cast<Transform>().ToList()) Object.DestroyImmediate(c.gameObject);   // Body, Tank, StatusLamp
-                var body = Child(t, "Model", "Generator", t.position, t.rotation, collider: false);
+                Child(t, "Model", "GeneratorBody", t.position, t.rotation, collider: false);
                 var lamp = Child(t, "StatusLamp", "GeneratorLamp", t.position, t.rotation, collider: false);
                 lamp.GetComponent<MeshRenderer>().sharedMaterial = lampMat;
                 GameObjectUtility.SetStaticEditorFlags(lamp, 0);
@@ -271,7 +298,7 @@ namespace TheDelivery.EditorTools
                 so.FindProperty("ledLight").objectReferenceValue = ll;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 var bc = t.GetComponent<BoxCollider>();
-                if (bc && meshes.TryGetValue("Generator", out var gm)) { bc.center = gm.bounds.center; bc.size = gm.bounds.size + new Vector3(0.1f, 0f, 0.1f); }
+                if (bc && meshes.TryGetValue("GeneratorBody", out var gm)) { bc.center = gm.bounds.center; bc.size = gm.bounds.size + new Vector3(0.1f, 0f, 0.1f); }
                 n++;
             }
             log.AppendLine($"{n} geradores com o modelo novo.");
@@ -287,6 +314,7 @@ namespace TheDelivery.EditorTools
             if (leaf)
             {
                 Swap(leaf.gameObject, "GateLeaf", new Vector3(27.85f, 0f, -8f), Yaw(-90f));
+                leaf.GetComponent<MeshFilter>().sharedMesh = ShipDockSetup.UnletteredGate(meshes["GateLeaf"]);
                 var bc = leaf.GetComponent<BoxCollider>(); bc.center = new Vector3(0f, 2f, 0f); bc.size = new Vector3(4f, 4f, 0.3f);
                 var ob = leaf.GetComponent<UnityEngine.AI.NavMeshObstacle>();
                 if (ob) { ob.center = new Vector3(0f, 2f, 0f); ob.size = new Vector3(4f, 4f, 0.3f); }
@@ -393,7 +421,6 @@ namespace TheDelivery.EditorTools
                 n++;
             }
             // ---- estrutura
-            P("BulkheadDoor", -17f, 0f, -14f, 90f, 2);                         // saída do bloco das celas para o corredor
             foreach (float x in new[] { 10f, 15f, 20f, 25f }) P("Porthole", x, 2.0f, 19.69f, 180f);
             foreach (float x in new[] { -20f, -12f, -4f }) P("Porthole", x, 3.2f, 19.69f, 180f);
             foreach (float x in new[] { 18f, 23f }) P("Porthole", x, 1.8f, -21.69f, 0f);
@@ -453,7 +480,6 @@ namespace TheDelivery.EditorTools
             P("Clipboard", 13.69f, 1.4f, -4f, 270f);
             P("SignEngine", -4.31f, 2.6f, -14f, 270f);
             P("SignDanger", 3f, 2.6f, -2.32f, 180f);
-            P("SignExit", 27.69f, 2.3f, -11.2f, 270f);
             P("SignHold", -10f, 2.65f, -1.69f, 0f);
             P("SignQuarters", 13.69f, 2.6f, -12f, 270f);
             P("Bottles", 17f, 0f, -7f, 0f);

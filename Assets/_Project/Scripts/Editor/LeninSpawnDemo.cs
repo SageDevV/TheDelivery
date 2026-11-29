@@ -32,14 +32,15 @@ namespace TheDelivery.EditorTools
             var enemy = Object.FindAnyObjectByType<AntagonistAI>(FindObjectsInactive.Include).gameObject;
             // Keep the camera operator alive while filming the approach and the separate gate reveal.
             enemy.GetComponent<KillerCapture>().enabled = false;
-            var marker = GameObject.Find("LeninSpawn_EngineSE").transform;
+            var marker = GameObject.Find("LeninSpawn_CargoNW").transform;
             var station = GameObject.Find("Generator_2").GetComponent<GeneratorStation>();
             var cam = Camera.main;
             var serialized = new SerializedObject(director);
             var points = serialized.FindProperty("leninSpawnPoints");
-            // Only the test instance is constrained to one candidate, as if the others were unavailable.
-            points.arraySize = 1;
+            // While the distant entrance is on screen, the nearby entrance behind Clear must be rejected.
+            points.arraySize = 2;
             points.GetArrayElementAtIndex(0).objectReferenceValue = marker;
+            points.GetArrayElementAtIndex(1).objectReferenceValue = GameObject.Find("LeninSpawn_EngineSE").transform;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             foreach (var id in new[] { "Generator_1", "Generator_3" })
@@ -99,6 +100,8 @@ namespace TheDelivery.EditorTools
             yield return Turn(Quaternion.AngleAxis(115f, Vector3.up) * toward, 1.6f);
             yield return new WaitForSeconds(0.4f);
             Debug.Assert(enemy.activeSelf && enemy.GetComponent<NavMeshAgent>().isOnNavMesh, "Spawn seguro não ocorreu");
+            Debug.Assert(Vector3.ProjectOnPlane(enemy.transform.position - player.transform.position, Vector3.up).magnitude >= 35f,
+                "Lenin apareceu perto demais da Clear");
             Debug.Assert(!GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(cam),
                 new Bounds(enemy.transform.position + Vector3.up, new Vector3(1.8f, 2.3f, 1.8f))));
             Debug.Log("[LeninSpawnDemo] G1/G3 sem Lenin; G2 foi o terceiro. Centro e borda bloqueados; spawn fora de quadro.");
@@ -114,6 +117,7 @@ namespace TheDelivery.EditorTools
             Stand(new Vector3(35f, 0.06f, -8f));
             Look(watch.position + Vector3.up);
             yield return new WaitUntil(() => director.CurrentBeat == Act5Beat.Exit);
+            Look(GameObject.Find("Carro abandonado").transform.position + Vector3.up);
             yield return new WaitForSeconds(3.5f);
             Debug.Assert(enemy.activeSelf && Vector3.Distance(enemy.transform.position, watch.position) < 0.1f,
                 "Lenin não ficou no portão para a revelação final");

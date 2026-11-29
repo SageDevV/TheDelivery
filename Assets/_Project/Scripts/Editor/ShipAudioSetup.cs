@@ -1,6 +1,7 @@
 using System.Linq;
 using TheDelivery.Act5;
 using TheDelivery.AI;
+using TheDelivery.FX;
 using TheDelivery.Interaction;
 using TheDelivery.Narrative;
 using TheDelivery.Player;
@@ -108,7 +109,12 @@ namespace TheDelivery.EditorTools
                 SetArr(dir, "signalClips", new[] { C("ShipDistantSlam"), C("ShipDistantSteps"), C("ShipLeninHumming") }.Where(c => c != null).ToArray());
                 SetArr(dir, "shipFootsteps", Many("ShipClearStep", 8));
                 Set(dir, "flashlightClick", C("PhoneTap_01"));
-                n += 4;
+                Set(dir, "stalledStarter", C("ShipGeneratorStall"));
+                Set(dir, "huntDoor", C("ShipHuntDoor"));
+                if (!dir.TryGetComponent<ChaseMusic>(out var chase)) chase = dir.gameObject.AddComponent<ChaseMusic>();
+                Set(chase, "chaseLoop", C("KillerChaseLoop"));
+                Set(chase, "chaseSting", C("KillerChaseSting"));
+                n += 8;
             }
 
             // passos do Lenin no aço

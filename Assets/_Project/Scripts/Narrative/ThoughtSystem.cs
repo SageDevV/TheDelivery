@@ -128,6 +128,12 @@ namespace TheDelivery.Narrative
             Show(thought);
         }
 
+        public void ShowImmediate(string text)
+        {
+            Interrupt();
+            Show(text);
+        }
+
         // --- Loop de processamento ---------------------------------------
 
         private void EnsureRunning()

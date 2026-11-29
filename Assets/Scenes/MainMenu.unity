@@ -324,7 +324,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
   m_AnchoredPosition: {x: 140, y: 0}
-  m_SizeDelta: {x: 460, y: 500}
+  m_SizeDelta: {x: 460, y: 534}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!114 &89851804
 MonoBehaviour:
@@ -1652,7 +1652,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: THE DELIVERY
+  m_text: "<size=55%><color=#E9D9B8>Static memory</color></size>\nThe Delivery"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8c40640555cef3c46b5a63e25e33213b, type: 2}
   m_sharedMaterial: {fileID: 2571247847741290779, guid: 8c40640555cef3c46b5a63e25e33213b, type: 2}
@@ -1746,9 +1746,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.LayoutElement
   m_IgnoreLayout: 0
   m_MinWidth: -1
-  m_MinHeight: 76
+  m_MinHeight: 110
   m_PreferredWidth: -1
-  m_PreferredHeight: 76
+  m_PreferredHeight: 110
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1

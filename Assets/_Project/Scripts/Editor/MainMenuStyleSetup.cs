@@ -116,7 +116,7 @@ namespace TheDelivery.EditorTools
         {
             var text = title.GetComponent<TextMeshProUGUI>();
             text.font = font;
-            text.text = "THE DELIVERY";
+            text.text = MainMenuSetup.MenuHeading;
             text.color = Ink;
             text.enableAutoSizing = true;
             text.fontSizeMin = 8f;

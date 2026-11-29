@@ -67,6 +67,7 @@ namespace TheDelivery.Core
         // COBRINDO uma troca — o certo — e um preto que sobrou de uma troca que
         // parou no meio.
         private bool transitionRunning;
+        public bool IsTransitioning => transitionRunning;
 
         // PLAY ISOLADO (Editor): ato da cena em que o Play começou direto, sem a Boot. Estático
         // porque é marcado ANTES de o GameManager existir (IsolatedPlayBootstrap).

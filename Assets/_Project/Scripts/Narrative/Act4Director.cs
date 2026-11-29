@@ -464,6 +464,9 @@ namespace TheDelivery.Narrative
             UnsubscribeCaught();
         }
 
+        [Tooltip("Papel deixado na cozinha depois que Clear adormece.")]
+        [SerializeField] private GameObject overnightNote;
+
         private void Start()
         {
             ProximityHeartbeat.Track(shadowFigure);
@@ -599,7 +602,10 @@ namespace TheDelivery.Narrative
             // Entrando em QUALQUER beat do Ato 4 (inclusive por salto de debug): chove.
             // O Ato 3 divide a cena e não liga a chuva — ela é marca da caçada.
             if (beat != Act4Beat.None)
+            {
                 EnsureRain();
+                if (overnightNote != null) overnightNote.SetActive(true);
+            }
 
             // O monitor do Beat 4 roda fora do beatRoutine (em paralelo à caçada).
             // Qualquer transição de beat o cancela para não disparar tarde demais

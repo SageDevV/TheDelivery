@@ -38,14 +38,21 @@ namespace TheDelivery.Act5
 
         public void Interact(PlayerInteraction source)
         {
+            if (!CanInteract) return;
+            var thoughts = ThoughtSystem.Instance;
             if (!string.IsNullOrEmpty(requiredItem) && !Act5Inventory.Has(requiredItem))
             {
-                if (!string.IsNullOrEmpty(lockedThought)) ThoughtSystem.Instance?.Show(lockedThought);
+                if (thoughts != null && !thoughts.IsShowing && !Act5Inventory.HasHookMaterials && !string.IsNullOrEmpty(lockedThought))
+                    thoughts.Show(lockedThought);
                 return;
+            }
+            if (thoughts != null && !string.IsNullOrEmpty(useThought))
+            {
+                if (consumeRequired || !string.IsNullOrEmpty(givesItem)) thoughts.ShowImmediate(useThought);
+                else thoughts.Show(useThought);
             }
             if (consumeRequired) Act5Inventory.Remove(requiredItem);
             if (!string.IsNullOrEmpty(givesItem)) Act5Inventory.Add(givesItem, givesItemLabel);
-            if (!string.IsNullOrEmpty(useThought)) ThoughtSystem.Instance?.Show(useThought);
             if (useClip != null) AudioSource.PlayClipAtPoint(useClip, transform.position, useVolume);
             if (hideOnUse != null) foreach (var g in hideOnUse) if (g != null) g.SetActive(false);
             if (showOnUse != null) foreach (var g in showOnUse) if (g != null) g.SetActive(true);

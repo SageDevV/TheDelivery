@@ -31,7 +31,7 @@ namespace TheDelivery.UI
     ///  - Cursor solto e visível; o estado anterior é restaurado ao resumir.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class PauseMenu : MonoBehaviour
+    public sealed partial class PauseMenu : MonoBehaviour
     {
         /// <summary>Instância única e global.</summary>
         public static PauseMenu Instance { get; private set; }
@@ -129,7 +129,21 @@ namespace TheDelivery.UI
 
         private void Update()
         {
-            if (TogglePressed())
+            var keyboard = Keyboard.current;
+            bool tab = keyboard != null && keyboard.tabKey.wasPressedThisFrame;
+            if (IsPaused && journalPanel != null && journalPanel.activeSelf)
+            {
+                if (tab || TogglePressed())
+                    Resume();
+                else if (keyboard != null)
+                    BrowseJournal(keyboard);
+                return;
+            }
+
+            if (tab && !IsPaused && CanPause && GameSceneInfo.IsGameplayActive &&
+                (GameManager.Instance == null || !GameManager.Instance.IsTransitioning))
+                OpenMenu(journal: true);
+            else if (TogglePressed())
             {
                 if (IsPaused)
                     Resume();
@@ -155,7 +169,9 @@ namespace TheDelivery.UI
         // --- API pública (botões e outros sistemas) ------------------------
 
         /// <summary>Abre o menu e congela o jogo.</summary>
-        public void Pause()
+        public void Pause() => OpenMenu(journal: false);
+
+        private void OpenMenu(bool journal)
         {
             if (IsPaused)
                 return;
@@ -181,6 +197,15 @@ namespace TheDelivery.UI
             // Só quando falta — dois EventSystems ativos geram aviso e disputam o foco.
             ownEventSystem.gameObject.SetActive(EventSystem.current == null);
 
+            pauseColumn.SetActive(!journal);
+            if (journalPanel != null) journalPanel.SetActive(journal);
+            root.SetActive(true);
+            if (journal)
+            {
+                OpenJournal();
+                return;
+            }
+
             bool onShip = FindAnyObjectByType<ShipMotion>() != null;
             motionButton.gameObject.SetActive(onShip);
             if (onShip)
@@ -189,8 +214,6 @@ namespace TheDelivery.UI
                 SetVerticalNavigation(resumeButton, motionButton, titleButton, exitButton);
             }
             else SetVerticalNavigation(resumeButton, titleButton, exitButton);
-
-            root.SetActive(true);
 
             // Foco no Resumir: navegação por teclado/gamepad funciona de cara.
             if (EventSystem.current != null)
@@ -340,6 +363,7 @@ namespace TheDelivery.UI
             }
 
             var column = new GameObject("Column", typeof(RectTransform), typeof(VerticalLayoutGroup)).GetComponent<RectTransform>();
+            pauseColumn = column.gameObject;
             column.SetParent(root.transform, false);
             column.anchorMin = column.anchorMax = new Vector2(0f, 0.5f);
             column.pivot = new Vector2(0f, 0.5f);
