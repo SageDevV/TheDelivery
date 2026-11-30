@@ -20,16 +20,16 @@ namespace TheDelivery.Narrative
         None = 0,
         Wake = 1,        // acorda presa na cela, no fundo do navio
         CellPuzzle = 2,  // a chave do lado de fora: chapa solta (barra), balde (arame), gancho, chave, cela
-        Explore = 3,     // geradores 1 e 2: o Lenin ainda nÃ£o caÃ§a, sÃ³ sinais (passos, porta, cantarolar)
-        Hunt = 4,        // do 3Âº gerador em diante: o Lenin caÃ§a de verdade
-        Powered = 5,     // os 5 geradores: o portÃ£o abre
+        Explore = 3,     // geradores 1 e 2: o Lenin ainda não caça, só sinais (passos, porta, cantarolar)
+        Hunt = 4,        // do 3º gerador em diante: o Lenin caça de verdade
+        Powered = 5,     // os 5 geradores: o portão abre
         Exit = 6         // fuga pelo cais e partida do carro
     }
 
     /// <summary>
-    /// Maestro do Ato 5 â€” O Navio (2026-11-26). A Clear acorda presa num navio naufragado, resolve o puzzle da cela, liga
-    /// 5 geradores espalhados (em qualquer ordem) e sai pelo portÃ£o que eles abrem. O Lenin (o estranho do InterlÃºdio,
-    /// agora o captor) sÃ³ deixa SINAIS nos dois primeiros geradores; no 3Âº ele aparece e caÃ§a. No fim, ela atravessa o cais e foge de carro.
+    /// Maestro do Ato 5 — O Navio (2026-11-26). A Clear acorda presa num navio naufragado, resolve o puzzle da cela, liga
+    /// 5 geradores espalhados (em qualquer ordem) e sai pelo portão que eles abrem. O Lenin (o estranho do Interlúdio,
+    /// agora o captor) só deixa SINAIS nos dois primeiros geradores; no 3º ele aparece e caça. No fim, ela atravessa o cais e foge de carro.
     /// </summary>
     public sealed class Act5Director : BeatDirector<Act5Beat>
     {
@@ -46,7 +46,7 @@ namespace TheDelivery.Narrative
         [SerializeField] private float exitRadius = 2.5f;
 
         [Header("O Lenin")]
-        [Tooltip("O captor (AntagonistAI). ComeÃ§a desligado; acorda no gerador de nÃºmero huntAtGenerator.")]
+        [Tooltip("O captor (AntagonistAI). Começa desligado; acorda no gerador de número huntAtGenerator.")]
         [SerializeField] private GameObject lenin;
         [SerializeField] private AudioClip captureAttackLoop, captureImpact;
         [SerializeField] private Transform[] leninSpawnPoints;
@@ -54,12 +54,12 @@ namespace TheDelivery.Narrative
         [SerializeField] private AudioClip huntSting;
         [SerializeField] private AudioClip stalledStarter;
         [SerializeField] private AudioClip huntDoor;
-        [Tooltip("Afastamento adicional da Clear, em metros, depois que o gerador da caÃ§ada fica verde.")]
+        [Tooltip("Afastamento adicional da Clear, em metros, depois que o gerador da caçada fica verde.")]
         [SerializeField, Min(0.1f)] private float huntDoorDepartureDistance = 3f;
-        [Tooltip("Onde ele fica parado, olhando, no fim (no vÃ£o do portÃ£o).")]
+        [Tooltip("Onde ele fica parado, olhando, no fim (no vão do portão).")]
         [SerializeField] private Transform leninWatchPoint;
 
-        [Header("Sinais (antes da caÃ§ada)")]
+        [Header("Sinais (antes da caçada)")]
         [SerializeField] private AudioClip[] signalClips;
         [SerializeField] private Vector2 signalInterval = new Vector2(22f, 38f);
 
@@ -69,7 +69,7 @@ namespace TheDelivery.Narrative
 
         [Header("Celular (lanterna)")]
         [SerializeField] private GameObject phoneModel;
-        [Tooltip("Passos da Clear no piso de aÃ§o do navio (trocam os do prefab).")]
+        [Tooltip("Passos da Clear no piso de aço do navio (trocam os do prefab).")]
         [SerializeField] private AudioClip[] shipFootsteps;
         [Tooltip("Clique ao ligar/desligar a lanterna (F sem alvo).")]
         [SerializeField] private AudioClip flashlightClick;
@@ -90,13 +90,13 @@ namespace TheDelivery.Narrative
         {
             if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();
             BuildOverlay();
-            // a ÃšNICA luz que ela carrega: a lanterna do celular, na mÃ£o direita
+            // a ÚNICA luz que ela carrega: a lanterna do celular, na mão direita
             if (Camera.main != null) flashlight = PhoneFlashlight.Create(Camera.main, phoneModel, playerController, flashlightClick);
             if (shipFootsteps != null && shipFootsteps.Length > 0 && playerController != null) playerController.SetFootstepSurface(shipFootsteps);
-            // noite fechada: sem cÃ©u (a cena nÃ£o tem skybox) o fundo Ã© a cor da nÃ©voa, nÃ£o o azul padrÃ£o da cÃ¢mera
+            // noite fechada: sem céu (a cena não tem skybox) o fundo é a cor da névoa, não o azul padrão da câmera
             var cam = Camera.main;
             if (cam != null) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = RenderSettings.fogColor; }
-            // o aviso 'Aperte espaÃ§o para levantar' (do Ato 4) vem ligado no prefab do Player: aqui ele nÃ£o existe
+            // o aviso 'Aperte espaço para levantar' (do Ato 4) vem ligado no prefab do Player: aqui ele não existe
             foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (t.name == "StandUpPrompt") t.gameObject.SetActive(false);
             if (lenin != null)
@@ -140,9 +140,9 @@ namespace TheDelivery.Narrative
 
         // ------------------------------------------------------------------ beats
         /// <summary>
-        /// O DESPERTAR (2026-11-26): ela estÃ¡ caÃ­da de lado no chÃ£o da cela, atordoada. As pÃ¡lpebras abrem com esforÃ§o,
-        /// a visÃ£o inclinada balanÃ§a, a lanterna do celular caÃ­da rente ao chÃ£o. Ela se apoia, senta e levanta, erguendo o
-        /// celular na mÃ£o atÃ© a posiÃ§Ã£o de sempre. SÃ³ entÃ£o anda.
+        /// O DESPERTAR (2026-11-26): ela está caída de lado no chão da cela, atordoada. As pálpebras abrem com esforço,
+        /// a visão inclinada balança, a lanterna do celular caída rente ao chão. Ela se apoia, senta e levanta, erguendo o
+        /// celular na mão até a posição de sempre. Só então anda.
         /// </summary>
         private IEnumerator BeatWake()
         {
@@ -150,7 +150,7 @@ namespace TheDelivery.Narrative
             Transform cam = playerController.CameraHolder;
             float eye = playerController.EyeHeight;
             if (flashlight != null) flashlight.Raise = 0f;
-            // caÃ­da de lado, a cabeÃ§a no aÃ§o, olhando para as grades
+            // caída de lado, a cabeça no aço, olhando para as grades
             Vector3 lyingPos = new Vector3(0.05f, 0.2f, 0f); Quaternion lyingRot = Quaternion.Euler(4f, -8f, 78f);
             Vector3 sitPos = new Vector3(0f, 0.85f, -0.1f); Quaternion sitRot = Quaternion.Euler(22f, 6f, 8f);
             Vector3 standPos = new Vector3(0f, eye, 0f); Quaternion standRot = Quaternion.Euler(6f, 0f, 0f);
@@ -158,7 +158,7 @@ namespace TheDelivery.Narrative
             SetLids(1f);
             black.alpha = 1f;
             yield return new WaitForSeconds(wakeBlack * 0.6f);
-            black.alpha = 0f;                                         // daqui em diante, quem fecha a vista sÃ£o as pÃ¡lpebras
+            black.alpha = 0f;                                         // daqui em diante, quem fecha a vista são as pálpebras
 
             IEnumerator Lid(float from, float to, float dur, bool falling)
             {
@@ -184,7 +184,7 @@ namespace TheDelivery.Narrative
                 if (flashlight != null) flashlight.Raise = raise1;
             }
 
-            // os olhos abrem com esforÃ§o: abre um pouco, pesa, fecha, abre de novo
+            // os olhos abrem com esforço: abre um pouco, pesa, fecha, abre de novo
             yield return Lid(1f, 0.55f, 1.6f, false);
             yield return new WaitForSeconds(0.7f);
             yield return Lid(0.55f, 1f, 0.5f, true);
@@ -196,9 +196,9 @@ namespace TheDelivery.Narrative
             yield return Lid(0.7f, 0f, 1.2f, false);
             yield return WaitThought();
 
-            // apoia o corpo e senta (zonza: a cabeÃ§a pende um pouco para a frente)
+            // apoia o corpo e senta (zonza: a cabeça pende um pouco para a frente)
             yield return Move(cam != null ? cam.localPosition : lyingPos, cam != null ? cam.localRotation : lyingRot, sitPos, sitRot, 2.2f, 0f, 0.35f);
-            Think("Isso balanÃ§a... Ã© um navio?");
+            Think("Isso balança... é um navio?");
             yield return new WaitForSeconds(1.4f);
             yield return Lid(0f, 0.6f, 0.25f, true);                  // uma tontura
             yield return Lid(0.6f, 0f, 0.6f, false);
@@ -209,12 +209,12 @@ namespace TheDelivery.Narrative
             playerController.SyncCameraState(6f, eye);
             SetLids(0f);
             playerController.CanMove = true;
-            Think("Estou trancada. A chave... estÃ¡ ali fora.");
+            Think("Estou trancada. A chave... está ali fora.");
             yield return WaitThought();
             AdvanceToBeat(Act5Beat.CellPuzzle);
         }
 
-        // pÃ¡lpebras (0 = aberto, 1 = fechado), como no Ato 4
+        // pálpebras (0 = aberto, 1 = fechado), como no Ato 4
         private Canvas lidsCanvas; private RectTransform upperLid, lowerLid;
         private void SetLids(float closed)
         {
@@ -287,7 +287,7 @@ namespace TheDelivery.Narrative
                 if (sting == null) yield break;
                 yield return new WaitForSeconds(0.6f);
             }
-            ThoughtSystem.Instance?.ShowImmediate("Ele estÃ¡ aqui.");
+            ThoughtSystem.Instance?.ShowImmediate("Ele está aqui.");
             while (running < (generators != null ? generators.Length : 5)) yield return null;
         }
 
@@ -428,7 +428,7 @@ namespace TheDelivery.Narrative
                 && gate != null && gate.CanReadPanel(Camera.main))
             {
                 panelDiscovered = true;
-                if (!gate.IsOpen) Think("Cinco luzes no painel do portÃ£o... uma para cada gerador.");
+                if (!gate.IsOpen) Think("Cinco luzes no painel do portão... uma para cada gerador.");
             }
             if (CurrentBeat != Act5Beat.Hunt && CurrentBeat != Act5Beat.Powered) return;
             PlayHuntDoorAfterDeparture();
@@ -453,7 +453,7 @@ namespace TheDelivery.Narrative
             var ai = lenin.GetComponent<AntagonistAI>();
             if (huntDoorTriggerRadius.HasValue) huntDoorPoint = best;
             if (ai != null) ai.InvestigateFromDirector(generatorNoisePosition ?? playerController.transform.position);
-            Debug.Log($"[Act5Director] O Lenin acordou em {best.name} â€” a caÃ§ada comeÃ§ou.");
+            Debug.Log($"[Act5Director] O Lenin acordou em {best.name} — a caçada começou.");
         }
 
         private Transform SelectSpawn(Camera cam, NavMeshAgent agent, bool forCue, out Vector3 placement)
@@ -504,7 +504,7 @@ namespace TheDelivery.Narrative
             }
         }
 
-        /// <summary>Um sinal dele, LONGE: passos, uma porta batendo, o cantarolar â€” de um ponto a 15â€“25 m dela.</summary>
+        /// <summary>Um sinal dele, LONGE: passos, uma porta batendo, o cantarolar — de um ponto a 15–25 m dela.</summary>
         private void PlaySignalFar()
         {
             if (huntStation != null || signalClips == null || signalClips.Length == 0 || signalSource == null) return;

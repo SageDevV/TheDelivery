@@ -219,6 +219,19 @@ namespace TheDelivery.EditorTools
         private static Quaternion Yaw(float deg) => Quaternion.Euler(0f, deg, 0f);
 
         // =============================================================================================== cela
+        internal static void ApplyCellProps(Transform cell)
+        {
+            foreach (var name in new[] { "Bucket", "LoosePanel", "Key", "Mattress" })
+            {
+                string path = $"Assets/_Project/Models/Ship/CellProps/{name}/{name}";
+                var mesh = AssetDatabase.LoadAllAssetsAtPath(path + ".fbx").OfType<Mesh>().Single();
+                var material = AssetDatabase.LoadAssetAtPath<Material>(path + ".mat");
+                if (!material) throw new System.InvalidOperationException("Missing cell prop material: " + path);
+                var prop = cell.Find(name);
+                prop.GetComponent<MeshFilter>().sharedMesh = mesh;
+                prop.GetComponent<MeshRenderer>().sharedMaterial = material;
+            }
+        }
         private static void FinishCell(Transform g)
         {
             if (g == null) return;
@@ -272,6 +285,7 @@ namespace TheDelivery.EditorTools
             Reach(bucket, new Vector3(0f, 0.5f, 0f), new Vector3(0.55f, 1.0f, 0.55f));
             Reach(mat, new Vector3(0f, 0.4f, 0f), new Vector3(1.9f, 0.8f, 0.9f));
             Reach(panel, new Vector3(0f, 0.3f, 0.25f), new Vector3(0.7f, 0.8f, 0.5f));
+            ApplyCellProps(g);
             log.AppendLine("Cela: grades, porta, chave, poste, colchão, balde e chapa.");
         }
 

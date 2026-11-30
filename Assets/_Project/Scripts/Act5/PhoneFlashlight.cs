@@ -5,11 +5,7 @@ using UnityEngine.Rendering;
 namespace TheDelivery.Act5
 {
     /// <summary>
-    /// A LANTERNA DO CELULAR (Ato 5, 2026-11-26: "o celular dela deve ser um meio para iluminar o ambiente... as únicas
-    /// fontes de iluminação devem ser o celular dela e os leds"). O aparelho (Cellphone.fbx) fica visível na frente da
-    /// câmera, embaixo à direita, como os itens segurados (sacola, hambúrguer) — sem mão (pedido do usuário).
-    /// A lanterna é um Spot que sai do topo do celular e segue o olhar com um leve atraso; a tela dá um brilho frio fraco
-    /// . Criado em tempo de jogo pelo Act5Director (o Player.prefab não muda).
+    /// Lanterna do celular e luz azul de orientação próxima à Clear no Ato 5.
     /// </summary>
     public sealed class PhoneFlashlight : MonoBehaviour
     {
@@ -22,7 +18,8 @@ namespace TheDelivery.Act5
         [SerializeField] private float beamAngle = 62f;
 
         private Transform cam, root, beamPivot;
-        private Light beam, glow;
+        private Light beam, glow, orientationLight;
+        private Camera gameplayCamera;
         private PlayerController player;
         private TheDelivery.Interaction.PlayerInteraction interaction;
         private AudioClip toggleClip;
@@ -65,6 +62,15 @@ namespace TheDelivery.Act5
         private void Build(Transform camera, GameObject phonePrefab, PlayerController pc)
         {
             cam = camera; player = pc;
+            gameplayCamera = camera.GetComponent<Camera>();
+            orientationLight = new GameObject("OrientationLight").AddComponent<Light>();
+            orientationLight.transform.SetParent(transform, false);
+            orientationLight.type = LightType.Point;
+            orientationLight.color = new Color(.34f, .52f, .85f);
+            orientationLight.range = 30f;
+            orientationLight.intensity = .48f;
+            orientationLight.shadows = LightShadows.None;
+            orientationLight.enabled = false;
             root = new GameObject("HeldPhone").transform;
             root.SetParent(transform, false);
             root.localPosition = holdPosition; root.localRotation = Quaternion.Euler(holdEuler);
@@ -101,6 +107,7 @@ namespace TheDelivery.Act5
             beamPivot = new GameObject("Flashlight").transform;
             beamPivot.SetParent(transform, false);
             beam = beamPivot.gameObject.AddComponent<Light>();
+            beam.enabled = false;
             beam.type = LightType.Spot; beam.color = new Color(1f, 0.96f, 0.88f);
             beam.intensity = beamIntensity; beam.range = beamRange; beam.spotAngle = beamAngle; beam.innerSpotAngle = beamAngle * 0.45f;
             beam.shadows = LightShadows.Soft; beam.shadowStrength = 0.95f; beam.shadowNearPlane = 0.2f;
@@ -127,6 +134,8 @@ namespace TheDelivery.Act5
             if (stowed) On = false;
             else HandleToggle();
             TheDelivery.AI.PlayerLight.On = On && isActiveAndEnabled;
+            orientationLight.enabled = !On && gameplayCamera.isActiveAndEnabled;
+            orientationLight.transform.position = cam.position - Vector3.up * .4f;
             // balanço ao andar
             bool moving = player != null && player.IsMoving;
             bob += Time.deltaTime * (moving ? 7.5f : 1.2f);
@@ -141,7 +150,11 @@ namespace TheDelivery.Act5
             beamPivot.rotation = beamRot;
         }
 
-        private void OnDisable() => TheDelivery.AI.PlayerLight.On = false;
+        private void OnDisable()
+        {
+            TheDelivery.AI.PlayerLight.On = false;
+            if (orientationLight) orientationLight.enabled = false;
+        }
 
         private static Bounds LocalBounds(Transform root, Renderer[] rs)
         {
