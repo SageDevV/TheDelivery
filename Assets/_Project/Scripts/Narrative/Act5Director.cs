@@ -73,6 +73,8 @@ namespace TheDelivery.Narrative
         [SerializeField] private AudioClip[] shipFootsteps;
         [Tooltip("Clique ao ligar/desligar a lanterna (F sem alvo).")]
         [SerializeField] private AudioClip flashlightClick;
+        [Tooltip("Chiados curtos de mau contato da lanterna com bateria fraca (falhas intermitentes).")]
+        [SerializeField] private AudioClip[] flashlightFlicker;
         private PhoneFlashlight flashlight;
 
         private CanvasGroup black;
@@ -91,7 +93,7 @@ namespace TheDelivery.Narrative
             if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();
             BuildOverlay();
             // a ÚNICA luz que ela carrega: a lanterna do celular, na mão direita
-            if (Camera.main != null) flashlight = PhoneFlashlight.Create(Camera.main, phoneModel, playerController, flashlightClick);
+            if (Camera.main != null) flashlight = PhoneFlashlight.Create(Camera.main, phoneModel, playerController, flashlightClick, flashlightFlicker);
             if (shipFootsteps != null && shipFootsteps.Length > 0 && playerController != null) playerController.SetFootstepSurface(shipFootsteps);
             // noite fechada: sem céu (a cena não tem skybox) o fundo é a cor da névoa, não o azul padrão da câmera
             var cam = Camera.main;
@@ -318,11 +320,10 @@ namespace TheDelivery.Narrative
             yield return escapeCar.StartAndDrive(endText);
             yield return escapeCar.FadeDeparture(black);
             if (GameManager.Instance != null) SaveManager.CompleteAct(GameAct.ActEscape);
-            endText.text = "Fim do Ato 5";
-            for (float t = 0f; t < 1.5f; t += Time.deltaTime) { endText.alpha = t / 1.5f; yield return null; }
-            yield return new WaitForSeconds(3f);
-            if (GameManager.Instance != null) GameManager.Instance.ReturnToMainMenu();
-            else SceneManager.LoadScene(GameScene.MainMenu.ToString());
+            // 2026-12-01: a fuga continua na ESTRADA (Ato 6) — o mesmo carro, já andando, sem voltar ao menu.
+            yield return new WaitForSeconds(1.2f);
+            if (GameManager.Instance != null) GameManager.Instance.GoToAct(GameAct.ActHighway, GameScene.Highway);
+            else SceneManager.LoadScene(GameScene.Highway.ToString());
         }
 
         // ------------------------------------------------------------------ eventos

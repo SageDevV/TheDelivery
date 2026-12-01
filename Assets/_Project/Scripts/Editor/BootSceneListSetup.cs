@@ -41,8 +41,13 @@ namespace TheDelivery.EditorTools
             GameScene.Road,        // ActJourney
             GameScene.Reception,   // Act2
             GameScene.Apartment,   // Act3 e Act4
-            GameScene.Escape       // ActEscape
+            GameScene.Escape,      // ActEscape
+            GameScene.Highway      // ActHighway (Ato 6)
         };
+
+        /// <summary>Sem janela (scripts de montagem não podem travar o editor num diálogo).</summary>
+        public static void RunSilent() { silent = true; try { Run(); } finally { silent = false; } }
+        private static bool silent;
 
         [MenuItem("Tools/The Delivery/Boot - Registrar as cenas do fluxo (Build Settings)")]
         private static void Run()
@@ -73,7 +78,7 @@ namespace TheDelivery.EditorTools
                                "\n\nO nome do arquivo tem que bater com o valor em GameScene — é por ele que o " +
                                "GameManager carrega. Nada foi alterado.";
                 Debug.LogError("[BootSceneListSetup] " + warning.Replace("\n\n", " ").Replace("\n", ", "));
-                EditorUtility.DisplayDialog("Cenas do fluxo", warning, "Ok");
+                if (!silent) EditorUtility.DisplayDialog("Cenas do fluxo", warning, "Ok");
                 return;
             }
 
@@ -81,7 +86,7 @@ namespace TheDelivery.EditorTools
             {
                 Debug.Log("[BootSceneListSetup] A lista do Build Settings já está na ordem do fluxo, tudo habilitado. " +
                           "Nada a fazer.");
-                EditorUtility.DisplayDialog("Cenas do fluxo",
+                if (!silent) EditorUtility.DisplayDialog("Cenas do fluxo",
                                             "A lista do Build Settings já está certa:\n\n" + report + "\nNada a fazer.",
                                             "Ok");
                 return;
@@ -90,7 +95,7 @@ namespace TheDelivery.EditorTools
             EditorBuildSettings.scenes = scenes.ToArray();
 
             Debug.Log("[BootSceneListSetup] Build Settings atualizado com as cenas do fluxo:\n" + report);
-            EditorUtility.DisplayDialog("Cenas do fluxo",
+            if (!silent) EditorUtility.DisplayDialog("Cenas do fluxo",
                                         "Build Settings atualizado. A lista agora é:\n\n" + report +
                                         "\nA Boot está no índice 0, que é a cena que sobe no Play do build.",
                                         "Ok");

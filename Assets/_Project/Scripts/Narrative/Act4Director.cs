@@ -91,7 +91,9 @@ namespace TheDelivery.Narrative
         [Tooltip("Altura local da câmera deitada (altura do travesseiro).")]
         [SerializeField] private float lyingCameraHeight = 0.5f;
         [Tooltip("Altura local da câmera em pé ao fim da transição. Ideal ~ standEyeHeight do PlayerController.")]
-        [SerializeField] private float standingCameraHeight = 1.6f;
+        [SerializeField] private float standingCameraHeight = 1.45f;
+        /// <summary>Altura dos olhos em pé: a do PlayerController (fonte única); o campo só vale sem player.</summary>
+        private float StandingEye => playerController != null ? playerController.StandEyeHeight : standingCameraHeight;
         [Tooltip("UI \"Pressione Espaço para levantar\". Ativado após o pensamento, escondido ao apertar Espaço.")]
         [SerializeField] private GameObject standUpPrompt;
 
@@ -185,6 +187,14 @@ namespace TheDelivery.Narrative
         [SerializeField] private GameObject[] ambienceOffInAct4;
         [Tooltip("Tempo (s) \"olhando\" o celular antes do pensamento de desespero.")]
         [SerializeField] private float deadPhoneLookDuration = 0.8f;
+        [Tooltip("Farfalhar da roupa quando ela GUARDA o celular morto no bolso (2026-11-30).")]
+        [SerializeField] private AudioClip pocketPhoneSound;
+        [Tooltip("Corpo sendo ARRASTADO no preto depois da porrada (o sequestro): começa no apartamento e termina já no " +
+                 "navio — atravessa a troca de cena (TransitionAudio). ElevenLabs, 2026-11-30.")]
+        [SerializeField] private AudioClip kidnapDragSound;
+        [Tooltip("Atraso (s) do arrasto depois que o olho fecha (preto total).")]
+        [SerializeField] private float kidnapDragDelay = 0.8f;
+        [Range(0f, 1f)] [SerializeField] private float kidnapDragVolume = 0.85f;
         [Tooltip("Pensamento de desespero ao ver o celular morto.")]
         [SerializeField] private ThoughtData deadPhoneThought;
 
@@ -259,14 +269,14 @@ namespace TheDelivery.Narrative
         [SerializeField] private float wrongSpotHintDelay = 6f;
         [Tooltip("NÃO USADO: por design, os passos do killer só soam quando ele VAI EMBORA (Beat 8 / footstepsLeavingSound). Mantido como reserva; a fase 7 agora é uma pausa silenciosa.")]
         [SerializeField] private AudioClip footstepsApproachSound;
-        [Tooltip("Usado agora só para dimensionar a PAUSA silenciosa de tensão antes da morte (approachSteps × approachStepInterval). Não dispara mais som.")]
-        [SerializeField] private int approachSteps = 6;
-        [Tooltip("Usado agora só para dimensionar a PAUSA silenciosa de tensão antes da morte (approachSteps × approachStepInterval). Não dispara mais som.")]
-        [SerializeField] private float approachStepInterval = 0.9f;
 
         [Header("Beat 7 - Microfone no esconderijo")]
         [Tooltip("Arma o MicrophoneNoiseSensor no Beat 7: escondida, se o jogador fizer barulho real no microfone, o killer ouve, vai ao esconderijo, abre e a puxa pra fora.")]
         [SerializeField] private bool useMicrophoneInFinalHiding = true;
+        [Tooltip("Tempo (s) que ela precisa aguentar escondida e imóvel no box no fim do Ato 4, antes da morte (Beat 8). " +
+                 "Com o microfone armado, qualquer barulho faz o killer voltar e a contagem recomeça do zero. " +
+                 "Antes eram approachSteps × approachStepInterval (5,4 s).")]
+        [Min(0f)] [SerializeField] private float finalHideSeconds = 20f;
         [Tooltip("Onde o player recomeça o Beat 7 depois de ser pego. Vazio = fica onde foi solto.")]
         [SerializeField] private Transform finalHidingRetryPoint;
         [Tooltip("Tempo (s) de tela preta depois de ser arrancada do esconderijo, antes de recomeçar o Beat 7.")]
@@ -592,6 +602,12 @@ namespace TheDelivery.Narrative
                 shot.attackLoop = captureAttackLoop;
                 shot.impact = captureImpact;
             }
+            // INTERAÇÃO (2026-11-30): o Ato 3 desliga a interação quando a Clear deita para dormir e o Ato 4 (mesma
+            // cena) nunca a religava — só o game over religava. Resultado: na primeira caçada o F não escondia ninguém
+            // ("às vezes dá, às vezes não" = antes/depois de morrer uma vez). Agora cada beat de jogo a religa; o
+            // despertar a religa quando ela levanta; a porrada (Beat 8) a desliga.
+            if (beat != Act4Beat.Awakening && beat != Act4Beat.Epilogue) SetInteraction(true);
+            if (beat == Act4Beat.Epilogue) SetInteraction(false);
             return beat switch
             {
                 Act4Beat.Awakening     => BeatAwakening(),
@@ -646,6 +662,16 @@ namespace TheDelivery.Narrative
         /// automática de levantar (câmera sobe e endireita) -> devolve o controle
         /// já em pé e avança para a investigação.
         /// </summary>
+        private TheDelivery.Interaction.PlayerInteraction cachedInteraction;
+
+        /// <summary>Liga/desliga a interação (F) da Clear. O Act4Director não tinha referência a ela.</summary>
+        private void SetInteraction(bool on)
+        {
+            if (cachedInteraction == null && playerController != null)
+                cachedInteraction = playerController.GetComponentInChildren<TheDelivery.Interaction.PlayerInteraction>(true);
+            if (cachedInteraction != null) cachedInteraction.InteractionEnabled = on;
+        }
+
         private IEnumerator BeatAwakening()
         {
             // Estado inicial: só a luz da sala acesa, sem cidade lá fora; travado, deitado, olhos fechados.
@@ -824,7 +850,7 @@ namespace TheDelivery.Narrative
         /// posiciona o corpo ANTES de reabilitar o CharacterController (senão a
         /// física resiste ao teleporte). O corpo vai para o XZ do waypoint Stand
         /// com Y = (Y dos olhos do waypoint − altura em pé), de modo que a câmera,
-        /// de volta em <c>standingCameraHeight</c> local, coincida exatamente com
+        /// de volta em <c>StandingEye</c> local, coincida exatamente com
         /// o waypoint — sem o player ir para o limbo. O yaw do corpo vem da
         /// direção horizontal para onde a câmera olhava.
         /// </summary>
@@ -842,7 +868,7 @@ namespace TheDelivery.Narrative
             // Posição dos pés: XZ do waypoint, Y descontando a altura dos olhos.
             Vector3 bodyPos = new Vector3(
                 standWaypoint.position.x,
-                standWaypoint.position.y - standingCameraHeight,
+                standWaypoint.position.y - StandingEye,
                 standWaypoint.position.z);
 
             // 1) Corpo no lugar ANTES de religar a física.
@@ -851,7 +877,7 @@ namespace TheDelivery.Narrative
             // 2) Reparenta; worldPositionStays:false porque vamos forçar a pose
             //    local em pé logo abaixo (não importa o world intermediário).
             cam.SetParent(originalParent, worldPositionStays: false);
-            cam.localPosition = new Vector3(0f, standingCameraHeight, 0f);
+            cam.localPosition = new Vector3(0f, StandingEye, 0f);
             cam.localRotation = Quaternion.identity;
 
             // 3) Religa a física agora que o corpo já está posicionado.
@@ -860,7 +886,7 @@ namespace TheDelivery.Narrative
 
             // 4) Alinha o estado interno da câmera do PlayerController (pitch 0,
             //    altura em pé) para o handoff não dar "snap".
-            playerController.SyncCameraState(0f, standingCameraHeight);
+            playerController.SyncCameraState(0f, StandingEye);
         }
 
         /// <summary>
@@ -882,18 +908,18 @@ namespace TheDelivery.Narrative
                 {
                     elapsed += Time.deltaTime;
                     float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / dur));
-                    cam.localPosition = new Vector3(0f, Mathf.Lerp(fromHeight, standingCameraHeight, t), 0f);
+                    cam.localPosition = new Vector3(0f, Mathf.Lerp(fromHeight, StandingEye, t), 0f);
                     cam.localRotation = Quaternion.Euler(Mathf.Lerp(fromPitch, 0f, t), 0f, 0f);
                     yield return null;
                 }
             }
 
-            cam.localPosition = new Vector3(0f, standingCameraHeight, 0f);
+            cam.localPosition = new Vector3(0f, StandingEye, 0f);
             cam.localRotation = Quaternion.identity;
 
             if (characterController != null)
                 characterController.enabled = true;
-            playerController.SyncCameraState(0f, standingCameraHeight);
+            playerController.SyncCameraState(0f, StandingEye);
         }
 
         /// <summary>True no frame em que a barra de Espaço é pressionada.</summary>
@@ -1332,6 +1358,17 @@ namespace TheDelivery.Narrative
         /// desespero, espera ele sumir, fecha o overlay, devolve o controle e avança
         /// para o Beat 5 (RunToLandline).
         /// </summary>
+        /// <summary>O celular foi para o bolso: o modelo da cabeceira some (renderers e colisores desligados) e
+        /// deixa de ser interativo. Não desativa o objeto (o Ato 3 e saltos de debug ainda o referenciam).</summary>
+        private void PocketWorldPhone()
+        {
+            if (phoneObject == null) return;
+            var phone = FindInSelfOrChildren<DeadPhone>(phoneObject);
+            if (phone != null) phone.Disarm();
+            foreach (var r in phoneObject.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+            foreach (var c in phoneObject.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+        }
+
         private IEnumerator PickUpPhoneRoutine()
         {
             // CanMove==false já trava também o olhar (HandleLook dá early-return),
@@ -1346,8 +1383,11 @@ namespace TheDelivery.Narrative
                 ShowThought(deadPhoneThought);
                 yield return null;
                 yield return new WaitUntil(() => ThoughtSystem.Instance == null || !ThoughtSystem.Instance.IsShowing);
-                yield return batteryCutscene.Hide();
+                // Guarda o celular no bolso (não volta para a cabeceira): o aparelho desce para fora da tela
+                // com o farfalhar da roupa, e o modelo da mesa some.
+                yield return batteryCutscene.PocketAway(pocketPhoneSound);
                 batteryCutscene.gameObject.SetActive(false);
+                PocketWorldPhone();
                 playerController.CanMove = true;
                 AdvanceToBeat(Act4Beat.RunToLandline);
                 yield break;
@@ -1375,9 +1415,11 @@ namespace TheDelivery.Narrative
             yield return null;
             yield return new WaitUntil(() => ThoughtSystem.Instance == null || !ThoughtSystem.Instance.IsShowing);
 
-            // Fecha o overlay e devolve o controle.
+            // Fecha o overlay, guarda o celular no bolso e devolve o controle.
             if (deadPhoneOverlay != null)
                 deadPhoneOverlay.SetActive(false);
+            if (pocketPhoneSound != null && sfxAudioSource != null) sfxAudioSource.PlayOneShot(pocketPhoneSound, 0.8f);
+            PocketWorldPhone();
             playerController.CanMove = true;
 
             AdvanceToBeat(Act4Beat.RunToLandline);
@@ -1655,9 +1697,10 @@ namespace TheDelivery.Narrative
                 //    Os passos do killer NÃO soam aqui — por design, os passos só são
                 //    ouvidos quando ele VAI EMBORA do apartamento (Beat 8). Esta é uma
                 //    pausa de pavor SILENCIOSA antes da morte; sua duração reaproveita
-                //    approachSteps × approachStepInterval (que antes ritmavam os passos).
+                //    finalHideSeconds (antes approachSteps × approachStepInterval = 5,4 s).
                 //    É AQUI que o microfone mais pesa: qualquer barulho e ele volta.
-                float pause = Mathf.Max(0f, approachSteps * approachStepInterval);
+                float pause = Mathf.Max(0f, finalHideSeconds);
+                Debug.Log($"[Act4Director] No box: aguentar {pause:0.#} s em silêncio.", this);
                 for (float t = 0f; t < pause && !micAlerted; t += Time.deltaTime)
                     yield return null;
 
@@ -1964,6 +2007,7 @@ namespace TheDelivery.Narrative
             else
                 Debug.LogWarning("[Act4Director] PORRADA: sfxAudioSource ou headHitSound ausente; sem som da batida.", this);
             Debug.Log("[Act4Director] PORRADA - player cai inconsciente");
+            SetInteraction(false);   // nocauteada: nada de sentar no sofá, acender luz etc.
 
             // Visão turva (blur + vinheta) E queda da câmera ao chão acontecem JUNTAS:
             // o blur sobe em paralelo enquanto a câmera tomba e desce até o piso (o
@@ -1989,6 +2033,15 @@ namespace TheDelivery.Narrative
             // 10. Olho fechado = tela preta (as pálpebras saem, o preto fica para o corte).
             if (blackScreen != null) { blackScreen.alpha = 1f; blackScreen.blocksRaycasts = true; }
             SetLids(0f);
+
+            // 10b. O sequestro, só pelo som: no preto, o corpo dela sendo arrastado. Toca num objeto que sobrevive à
+            //      troca de cena e se apaga sozinho já no navio — a transição não corta o som (2026-11-30).
+            //      Ela apagou: o coração disparado (ProximityHeartbeat, com o killer em cima dela) não faz mais sentido e
+            //      cobria o arrasto — o killer e a sombra saem de cena, e o batimento para.
+            if (antagonist != null) antagonist.SetActive(false);
+            if (shadowFigure != null) shadowFigure.SetActive(false);
+            if (kidnapDragSound != null)
+                TransitionAudio.Play(kidnapDragSound, kidnapDragVolume, kidnapDragDelay, 2600f, 1.5f);
 
             // Segura a tela preta um tempo (inconsciente), agora em silêncio (a sirene
             // já se encerrou antes do apagão).

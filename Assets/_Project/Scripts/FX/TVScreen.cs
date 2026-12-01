@@ -32,6 +32,23 @@ namespace TheDelivery.FX
         [Header("Vídeo")]
         [SerializeField] private VideoPlayer videoPlayer;
 
+        [Header("Noticiário em QUADROS (sem VideoPlayer)")]
+        [Tooltip("2026-11-30: o VideoPlayer falhava em alguns casos (build/decodificação). Com quadros aqui, a TV toca a " +
+                 "sequência de imagens (desenhada na mesma Render Texture da tela) sincronizada com o áudio original, e o " +
+                 "VideoPlayer nem é usado. Vazio = volta ao VideoPlayer.")]
+        [SerializeField] private Texture2D[] frames;
+        [SerializeField] private float framesPerSecond = 12f;
+        [Tooltip("A faixa de áudio original do noticiário (o relógio da sequência).")]
+        [SerializeField] private AudioClip frameAudio;
+        [SerializeField] private AudioSource frameAudioSource;
+        [Tooltip("Render Texture onde os quadros são desenhados (a mesma do material da tela).")]
+        [SerializeField] private RenderTexture frameTarget;
+
+        private bool UsesFrames => frames != null && frames.Length > 0 && frameTarget != null;
+        private float seqTime;
+        private int shownFrame = -1;
+        private bool seqPlaying;
+
         [Header("Tela / Brilho")]
         [Tooltip("O Renderer da tela da TV (pra controlar a emissão).")]
         [SerializeField] private Renderer screenRenderer;
@@ -90,7 +107,22 @@ namespace TheDelivery.FX
         /// programa da TV acaba). Só chega a false quando o vídeo NÃO está em loop — se o
         /// VideoPlayer estiver com Loop ligado, ele nunca "termina".
         /// </summary>
-        public bool IsVideoPlaying => videoPlayer != null && videoPlayer.isPlaying;
+        public bool IsVideoPlaying => UsesFrames ? seqPlaying && Time.timeScale > 0f : videoPlayer != null && videoPlayer.isPlaying;
+
+        /// <summary>
+        /// True quando o programa desta ligada CHEGOU AO FIM (loopPointReached), deu erro, não tem
+        /// vídeo, ou a TV foi desligada. É o sinal confiável de "acabou" para o roteiro — ao contrário
+        /// de <see cref="IsVideoPlaying"/>, não fica true quando o vídeo está só PAUSADO (menu de pausa)
+        /// ou ainda preparando.
+        /// </summary>
+        public bool VideoFinished { get; private set; } = true;
+
+        /// <summary>Duração do vídeo em segundos (0 se não houver clip).</summary>
+        public float VideoLength => UsesFrames ? (frameAudio != null ? frameAudio.length : frames.Length / Mathf.Max(1f, framesPerSecond))
+                                              : videoPlayer != null && videoPlayer.clip != null ? (float)videoPlayer.clip.length : 0f;
+
+        // pausado por nós porque o JOGO pausou (timeScale 0): retoma junto com o jogo
+        private bool pausedWithGame;
 
         /// <summary>
         /// Liga/desliga em RUNTIME a possibilidade de o JOGADOR alternar a TV com [F]
@@ -144,8 +176,28 @@ namespace TheDelivery.FX
 
             // Surfacea no Console a causa real quando o vídeo trava (codec/VFR/áudio) em vez
             // de silenciosamente congelar no 1º frame.
+            if (UsesFrames && videoPlayer != null)
+            {
+                videoPlayer.Stop();
+                videoPlayer.enabled = false;      // a sequência de quadros manda na tela
+                videoPlayer = null;
+            }
+            if (UsesFrames && frameAudioSource == null)
+            {
+                frameAudioSource = gameObject.AddComponent<AudioSource>();
+                frameAudioSource.spatialBlend = 1f; frameAudioSource.minDistance = 1.5f; frameAudioSource.maxDistance = 14f;
+            }
+            if (frameAudioSource != null) { frameAudioSource.playOnAwake = false; frameAudioSource.loop = false; }
+
             if (videoPlayer != null)
+            {
                 videoPlayer.errorReceived += OnVideoError;
+                videoPlayer.loopPointReached += OnVideoEnded;
+                // Segue o tempo do JOGO: o menu de pausa (timeScale 0) congela o vídeo junto. Em
+                // UnscaledGameTime o noticiário seguia passando mudo na pausa (o AudioListener pausa o som)
+                // e, ao voltar, imagem e som ficavam fora de sincronia.
+                videoPlayer.timeUpdateMode = VideoTimeUpdateMode.GameTime;
+            }
 
             flickerSeed = Random.value * 100f;
         }
@@ -153,11 +205,22 @@ namespace TheDelivery.FX
         private void OnDestroy()
         {
             if (videoPlayer != null)
+            {
                 videoPlayer.errorReceived -= OnVideoError;
+                videoPlayer.loopPointReached -= OnVideoEnded;
+            }
         }
 
         private void OnVideoError(VideoPlayer vp, string message)
-            => Debug.LogError($"[TVScreen] VideoPlayer travou/erro: {message}", this);
+        {
+            Debug.LogError($"[TVScreen] VideoPlayer travou/erro: {message}", this);
+            VideoFinished = true; // nunca prende o roteiro esperando um vídeo que não vai tocar
+        }
+
+        private void OnVideoEnded(VideoPlayer vp)
+        {
+            if (!vp.isLooping) VideoFinished = true;
+        }
 
         private void Start()
         {
@@ -170,6 +233,15 @@ namespace TheDelivery.FX
 
         private void Update()
         {
+            UpdateFrames();
+            // Pausa/retoma o vídeo junto com o jogo (o menu de pausa zera o timeScale e pausa o áudio).
+            if (videoPlayer != null && isOn && !VideoFinished)
+            {
+                bool gamePaused = Time.timeScale == 0f;
+                if (gamePaused && videoPlayer.isPlaying) { videoPlayer.Pause(); pausedWithGame = true; }
+                else if (!gamePaused && pausedWithGame) { videoPlayer.Play(); pausedWithGame = false; }
+            }
+
             // A luz de TV nunca é estável: o brilho oscila levemente conforme o conteúdo.
             // Perlin dá um tremular mais orgânico que um seno puro.
             if (isOn && flickerGlow)
@@ -189,9 +261,28 @@ namespace TheDelivery.FX
         public void TurnOn()
         {
             isOn = true;
+            pausedWithGame = false;
 
-            if (videoPlayer != null)
+            if (UsesFrames)
+            {
+                VideoFinished = false;
+                seqTime = 0f; shownFrame = -1; seqPlaying = true;
+                if (frameAudioSource != null && frameAudio != null) { frameAudioSource.clip = frameAudio; frameAudioSource.time = 0f; frameAudioSource.Play(); }
+                DrawFrame(0);
+            }
+            else if (videoPlayer != null && (videoPlayer.clip != null || !string.IsNullOrEmpty(videoPlayer.url)))
+            {
+                VideoFinished = false;
                 videoPlayer.Play();
+            }
+            else
+            {
+                VideoFinished = true;
+                if (videoPlayer != null)
+                    Debug.LogError("[TVScreen] VideoPlayer sem clip/URL — a TV acende sem programa.", this);
+            }
+            if (videoPlayer != null && videoPlayer.renderMode == VideoRenderMode.RenderTexture && videoPlayer.targetTexture == null)
+                Debug.LogError("[TVScreen] VideoPlayer em Render Texture sem targetTexture — a tela não mostra o vídeo.", this);
 
             ApplyEmission(emissionIntensity);
 
@@ -206,6 +297,11 @@ namespace TheDelivery.FX
         public void TurnOff()
         {
             isOn = false;
+            pausedWithGame = false;
+            VideoFinished = true;
+            seqPlaying = false;
+            if (frameAudioSource != null) frameAudioSource.Stop();
+            if (UsesFrames) { RenderTexture rtF = frameTarget; var prevF = RenderTexture.active; RenderTexture.active = rtF; GL.Clear(true, true, offScreenColor); RenderTexture.active = prevF; }
 
             if (videoPlayer != null)
                 videoPlayer.Stop();
@@ -227,6 +323,35 @@ namespace TheDelivery.FX
                 tvLight.enabled = false;
         }
 
+        // --- Sequência de quadros ------------------------------------------
+
+        /// <summary>O relógio é o próprio áudio (sincronia exata, e congela junto na pausa — o AudioListener pausa o
+        /// som); sem áudio, o tempo do jogo. No fim do áudio/quadros, VideoFinished = true e a tela fica no último quadro.</summary>
+        private void UpdateFrames()
+        {
+            if (!UsesFrames || !seqPlaying) return;
+            if (frameAudioSource != null && frameAudio != null)
+            {
+                if (frameAudioSource.isPlaying) seqTime = frameAudioSource.time;
+                else if (!AudioListener.pause && Time.timeScale > 0f && seqTime > 0.1f) { seqPlaying = false; VideoFinished = true; }
+            }
+            else if (Time.timeScale > 0f) seqTime += Time.deltaTime;
+            int f = Mathf.FloorToInt(seqTime * framesPerSecond);
+            if (f >= frames.Length) { f = frames.Length - 1; if (frameAudio == null) { seqPlaying = false; VideoFinished = true; } }
+            if (f != shownFrame) DrawFrame(f);
+        }
+
+        private void DrawFrame(int f)
+        {
+            if (frames[f] == null) return;
+            Graphics.Blit(frames[f], frameTarget);
+            shownFrame = f;
+        }
+
+        /// <summary>Quadro atual (testes).</summary>
+        public int CurrentFrame => shownFrame;
+        public bool UsingFrames => UsesFrames;
+
         // --- Interno -------------------------------------------------------
 
         /// <summary>
@@ -236,7 +361,7 @@ namespace TheDelivery.FX
         /// </summary>
         private void ClearScreen()
         {
-            RenderTexture rt = videoPlayer != null ? videoPlayer.targetTexture : null;
+            RenderTexture rt = UsesFrames ? frameTarget : videoPlayer != null ? videoPlayer.targetTexture : null;
             if (rt == null)
                 return;
 

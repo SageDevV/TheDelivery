@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5dff2e1582e6f4458683d70c6288f41, type: 3}
+  m_Name: Dialogue_Act1-Call
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.DialogueData
+  lines:
+  - speaker: Marina
+    text: "Al\xF4? Clear?"
+    extraHold: 0
+    sfx: {fileID: 0}
+  - speaker: "Voc\xEA (Clear)"
+    text: "Oi, Marina! T\xF4 aqui no Gr\xE3o do Porto. T\xE1 livre agora?"
+    extraHold: 0
+    sfx: {fileID: 0}
+  - speaker: Marina
+    text: "T\xF4 saindo da aula agora. Por qu\xEA?"
+    extraHold: 0
+    sfx: {fileID: 0}
+  - speaker: "Voc\xEA (Clear)"
+    text: "Vem tomar um caf\xE9 comigo? A gente aproveita e revisa pra prova de algoritmos."
+    extraHold: 0
+    sfx: {fileID: 0}
+  - speaker: Marina
+    text: "Fechou! Vou pegar o \xF4nibus, chego rapidinho."
+    extraHold: 0
+    sfx: {fileID: 0}
+  - speaker: "Voc\xEA (Clear)"
+    text: Te espero aqui. Beijo!
+    extraHold: 0
+    sfx: {fileID: 0}

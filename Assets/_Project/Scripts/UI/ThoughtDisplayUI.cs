@@ -16,8 +16,17 @@ namespace TheDelivery.UI
 
         private CanvasGroup canvasGroup;
 
+        /// <summary>Ordem de desenho do pensamento (2026-11-30): por cima das cutscenes de tela (o celular da bateria
+        /// no Ato 4 ficava NA FRENTE do texto — os dois no Canvas de ordem 0) e do leitor de bilhetes (30), mas abaixo
+        /// do game over (90) e das pálpebras (30000).</summary>
+        public const int SortingOrder = 45;
+
         private void Awake()
         {
+            var own = GetComponent<Canvas>();
+            if (own == null) own = gameObject.AddComponent<Canvas>();
+            own.overrideSorting = true;
+            own.sortingOrder = SortingOrder;
             canvasGroup = GetComponent<CanvasGroup>();
             canvasGroup.alpha = 0f;
             canvasGroup.blocksRaycasts = false;

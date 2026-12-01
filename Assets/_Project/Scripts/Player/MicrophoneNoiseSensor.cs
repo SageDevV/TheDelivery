@@ -133,6 +133,24 @@ namespace TheDelivery.Player
         /// <summary>Sensor armado (só escuta escondido E armado).</summary>
         public bool Armed { get; private set; }
 
+        [Tooltip("Escuta sozinho em QUALQUER esconderijo enquanto houver um antagonista ativo caçando (AntagonistAI " +
+                 "ligado) — Atos 4 e 5 — sem depender de o diretor armar. Com o antagonista suspenso (cutscene), não escuta.")]
+        [SerializeField] private bool armWhenHunted = true;
+        private float huntCheckTimer;
+        private bool hunterActive;
+
+        /// <summary>Há um antagonista com a IA ligada na cena (checado 4x por segundo).</summary>
+        private bool HunterActive()
+        {
+            huntCheckTimer -= Time.unscaledDeltaTime;
+            if (huntCheckTimer > 0f) return hunterActive;
+            huntCheckTimer = 0.25f;
+            hunterActive = false;
+            foreach (var ai in FindObjectsByType<TheDelivery.AI.AntagonistAI>(FindObjectsSortMode.None))
+                if (ai.isActiveAndEnabled) { hunterActive = true; break; }
+            return hunterActive;
+        }
+
         /// <summary>Último nível medido em dBFS (debug).</summary>
         public float LastDb { get; private set; } = -90f;
 
@@ -204,7 +222,7 @@ namespace TheDelivery.Player
         private void Update()
         {
             PlayerHiding hiding = PlayerHiding.Instance;
-            bool shouldListen = Armed
+            bool shouldListen = (Armed || (armWhenHunted && HunterActive()))
                 && hiding != null
                 && hiding.IsHidden
                 && !hiding.IsTransitioning

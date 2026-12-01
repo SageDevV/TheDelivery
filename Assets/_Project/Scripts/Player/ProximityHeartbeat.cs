@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TheDelivery.Core;
 using TheDelivery.UI;
 using UnityEngine;
 
@@ -12,12 +13,26 @@ namespace TheDelivery.Player
         [SerializeField, Min(0f)] private float closestDistance = 2f;
 
         private static readonly List<Transform> threats = new List<Transform>();
+
+        /// <summary>Proximidade da ameaça mais perto (0 = fora do raio ou batimento desligado, 1 = colada). Lida pelo
+        /// <see cref="TheDelivery.FX.FearGrain"/>.</summary>
+        public static float Fear { get; private set; }
+
+        /// <summary>Disparado a cada batida, com a proximidade no momento (0..1).</summary>
+        public static event System.Action<float> Beat;
+
+        /// <summary>
+        /// Atos SEM o "raio de terror" (2026-11-30, pedido do usuário): no Interlúdio (a rua) e no Ato 3 (a escalada no
+        /// apartamento) o coração não dispara pela proximidade de ninguém — o estranho do beco e o entregador continuam
+        /// assustando pela cena, não pelo batimento. Prólogo, Ato 4 e Ato 5 seguem com ele.
+        /// </summary>
+        public static bool IsSuppressedAct(GameAct act) => act == GameAct.ActJourney || act == GameAct.Act3;
         private AudioSource source;
         private float beatPhase = 1f;
         private int nextBeat;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetThreats() => threats.Clear();
+        private static void ResetThreats() { threats.Clear(); Fear = 0f; Beat = null; }
 
         // Scripted actors may switch off their AI while their bodies are still present.
         public static void Track(GameObject actor)
@@ -42,6 +57,7 @@ namespace TheDelivery.Player
         {
             if (source != null) source.Stop();
             beatPhase = 1f;
+            Fear = 0f;
         }
 
         private void Update()
@@ -51,6 +67,13 @@ namespace TheDelivery.Player
             {
                 source.Stop();
                 beatPhase = 1f;
+                Fear = 0f;
+                return;
+            }
+            if (GameManager.Instance != null && IsSuppressedAct(GameManager.Instance.CurrentAct))
+            {
+                beatPhase = 1f;
+                Fear = 0f;
                 return;
             }
             if (AudioListener.pause || Time.timeScale <= 0f) return;
@@ -65,6 +88,7 @@ namespace TheDelivery.Player
             }
 
             float proximity = Mathf.InverseLerp(audibleDistance, closestDistance, Mathf.Sqrt(nearestSquared));
+            Fear = proximity;
             if (proximity <= 0f)
             {
                 beatPhase = 1f;
@@ -80,6 +104,7 @@ namespace TheDelivery.Player
                 nextBeat = (nextBeat + 1) % heartbeats.Length;
                 if (clip != null)
                     source.PlayOneShot(clip, 0.95f * Mathf.Sqrt(proximity));
+                Beat?.Invoke(proximity);
             }
         }
     }

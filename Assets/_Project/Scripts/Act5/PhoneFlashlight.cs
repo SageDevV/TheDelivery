@@ -17,6 +17,22 @@ namespace TheDelivery.Act5
         [SerializeField] private float beamRange = 26f;
         [SerializeField] private float beamAngle = 62f;
 
+        [Header("Bateria fraca (falhas intermitentes)")]
+        [Tooltip("Intervalo (s) entre crises de falha, sorteado entre x e y.")]
+        [SerializeField] private Vector2 flickerGap = new Vector2(14f, 32f);
+        [Tooltip("Volume dos chiados de mau contato (sutil).")]
+        [Range(0f, 1f)] [SerializeField] private float flickerVolume = 0.16f;
+        /// <summary>Liga/desliga as falhas (ex.: uma cutscene que precisa da luz firme).</summary>
+        public bool LowBattery { get; set; } = true;
+        private AudioClip[] flickerClips;
+        private AudioSource flickerSource;
+        private float nextFlicker = -1f, flickerMul = 1f;
+        private System.Collections.IEnumerator flickerRoutine;
+        /// <summary>Multiplicador atual do feixe (1 = firme). Para testes.</summary>
+        public float FlickerLevel => flickerMul;
+        /// <summary>Quantas crises de falha já aconteceram (para testes).</summary>
+        public int FlickerEpisodes { get; private set; }
+
         private Transform cam, root, beamPivot;
         private Light beam, glow, orientationLight;
         private Camera gameplayCamera;
@@ -34,7 +50,7 @@ namespace TheDelivery.Act5
         public Light Beam => beam;
         public bool On { get => beam != null && beam.enabled; set { if (beam != null) beam.enabled = value; } }   // a tela continua acesa (fraca) com a lanterna apagada
 
-        public static PhoneFlashlight Create(Camera camera, GameObject phonePrefab, PlayerController pc, AudioClip toggleClip = null)
+        public static PhoneFlashlight Create(Camera camera, GameObject phonePrefab, PlayerController pc, AudioClip toggleClip = null, AudioClip[] flickerClips = null)
         {
             var go = new GameObject("PhoneFlashlight");
             go.transform.SetParent(camera.transform, false);
@@ -44,7 +60,66 @@ namespace TheDelivery.Act5
             pf.interaction = pc != null ? pc.GetComponentInChildren<TheDelivery.Interaction.PlayerInteraction>(true) : null;
             pf.clickSource = go.AddComponent<AudioSource>();
             pf.clickSource.playOnAwake = false; pf.clickSource.spatialBlend = 0f; pf.clickSource.volume = 0.7f;
+            pf.flickerClips = flickerClips;
+            pf.flickerSource = go.AddComponent<AudioSource>();
+            pf.flickerSource.playOnAwake = false; pf.flickerSource.spatialBlend = 0f;
             return pf;
+        }
+
+        /// <summary>
+        /// BATERIA FRACA (2026-11-30): de tempos em tempos (<see cref="flickerGap"/>) o feixe engasga — 2 a 6 quedas
+        /// rápidas de brilho (às vezes uma mais longa, quase apagando) com um chiado baixinho de mau contato. Só mexe na
+        /// INTENSIDADE: a lanterna continua "acesa" para o jogo (o Lenin a vê, o F continua valendo) e nenhuma queda passa
+        /// de ~0,35 s, para não roubar a visão numa fuga. Corre no tempo do jogo (para na pausa).
+        /// </summary>
+        private void UpdateFlicker()
+        {
+            if (beam == null) return;
+            bool can = On && LowBattery && isActiveAndEnabled && Time.timeScale > 0f;
+            if (!can)
+            {
+                if (flickerRoutine != null) { StopCoroutine(flickerRoutine); flickerRoutine = null; }
+                flickerMul = 1f;
+                if (!On) nextFlicker = -1f;
+            }
+            else
+            {
+                if (nextFlicker < 0f) nextFlicker = Time.time + Random.Range(4f, 9f);   // a primeira vem logo depois de acender
+                if (flickerRoutine == null && Time.time >= nextFlicker)
+                {
+                    flickerRoutine = FlickerEpisode();
+                    StartCoroutine(flickerRoutine);
+                }
+            }
+            beam.intensity = beamIntensity * flickerMul;
+        }
+
+        /// <summary>Força uma crise agora (testes / roteiro).</summary>
+        public void FlickerNow() { if (On) nextFlicker = Time.time; }
+
+        private System.Collections.IEnumerator FlickerEpisode()
+        {
+            FlickerEpisodes++;
+            int drops = Random.Range(2, 7);
+            bool longDip = Random.value < 0.35f;
+            for (int i = 0; i < drops; i++)
+            {
+                bool deep = longDip && i == drops - 1;
+                flickerMul = deep ? Random.Range(0.08f, 0.18f) : Random.Range(0.12f, 0.45f);
+                if (flickerClips != null && flickerClips.Length > 0 && flickerSource != null && (i == 0 || Random.value < 0.45f))
+                {
+                    var c = flickerClips[Random.Range(0, flickerClips.Length)];
+                    if (c != null) { flickerSource.pitch = Random.Range(1.25f, 1.6f); flickerSource.PlayOneShot(c, flickerVolume * Random.Range(0.6f, 1f)); }
+                }
+                yield return new WaitForSeconds(deep ? Random.Range(0.22f, 0.35f) : Random.Range(0.03f, 0.09f));
+                flickerMul = Random.Range(0.75f, 1f);
+                yield return new WaitForSeconds(Random.Range(0.04f, 0.16f));
+            }
+            // volta firme com um leve "puxão" (o LED reacendendo)
+            for (float t = 0f; t < 0.2f; t += Time.deltaTime) { flickerMul = Mathf.Lerp(0.85f, 1f, t / 0.2f); yield return null; }
+            flickerMul = 1f;
+            nextFlicker = Time.time + Random.Range(flickerGap.x, flickerGap.y);
+            flickerRoutine = null;
         }
 
         /// <summary>F (a tecla de interagir) sem nada interativo na mira liga/desliga a lanterna. Só com ela livre:
@@ -133,6 +208,7 @@ namespace TheDelivery.Act5
             if (root.gameObject.activeSelf == stowed) root.gameObject.SetActive(!stowed);
             if (stowed) On = false;
             else HandleToggle();
+            UpdateFlicker();
             TheDelivery.AI.PlayerLight.On = On && isActiveAndEnabled;
             orientationLight.enabled = !On && gameplayCamera.isActiveAndEnabled;
             orientationLight.transform.position = cam.position - Vector3.up * .4f;

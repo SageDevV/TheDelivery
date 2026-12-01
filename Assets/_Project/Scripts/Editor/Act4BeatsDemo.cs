@@ -141,7 +141,20 @@ namespace TheDelivery.EditorTools
                         yield return null;
                     }
                     Ev("Emboscada: a pancada e a queda");
-                    yield return new WaitForSeconds(31f);
+                    yield return new WaitForSeconds(4f);
+                    var piK = pc.GetComponentInChildren<TheDelivery.Interaction.PlayerInteraction>();
+                    Ev($"Nocauteada: interação={(piK != null && piK.InteractionEnabled)}, mira={(piK?.Current != null ? piK.Current.InteractionPrompt : "-")}");
+                    // até o navio: o arrasto do sequestro atravessa a troca de cena (2026-11-30)
+                    float hs = Time.time; bool dragSeen = false;
+                    while (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "Escape" && Time.time - hs < 70f)
+                    {
+                        if (!dragSeen && GameObject.Find("TransitionAudio_BodyDragKidnap") != null) { dragSeen = true; Ev("Preto: o arrasto do sequestro começa"); }
+                        yield return null;
+                    }
+                    Ev("Cena Escape carregada (arrasto ainda tocando: " + (GameObject.Find("TransitionAudio_BodyDragKidnap") != null) + ")");
+                    yield return new WaitUntil(() => GameObject.Find("TransitionAudio_BodyDragKidnap") == null || Time.time - hs > 90f);
+                    Ev("Arrasto terminou");
+                    yield return new WaitForSeconds(6f);
                     Ev("FIM (act4hitvideo)"); Save(); rec.FinishEarly(); yield break;
                 }
                 if (PlayerHiding.Instance.IsHidden) PlayerHiding.Instance.ExitHideSpot();

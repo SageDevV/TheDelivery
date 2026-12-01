@@ -20,8 +20,16 @@ namespace TheDelivery.FX
 
         private AudioSource src;
 
+        /// <summary>A respiração em uso. O Player carrega uma (vale para qualquer esconderijo, em qualquer ato); se a
+        /// cena tiver outra (a antiga do apartamento), a segunda se desliga para não tocarem duas.</summary>
+        public static HidingBreath Active { get; private set; }
+
+        private void OnDestroy() { if (Active == this) Active = null; }
+
         private void Awake()
         {
+            if (Active != null && Active != this && Active.isActiveAndEnabled) { enabled = false; return; }
+            Active = this;
             src = GetComponent<AudioSource>();
             src.clip = breathLoop; src.loop = true; src.playOnAwake = false; src.spatialBlend = 0f; src.volume = 0f;
             src.priority = 0; // prioridade máxima (limite de vozes do Unity)

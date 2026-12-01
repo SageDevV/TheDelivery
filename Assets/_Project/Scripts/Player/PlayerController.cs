@@ -265,6 +265,11 @@ namespace TheDelivery.Player
 
         /// <summary>Altura atual do olho (suavizada pelo agachar).</summary>
         public float EyeHeight => currentEyeHeight;
+        /// <summary>Altura dos olhos EM PÉ (2026-11-30: a Clear tem ~1,56 m). Cutscenes que devolvem a câmera à pose
+        /// em pé (levantar da cadeira, acordar) usam isto em vez de um número fixo.</summary>
+        public float StandEyeHeight => standEyeHeight;
+        /// <summary>Altura do corpo (CharacterController) em pé.</summary>
+        public float StandHeight => standHeight;
 
         public void SyncCameraState(float pitch, float eyeHeight)
         {

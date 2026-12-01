@@ -20,6 +20,7 @@ namespace TheDelivery.Core
         Act2 = 2,         // a recepção
         Act3 = 3,         // o apartamento: a escalada
         Act4 = 4,         // o apartamento: a caçada
-        ActEscape = 7     // a fuga, depois do sequestro
+        ActEscape = 7,    // a fuga, depois do sequestro
+        ActHighway = 8    // Ato 6: a estrada — o carro, a pane e a travessia a pé até a cidade
     }
 }

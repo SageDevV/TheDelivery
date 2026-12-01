@@ -463,6 +463,144 @@ namespace TheDelivery.UI
             IsPlaying = false;
         }
 
+        // ---------------------------------------------------------------- chamada de voz (Ato 1, 2026-11-30)
+        private CanvasGroup callPanel;
+        private TextMeshProUGUI callName, callInitial, callStatus;
+        private RectTransform hangButton;
+        private bool callConnected;
+        private float callSeconds;
+        // pose do aparelho antes da chamada: durante a ligação ele fica menor e mais alto, para a conversa (legenda no
+        // pé da tela) aparecer embaixo dele; o PocketAway devolve a pose original no fim.
+        private bool callPoseSaved;
+        private Vector2 callPos0; private Vector3 callScale0;
+
+        /// <summary>True enquanto a chamada está atendida (o cronômetro corre).</summary>
+        public bool CallConnected => callConnected;
+
+        private void BuildCall()
+        {
+            callPanel = Panel("Call");
+            Wallpaper(callPanel.transform);
+            Stretch(Img("Shade", callPanel.transform, new Color(0f, 0f, 0f, 0.45f)).rectTransform);
+            var av = Img("Avatar", callPanel.transform, new Color(0.80f, 0.52f, 0.46f), circleSprite).rectTransform;
+            Box(av, W / 2 - 70, 190, 140, 140);
+            callInitial = Txt(av, "M", 64, Color.white, 0, 30, 140, 80, TextAlignmentOptions.Center, FontStyles.Bold, av.sizeDelta);
+            callName = Txt(callPanel.transform, "Marina", 34, Color.white, 0, 352, W, 44, TextAlignmentOptions.Center);
+            callStatus = Txt(callPanel.transform, "chamando…", 18, new Color(1f, 1f, 1f, 0.7f), 0, 400, W, 26, TextAlignmentOptions.Center);
+            // fileira de botões (mudo, teclado, alto-falante) e o desligar vermelho
+            string[] labels = { "mudo", "teclado", "viva-voz" };
+            for (int i = 0; i < 3; i++)
+            {
+                float x = 52 + i * 118;
+                var b = Img("Btn", callPanel.transform, new Color(1f, 1f, 1f, 0.16f), circleSprite).rectTransform;
+                Box(b, x, H - 330, 72, 72);
+                Txt(callPanel.transform, labels[i], 13, new Color(1f, 1f, 1f, 0.75f), x - 20, H - 250, 112, 18, TextAlignmentOptions.Center);
+            }
+            hangButton = Img("HangUp", callPanel.transform, new Color(0.90f, 0.20f, 0.20f), circleSprite).rectTransform;
+            Box(hangButton, W / 2 - 40, H - 175, 80, 80);
+            var handset = Img("Handset", hangButton, Color.white, roundedSprite, 3f).rectTransform;
+            Box(handset, 18, 33, 44, 14, hangButton.sizeDelta);
+            handset.localEulerAngles = new Vector3(0f, 0f, 0f);
+        }
+
+        /// <summary>
+        /// CHAMADA (Ato 1): a tela de "chamando" o contato com o tom de chamada (<paramref name="ringback"/>) por
+        /// <paramref name="ringSeconds"/> s; então atende ("00:00" correndo). Termina com a chamada EM CURSO — quem
+        /// chama mostra o diálogo por cima e depois chama <see cref="EndCall"/>.
+        /// </summary>
+        public IEnumerator PlayCall(string contact, AudioClip ringback, float ringSeconds = 3.6f, AudioClip answerClick = null)
+        {
+            EnsureBuilt();
+            if (callPanel == null) BuildCall();
+            IsPlaying = true;
+            foreach (var g in new[] { lockPanel, homePanel, splashPanel, menuPanel, detailPanel, bagPanel, payingPanel, donePanel }) Show(g, false);
+            if (deadPanel != null) Show(deadPanel, false);
+            if (batteryPanel != null) Show(batteryPanel, false);
+            screen.Find("StatusBar")?.gameObject.SetActive(true);
+            callName.text = contact;
+            callInitial.text = string.IsNullOrEmpty(contact) ? "?" : contact.Substring(0, 1).ToUpperInvariant();
+            callStatus.text = "chamando…";
+            Show(callPanel, true); callPanel.transform.SetAsLastSibling(); KeepOverlaysOnTop();
+            finger.gameObject.SetActive(false);
+            callConnected = false; callSeconds = 0f;
+            var body = transform.Find("PhoneBody") as RectTransform;
+            if (body != null && !callPoseSaved)
+            {
+                callPoseSaved = true; callPos0 = body.anchoredPosition; callScale0 = body.localScale;
+                body.localScale = callScale0 * 0.74f;
+                body.anchoredPosition = callPos0 + new Vector2(0f, 120f);
+            }
+
+            yield return Fade(rootGroup, 0f, 1f, 0.35f);
+            if (ringback != null && audioSource != null)
+            {
+                audioSource.clip = ringback; audioSource.loop = true; audioSource.volume = 0.55f; audioSource.Play();
+            }
+            yield return Wait(ringSeconds);
+            if (audioSource != null && audioSource.clip == ringback) { audioSource.Stop(); audioSource.loop = false; audioSource.clip = null; audioSource.volume = 1f; }
+            if (answerClick != null && audioSource != null) audioSource.PlayOneShot(answerClick, 0.6f);
+            callConnected = true;
+            StartCoroutine(CallTimer());
+        }
+
+        private IEnumerator CallTimer()
+        {
+            while (callConnected)
+            {
+                int s = Mathf.FloorToInt(callSeconds);
+                callStatus.text = $"{s / 60:00}:{s % 60:00}";
+                callSeconds += Time.deltaTime;
+                yield return null;
+            }
+        }
+
+        /// <summary>Desliga: o dedo toca o botão vermelho, "chamada encerrada", e a tela fica pronta para o
+        /// <see cref="PocketAway"/> (ou <see cref="Hide"/>).</summary>
+        public IEnumerator EndCall()
+        {
+            finger.gameObject.SetActive(true);
+            finger.anchoredPosition = new Vector2(W / 2 + 40f, -H / 2 - 40f); finger.localScale = Vector3.one;
+            yield return TapOn(hangButton, 0.45f);
+            finger.gameObject.SetActive(false);
+            callConnected = false;
+            callStatus.text = "chamada encerrada";
+            yield return Wait(0.8f);
+            IsPlaying = false;
+        }
+
+        /// <summary>
+        /// GUARDA NO BOLSO (2026-11-30, Ato 4): em vez de sumir no fade, o aparelho desce e gira para baixo/direita
+        /// (a mão levando ao bolso do moletom) com o farfalhar da roupa, e só então a tela se fecha. Restaura a pose do
+        /// aparelho para a próxima cutscene.
+        /// </summary>
+        public IEnumerator PocketAway(AudioClip rustle, float volume = 0.8f)
+        {
+            var body = transform.Find("PhoneBody") as RectTransform;
+            var dim = transform.Find("Dim")?.GetComponent<Image>();
+            if (body == null) { yield return Hide(); yield break; }
+            Vector2 p0 = body.anchoredPosition; Quaternion r0 = body.localRotation;
+            Color dim0 = dim != null ? dim.color : Color.clear;
+            if (rustle != null && audioSource != null) audioSource.PlayOneShot(rustle, volume);
+            const float dur = 0.65f;
+            for (float t = 0f; t < dur; t += Time.deltaTime)
+            {
+                float k = t / dur, e = k * k * (3f - 2f * k);          // suave
+                float drop = k * k;                                       // acelera para baixo (cai no bolso)
+                body.anchoredPosition = p0 + new Vector2(260f * e, -1100f * drop);
+                body.localRotation = r0 * Quaternion.Euler(0f, 0f, -32f * e);
+                if (dim != null) dim.color = new Color(dim0.r, dim0.g, dim0.b, dim0.a * (1f - e));
+                yield return null;
+            }
+            rootGroup.alpha = 0f;
+            body.anchoredPosition = p0; body.localRotation = r0;
+            if (callPoseSaved) { body.anchoredPosition = callPos0; body.localScale = callScale0; callPoseSaved = false; }
+            if (dim != null) dim.color = dim0;
+            if (screen != null) screen.Find("StatusBar")?.gameObject.SetActive(true);
+            if (deadPanel != null) Show(deadPanel, false);
+            if (batteryPanel != null) Show(batteryPanel, false);
+            if (callPanel != null) Show(callPanel, false);
+        }
+
         /// <summary>Fecha a tela do celular (fade) e devolve a barra de status para a próxima cutscene.</summary>
         public IEnumerator Hide()
         {

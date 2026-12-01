@@ -139,7 +139,111 @@ namespace TheDelivery.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
                 n++;
             }
+            ApplyHides(R, scene, log); n++;
+            ApplyFlashlight(scene, log);
             log.AppendLine($"Sons do Ato 5 ligados ({n} ligações).");
         }
+
+        /// <summary>Esconderijos do navio (2026-11-30): o "abre e puxa" do Ato 4 no Lenin e o som de cada esconderijo.
+        /// Também roda sozinho na cena atual (marcador Temp/ShipHideAudio.pending), sem reconstruir o navio.</summary>
+        /// <summary>Ato 4 (2026-11-30): o farfalhar ao guardar o celular e o arrasto do sequestro no Act4Director do
+        /// Apartamento. Marcador próprio Temp/Act4PocketDrag.pending (não reconstrói nada).</summary>
+        public static string ApplyAct4PocketDrag()
+        {
+            const string path = "Assets/Scenes/Apartment.unity";
+            var scene = SceneManager.GetSceneByPath(path);
+            bool opened = !(scene.IsValid() && scene.isLoaded);
+            if (opened) scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(path, UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            try
+            {
+                var dir = Object.FindObjectsByType<Act4Director>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(a => a.gameObject.scene == scene);
+                if (dir == null) return "SEM Act4Director";
+                Set(dir, "pocketPhoneSound", C("ClearClothRustle_02"));
+                Set(dir, "kidnapDragSound", C("BodyDragKidnap"));
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+                UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+                return "Act4Director: pocketPhoneSound=ClearClothRustle_02, kidnapDragSound=BodyDragKidnap";
+            }
+            finally { if (opened) UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true); }
+        }
+
+        private static double nextPocket;
+        [InitializeOnLoadMethod]
+        private static void WatchPocket() => EditorApplication.update += () =>
+        {
+            if (EditorApplication.timeSinceStartup < nextPocket) return; nextPocket = EditorApplication.timeSinceStartup + 1.0;
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating || !System.IO.File.Exists("Temp/Act4PocketDrag.pending")) return;
+            System.IO.File.Delete("Temp/Act4PocketDrag.pending");
+            string r = ApplyAct4PocketDrag();
+            System.IO.File.WriteAllText("Temp/Act4PocketDrag.txt", r);
+            Debug.Log("[Act4PocketDrag] " + r);
+        };
+
+        /// <summary>Lanterna com bateria fraca (2026-11-30): os chiados FlickerBuzz_01..04 (ElevenLabs, do Ato 3) no diretor.</summary>
+        public static void ApplyFlashlight(Scene scene, System.Text.StringBuilder log)
+        {
+            var dir = Object.FindObjectsByType<Act5Director>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(a => a.gameObject.scene == scene);
+            if (dir == null) { log.AppendLine("Lanterna: SEM Act5Director"); return; }
+            var so = new SerializedObject(dir); var arr = so.FindProperty("flashlightFlicker");
+            arr.arraySize = 4;
+            for (int i = 0; i < 4; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = C($"FlickerBuzz_{i + 1:00}");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            log.AppendLine("Lanterna: 4 chiados de bateria fraca ligados.");
+        }
+
+        public static void ApplyHides(Transform R, Scene scene, System.Text.StringBuilder log)
+        {
+            int n = 0;
+            var lenin = Object.FindObjectsByType<AntagonistAI>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(a => a.gameObject.scene == scene);
+            if (lenin != null)
+            {
+                var po = lenin.GetComponent<HideSpotPullOut>(); if (po == null) po = lenin.gameObject.AddComponent<HideSpotPullOut>();
+                Set(po, "antagonistAI", lenin);
+                Set(po, "grabSound", C("GrabNeck"));
+                Set(po, "screamSound", C("ClearScream_Grab"));
+                Set(po, "doorOpenSound", null);
+                var cap = lenin.GetComponent<KillerCapture>();
+                if (cap != null) Set(cap, "pullOut", po);
+                n++;
+            }
+            int spots = 0;
+            foreach (var hs in R.GetComponentsInChildren<HideSpot>(true))
+            {
+                // armário e gabinete: a porta de metal arrancada; contêiner aberto: sem porta (só o agarrão e o grito)
+                string house = hs.transform.parent != null ? hs.transform.parent.name : hs.name;
+                AudioClip reveal = house.StartsWith("Container") ? null : C("ReceptionProductsDoorCreak");
+                Set(hs, "revealSound", reveal); spots++;
+            }
+            log.AppendLine($"Esconderijos: {spots} com som de descoberta; Lenin com o abre-e-puxa do Ato 4.");
+        }
+
+        private static double nextCheck;
+        [InitializeOnLoadMethod]
+        private static void Watch() => EditorApplication.update += () =>
+        {
+            if (EditorApplication.timeSinceStartup < nextCheck) return; nextCheck = EditorApplication.timeSinceStartup + 1.0;
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating || !System.IO.File.Exists("Temp/ShipHideAudio.pending")) return;
+            System.IO.File.Delete("Temp/ShipHideAudio.pending");
+            const string path = "Assets/Scenes/Escape.unity";
+            var scene = SceneManager.GetSceneByPath(path);
+            bool opened = !(scene.IsValid() && scene.isLoaded);
+            if (opened) scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(path, UnityEditor.SceneManagement.OpenSceneMode.Additive);
+            var log = new System.Text.StringBuilder();
+            try
+            {
+                var root = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "Ship_Greybox");
+                if (root == null) log.AppendLine("SEM Ship_Greybox");
+                else
+                {
+                    ApplyHides(root.transform, scene, log);
+                    ApplyFlashlight(scene, log);
+                    UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+                    UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+                }
+            }
+            finally { if (opened) UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true); }
+            System.IO.File.WriteAllText("Temp/ShipHideAudio.txt", log.ToString());
+            Debug.Log("[ShipHideAudio] " + log);
+        };
     }
 }

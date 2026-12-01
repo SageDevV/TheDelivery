@@ -102,6 +102,84 @@ def mats():
     M['spray'] = K.material("SprayBlack", lin((0.06, 0.06, 0.07)), rough=0.7)
     return M
 
+
+def make_orelhao(M):
+    """Orelhão brasileiro (2026-11-30). A versão antiga era uma esfera de 24 gomos facetada, fechada na frente, com o
+    aparelho pendurado do lado de fora. Agora: concha em forma de ovo (64x32, sombreamento liso, 1,4 cm de parede)
+    aberta na frente e embaixo, presa pelas costas num poste; o aparelho (TUP) dentro, na parede do fundo, com o fone
+    no gancho, teclado, visor, entrada de cartão e o fio espiralado. Frente = -Y do Blender (+Z no Unity)."""
+    shell_mat = K.material("OrelhaoOrange", lin((0.93, 0.46, 0.09)), rough=0.38, dirt=0.28)
+    phone_mat = K.material("TUPGrey", lin((0.46, 0.50, 0.55)), rough=0.42, dirt=0.25)
+    key_mat = K.material("TUPKeys", lin((0.80, 0.81, 0.80)), rough=0.5, dirt=0.2)
+    blue_mat = K.material("TUPBlue", lin((0.06, 0.20, 0.52)), rough=0.45)
+    # poste com base, e o braço que segura a concha pelas costas
+    # o poste fica ATRÁS da concha (não entra nela); o braço curto a prende pelas costas
+    cyl(0, 0.33, 1.0, 0.045, 2.0, M['steel'], 'Z', 24)
+    cyl(0, 0.33, 0.01, 0.11, 0.02, M['steel'], 'Z', 24, bevel=0.004)
+    box(-0.06, 0.06, 0.22, 0.33, 1.66, 1.84, M['steel'], 0.01)
+    # concha: elipsoide (centro 1,78 m), aberta na frente-baixo
+    cz, cy = 1.78, -0.10
+    rx, ry, rz = 0.40, 0.36, 0.50
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=1.0, location=(0, 0, 0))
+    sh = bpy.context.active_object
+    bm = bmesh.new(); bm.from_mesh(sh.data)
+    kill = []
+    for f in bm.faces:
+        c = f.calc_center_median()          # na esfera unitária
+        front_open = c.y < -0.08 and c.z < 0.50
+        bottom_open = c.z < -0.82
+        if front_open or bottom_open: kill.append(f)
+    bmesh.ops.delete(bm, geom=kill, context='FACES')
+    for v in bm.verts:
+        v.co = Vector((v.co.x * rx, v.co.y * ry + cy, v.co.z * rz + cz))
+    bm.to_mesh(sh.data); bm.free()
+    for poly in sh.data.polygons: poly.use_smooth = True
+    md = sh.modifiers.new("s", 'SOLIDIFY'); md.thickness = 0.014; md.offset = -1.0
+    bpy.context.view_layer.objects.active = sh; bpy.ops.object.modifier_apply(modifier="s")
+    for poly in sh.data.polygons: poly.use_smooth = True
+    K._finish(sh, shell_mat)
+    # o aparelho, na parede do fundo (lado de dentro)
+    py0, py1 = 0.06, 0.17                    # frente / fundo do aparelho
+    box(-0.115, 0.115, py0, py1, 1.40, 1.80, phone_mat, 0.012, 3)
+    box(-0.085, 0.085, py0 - 0.004, py0, 1.70, 1.76, M['black'], 0.003)              # visor
+    box(-0.075, 0.075, py0 - 0.005, py0 - 0.004, 1.71, 1.75, K.material("TUPScreen", lin((0.32, 0.42, 0.30)), rough=0.3, emission=(0.35, 0.5, 0.32), emission_strength=0.25))
+    for r in range(4):
+        for c in range(3):
+            x = -0.045 + c * 0.045; z = 1.645 - r * 0.042
+            box(x - 0.016, x + 0.016, py0 - 0.012, py0, z - 0.014, z + 0.014, key_mat, 0.004, 2)
+    box(0.07, 0.10, py0 - 0.008, py0, 1.47, 1.49, M['black'], 0.002)                  # entrada do cartão
+    box(-0.10, 0.10, py0 - 0.003, py0, 1.43, 1.455, blue_mat, 0.002)                  # faixa azul
+    text("TELEFONE PÚBLICO", 0, py0 - 0.0035, 1.4425, 0.012, M['white'])
+    # o fone no gancho, na lateral esquerda
+    hx = -0.15
+    box(hx - 0.02, hx + 0.02, py0 + 0.01, py0 + 0.06, 1.50, 1.70, M['black'], 0.006)  # gancho
+    cyl(hx, py0 - 0.02, 1.60, 0.022, 0.20, M['black'], 'Z', 20, bevel=0.006)          # cabo do fone
+    for zz in (1.505, 1.695):
+        cyl(hx, py0 - 0.03, zz, 0.034, 0.05, M['black'], 'Y', 24, bevel=0.008)        # bocal e auricular
+    # fio espiralado do fone até o aparelho
+    pts = []
+    turns, rad = 14, 0.012
+    for i in range(turns * 12 + 1):
+        t = i / (turns * 12)
+        base = Vector((hx, py0 - 0.02, 1.49)).lerp(Vector((-0.10, py0 + 0.01, 1.41)), t)
+        base.z -= math.sin(t * math.pi) * 0.09
+        a = t * turns * 2 * math.pi
+        pts.append(base + Vector((math.cos(a) * rad, math.sin(a) * rad, 0)))
+    cu = bpy.data.curves.new("cord", 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.0035; cu.bevel_resolution = 2
+    sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
+    for i, q in enumerate(pts): sp.points[i].co = (q.x, q.y, q.z, 1)
+    co = bpy.data.objects.new("cord", cu); bpy.context.collection.objects.link(co)
+    bpy.context.view_layer.objects.active = co; co.select_set(True); bpy.ops.object.convert(target='MESH')
+    co = bpy.context.active_object
+    for poly in co.data.polygons: poly.use_smooth = True
+    K._finish(co, M['black'])
+    # adesivo na concha (de frente, no topo): "TELEFONE"
+    zl = 0.70                                   # altura do adesivo na concha (unitária)
+    yl = -math.sqrt(1 - zl * zl)
+    nrm = Vector((0, yl / ry, zl / rz)).normalized()   # normal da elipsoide nesse ponto
+    tilt = math.atan2(nrm.z, -nrm.y)
+    text("TELEFONE", 0, cy + ry * yl - 0.004, cz + rz * zl, 0.035, M['white'], rot=(math.pi / 2 - tilt, 0, 0))
+
 # ====================================================================== FURNITURE
 def build_furniture():
     M = mats(); P = {}
@@ -139,19 +217,9 @@ def build_furniture():
     box(-0.15, 0.15, -0.205, -0.2, 1.22, 1.26, M['black'])
     text("CORREIO", 0, -0.2055, 1.1, 0.06, K.material("MailBlue", lin((0.05, 0.20, 0.55)), rough=0.4))
     P["MailBox"] = K.PARTS[s:]
-    # --- orelhão (concha laranja num poste, com o telefone)
+    # --- orelhão (2026-11-30: refeito — concha lisa aberta na frente, o telefone DENTRO; ver make_orelhao)
     s = len(K.PARTS)
-    shell = K.material("OrelhaoOrange", lin((0.95, 0.45, 0.10)), rough=0.35, dirt=0.25)
-    cyl(0, 0.0, 1.1, 0.04, 2.2, M['steel'], 'Z', 12)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.5, location=(0, -0.32, 1.95))
-    sh = bpy.context.active_object; sh.scale = (0.85, 0.75, 1.0)
-    bm = bmesh.new(); bm.from_mesh(sh.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.18 or v.co.z < -0.55], context='VERTS')
-    bm.to_mesh(sh.data); bm.free()
-    md = sh.modifiers.new("s", 'SOLIDIFY'); md.thickness = 0.02; bpy.context.view_layer.objects.active = sh; bpy.ops.object.modifier_apply(modifier="s")
-    K._finish(sh, shell)
-    box(-0.13, 0.13, -0.2, -0.08, 1.25, 1.6, K.material("PhoneGrey", lin((0.30, 0.31, 0.33)), rough=0.4, dirt=0.3), 0.01)
-    box(-0.03, 0.03, -0.22, -0.2, 1.38, 1.55, M['black'], 0.01)
+    make_orelhao(M)
     P["Orelhao"] = K.PARTS[s:]
     # --- semáforo (poste + caixa com 3 focos; o vermelho aceso)
     s = len(K.PARTS)
@@ -204,11 +272,12 @@ def build_signs():
         ps = len(K.PARTS)
         box(cx - w / 2, cx + w / 2, -0.002, 0, cz - h / 2, cz + h / 2, K.material(f"Lambe{len(K.PARTS)}", lin(col), rough=0.8, color_var=0.1, dirt=0.3))
         if missing:
-            text("DESAPARECIDA", cx, -0.0025, cz + h / 2 - 0.05, 0.05, M['red'])
-            box(cx - 0.1, cx + 0.1, -0.003, -0.0022, cz - 0.02, cz + 0.17, K.material("PhotoBack", lin((0.42, 0.45, 0.50)), rough=0.6))
-            cyl(cx, -0.0034, cz + 0.11, 0.04, 0.0006, K.material("PhotoSilhouette", lin((0.16, 0.15, 0.15)), rough=0.6), 'Y', 20)
+            k = min(w / 0.42, h / 0.60)          # 2026-11-30: o layout é do cartaz de parede (0,42 x 0,60); o A4 do poste encolhe
+            text("DESAPARECIDA", cx, -0.0025, cz + h / 2 - 0.05 * k, 0.05 * k, M['red'])
+            box(cx - 0.1 * k, cx + 0.1 * k, -0.003, -0.0022, cz - 0.02 * k, cz + 0.17 * k, K.material("PhotoBack", lin((0.42, 0.45, 0.50)), rough=0.6))
+            cyl(cx, -0.0034, cz + 0.11 * k, 0.04 * k, 0.0006, K.material("PhotoSilhouette", lin((0.16, 0.15, 0.15)), rough=0.6), 'Y', 20)
             for li, ln in enumerate(["Helena M., 31 anos", "moradora do 405", "portaria ou 190"]):
-                text(ln, cx, -0.0025, cz - 0.08 - li * 0.04, 0.028, M['ink'])
+                text(ln, cx, -0.0025, cz - (0.08 + li * 0.04) * k, 0.028 * k, M['ink'])
         else:
             for li, ln in enumerate(lines):
                 text(ln, cx, -0.0025, cz + h / 2 - 0.08 - li * (h / (len(lines) + 1)), 0.07 if li == 0 else 0.045, ink)
@@ -346,7 +415,26 @@ def build_entrance():
     P["PortoSerenoEntrance"] = K.PARTS[s:]
     return finish_group(P)
 
-ALL = {"furniture": build_furniture, "signs": build_signs, "shops": build_shops, "entrance": build_entrance}[GROUP]()
+def build_orelhao_only():
+    M = mats(); P = {}
+    s = len(K.PARTS); make_orelhao(M); P["Orelhao"] = K.PARTS[s:]
+    return finish_group(P)
+def build_polposter_only():
+    M = mats(); P = {}
+    s = len(K.PARTS)
+    # mesmo cartaz do grupo signs (A4 com fita)
+    def poster_a4():
+        ps = len(K.PARTS)
+        box(-0.105, 0.105, -0.002, 0, 0.0, 0.30, K.material("LambeA4", lin((0.92, 0.90, 0.84)), rough=0.8, color_var=0.1, dirt=0.3))
+        k = min(0.21 / 0.42, 0.30 / 0.60); cz = 0.15; h = 0.30
+        text("DESAPARECIDA", 0, -0.0025, cz + h / 2 - 0.05 * k, 0.05 * k, M['red'])
+        box(-0.1 * k, 0.1 * k, -0.003, -0.0022, cz - 0.02 * k, cz + 0.17 * k, K.material("PhotoBack", lin((0.42, 0.45, 0.50)), rough=0.6))
+        for li, ln in enumerate(["Helena M., 31 anos", "moradora do 405", "portaria ou 190"]):
+            text(ln, 0, -0.0025, cz - (0.08 + li * 0.04) * k, 0.028 * k, M['ink'])
+    poster_a4(); P["PolePoster"] = K.PARTS[s:]
+    return finish_group(P)
+ALL = {"furniture": build_furniture, "signs": build_signs, "shops": build_shops, "entrance": build_entrance,
+       "orelhao": build_orelhao_only, "poleposter": build_polposter_only}[GROUP]()
 
 def preview_lineup():
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 24; sc.cycles.use_denoising = True

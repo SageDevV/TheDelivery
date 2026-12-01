@@ -66,6 +66,11 @@ namespace TheDelivery.Narrative
         [Tooltip("Raio (m) da zona do balcão.")]
         [FormerlySerializedAs("porteiroZoneRadius")]
         [SerializeField] private float receptionistZoneRadius = 2f;
+        [Tooltip("GATILHO CONFIÁVEL (2026-11-30): o estranhamento do balcão também dispara quando a Clear chega a este raio " +
+                 "(m) da porta do depósito — quem vai direto à porta não fica com ela trancada para sempre.")]
+        [SerializeField] private float productsDoorTriggerRadius = 3f;
+        [Tooltip("Rede de segurança (s): se ela não passar pelo balcão nem pela porta, o estranhamento dispara depois deste tempo na recepção.")]
+        [SerializeField] private float receptionistFallbackSeconds = 25f;
         [Tooltip("Pensamento de estranhamento: o balcão está vazio.")]
         [FormerlySerializedAs("porteiroThought")]
         [SerializeField] private ThoughtData receptionistThought;
@@ -270,7 +275,20 @@ namespace TheDelivery.Narrative
             EnsurePlayerFree();
 
             if (receptionistAbsentZone != null)
-                yield return new WaitUntil(() => PlayerInZone(receptionistAbsentZone, receptionistZoneRadius));
+            {
+                // Qualquer um dos três: perto do balcão, perto da porta do depósito, ou tempo esgotado.
+                float waited = 0f;
+                string why = null;
+                while (why == null)
+                {
+                    waited += Time.deltaTime;
+                    if (PlayerInZone(receptionistAbsentZone, receptionistZoneRadius)) why = "balcão";
+                    else if (productsRoomDoor != null && PlayerInZone(productsRoomDoor.transform, productsDoorTriggerRadius)) why = "porta do depósito";
+                    else if (receptionistFallbackSeconds > 0f && waited >= receptionistFallbackSeconds) why = "tempo";
+                    if (why == null) yield return null;
+                }
+                Debug.Log($"[Act2Director] Estranhamento do balcão disparado ({why}).", this);
+            }
             else
                 Debug.LogWarning("[Act2Director] receptionistAbsentZone não atribuída; pulando o estranhamento do balcão.", this);
 

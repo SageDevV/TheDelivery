@@ -55,7 +55,9 @@ namespace TheDelivery.Interaction
         [Header("Em pé")]
         [Tooltip("Altura local da câmera (olho) ao levantar. Use o mesmo valor de " +
                  "standEyeHeight do PlayerController (~1.65).")]
-        [SerializeField] private float standingCameraHeight = 1.65f;
+        [SerializeField] private float standingCameraHeight = 1.45f;
+        /// <summary>Altura dos olhos em pé: a do PlayerController (fonte única); o campo só vale sem player.</summary>
+        private float StandingEye => player != null ? player.StandEyeHeight : standingCameraHeight;
 
         /// <summary>
         /// Se ligado, o player pode OLHAR ao redor (mouse/analógico) enquanto sentado — a câmera fica
@@ -370,7 +372,7 @@ namespace TheDelivery.Interaction
             Vector3 fromPos = cam.localPosition;
             Quaternion fromRot = cam.localRotation;
 
-            Vector3 toPos = new Vector3(0f, standingCameraHeight, 0f);
+            Vector3 toPos = new Vector3(0f, StandingEye, 0f);
             Quaternion toRot = Quaternion.identity;
 
             if (sitTransitionDuration > 0f)
@@ -396,7 +398,7 @@ namespace TheDelivery.Interaction
         {
             // Sincroniza o estado interno (pitch 0, altura em pé) para o handoff
             // não dar "snap" no primeiro frame de volta ao controle.
-            player.SyncCameraState(0f, standingCameraHeight);
+            player.SyncCameraState(0f, StandingEye);
             player.CanMove = true;
 
             // Religa a interação com o mundo (se tinha sido suprimida ao sentar).

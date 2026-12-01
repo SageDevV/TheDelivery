@@ -11224,6 +11224,7 @@ GameObject:
   - component: {fileID: 78201052}
   - component: {fileID: 78201058}
   - component: {fileID: 78201059}
+  - component: {fileID: 78201060}
   m_Layer: 9
   m_Name: Lenin
   m_TagString: Antagonist
@@ -11386,7 +11387,7 @@ MonoBehaviour:
   useDistance: 0
   captureDistance: 1.2
   antagonistAI: {fileID: 0}
-  pullOut: {fileID: 0}
+  pullOut: {fileID: 78201060}
   gameOver: {fileID: 0}
 --- !u!114 &78201059
 MonoBehaviour:
@@ -11433,6 +11434,34 @@ MonoBehaviour:
   maxDistance: 24
   moveThreshold: 0.05
   teleportSpeed: 20
+--- !u!114 &78201060
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 78201051}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f9d9eba267b9024e83eda48ca6711d8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.AI.HideSpotPullOut
+  antagonistAI: {fileID: 78201052}
+  animator: {fileID: 0}
+  grabTrigger: Grab
+  faceTime: 0.35
+  doorOpenPause: 0.6
+  lookSnapTime: 0.16
+  pullDuration: 0.55
+  holdTime: 0.45
+  headHeight: 1.7
+  grabOffset: {x: 0.1, y: 1.35, z: 0.45}
+  pullRoll: 28
+  shakeAngle: 4
+  doorOpenSound: {fileID: 0}
+  grabSound: {fileID: 8300000, guid: 289b95ca98b5b3c4b8f32097ea312870, type: 3}
+  screamSound: {fileID: 8300000, guid: 79649535ec92c284b90b33fed218ef3f, type: 3}
+  volume: 1
 --- !u!1 &82063626
 GameObject:
   m_ObjectHideFlags: 0
@@ -165655,7 +165684,7 @@ MonoBehaviour:
   spotDoor: {fileID: 0}
   extractionPoint: {fileID: 0}
   interiorWaypoint: {fileID: 0}
-  revealSound: {fileID: 0}
+  revealSound: {fileID: 8300000, guid: 4318fed2bdf09fc4497a38abef0615fe, type: 3}
 --- !u!65 &1346481382
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -171169,7 +171198,7 @@ MonoBehaviour:
   spotDoor: {fileID: 0}
   extractionPoint: {fileID: 0}
   interiorWaypoint: {fileID: 0}
-  revealSound: {fileID: 0}
+  revealSound: {fileID: 8300000, guid: 4318fed2bdf09fc4497a38abef0615fe, type: 3}
 --- !u!65 &1356575426
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -243870,7 +243899,7 @@ MonoBehaviour:
   spotDoor: {fileID: 0}
   extractionPoint: {fileID: 0}
   interiorWaypoint: {fileID: 0}
-  revealSound: {fileID: 0}
+  revealSound: {fileID: 8300000, guid: 4318fed2bdf09fc4497a38abef0615fe, type: 3}
 --- !u!65 &1856662321
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -256103,6 +256132,11 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 11629d64e6d0eea4984fd5910a4714e9, type: 3}
   - {fileID: 8300000, guid: 624ae3a1c37eedc41bab7d63e0506a25, type: 3}
   flashlightClick: {fileID: 8300000, guid: 811beef1a4c8e4943b46e8a2fa7f9c75, type: 3}
+  flashlightFlicker:
+  - {fileID: 8300000, guid: a2bc785e28b8eb644bf5a07ea83cc0e7, type: 3}
+  - {fileID: 8300000, guid: 18c616ae685516c46924c75b56c1fcfe, type: 3}
+  - {fileID: 8300000, guid: c6de6d53f848c96499092b939d3863a2, type: 3}
+  - {fileID: 8300000, guid: 17f49c1ba32fe774cad737fc29f10f04, type: 3}
 --- !u!4 &1987799512
 Transform:
   m_ObjectHideFlags: 0

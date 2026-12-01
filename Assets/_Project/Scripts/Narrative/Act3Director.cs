@@ -150,6 +150,10 @@ namespace TheDelivery.Narrative
         [SerializeField] private Transform fridgeZone;
         [Tooltip("Raio (m) da zona da geladeira.")]
         [SerializeField] private float fridgeRadius = 1.5f;
+        [Tooltip("Porta da geladeira (FridgeDoor). O pensamento da geladeira vazia e o de pedir comida saem quando a Clear " +
+                 "ABRE a porta (2026-11-30), não ao se aproximar. Vazio = procura a FridgeDoor mais perto da fridgeZone; " +
+                 "sem nenhuma, volta ao gatilho por proximidade.")]
+        [SerializeField] private FridgeDoor fridgeDoor;
         [Tooltip("Pensamento ao chegar perto da geladeira (ex.: \"Tô faminta. A geladeira tá vazia.\"). SÓ dispara quando a Clear entra na fridgeZone.")]
         [SerializeField] private ThoughtData fridgeThought;
         [Tooltip("Pensamento decisório: pedir um lanche (Thought_Act3-4). DEPOIS dele a Clear precisa ir até o celular e interagir para fazer o pedido.")]
@@ -738,11 +742,18 @@ namespace TheDelivery.Narrative
             // Fome inicial: dá o objetivo (procurar comida na cozinha).
             yield return ShowThoughtAndWait(hungerThought);
 
-            // O pensamento da geladeira vazia SÓ dispara quando a Clear chega perto dela.
-            if (fridgeZone != null)
+            // O pensamento da geladeira vazia (e, em seguida, o de pedir comida) SÓ dispara quando a Clear
+            // ABRE a geladeira (2026-11-30) — antes bastava chegar perto, e o "vou pedir" vinha sem ela olhar dentro.
+            FridgeDoor door = ResolveFridgeDoor();
+            if (door != null && !door.IsOpen)
+            {
+                yield return new WaitUntil(() => !door.IsClosed);   // começou a abrir (o jogador apertou F)
+                yield return new WaitForSeconds(0.45f);              // a porta abre e ela vê o vazio
+            }
+            else if (fridgeZone != null)
                 yield return new WaitUntil(() => PlayerInZone(fridgeZone, fridgeRadius));
             else
-                Debug.LogWarning("[Act3Director] fridgeZone não atribuída; disparando o pensamento da geladeira sem esperar a proximidade.", this);
+                Debug.LogWarning("[Act3Director] sem FridgeDoor nem fridgeZone; disparando o pensamento da geladeira direto.", this);
 
             yield return ShowThoughtAndWait(fridgeThought);
 
@@ -1763,7 +1774,18 @@ namespace TheDelivery.Narrative
             // ela pensa em dormir.
             if (livingRoomTV != null)
             {
-                yield return new WaitUntil(() => !livingRoomTV.IsVideoPlaying);
+                // Espera o FIM do programa (loopPointReached), não "parou de tocar": pausado no menu
+                // ou preparando, IsVideoPlaying fica false e encerrava a TV antes da hora. Rede de
+                // segurança em tempo de JOGO (não corre na pausa): duração do vídeo + 5 s.
+                float limit = livingRoomTV.VideoLength > 0f ? livingRoomTV.VideoLength + 5f : 60f;
+                float watched = 0f;
+                while (!livingRoomTV.VideoFinished && watched < limit)
+                {
+                    watched += Time.deltaTime;
+                    yield return null;
+                }
+                if (!livingRoomTV.VideoFinished)
+                    Debug.LogWarning("[Act3Director] O vídeo da TV não sinalizou o fim no tempo esperado; seguindo.", this);
                 livingRoomTV.TurnOff();
             }
             yield return ShowThoughtAndWait(goToBedThought);
@@ -1929,7 +1951,11 @@ namespace TheDelivery.Narrative
 
             // Fim do momento: em vez de apagar, ele dá meia-volta e CAMINHA para longe (a
             // câmera continua seguindo-o) até o ponto de saída, e SÓ ENTÃO some.
+            // A câmera o segue só ENQUANTO ela consegue vê-lo: quando ele some atrás do prédio, o foco
+            // se solta e o controle volta (2026-11-30) — antes ela ficava "olhando através" da parede.
+            Coroutine sightWatch = StartCoroutine(ReleaseFocusWhenOutOfSight(deliveryman.transform));
             yield return WalkDeliverymanBalconyExit();
+            if (sightWatch != null) StopCoroutine(sightWatch);
 
             // Solta a câmera (sem snap), some com o entregador e devolve o controle livre.
             StopCameraFocus();
@@ -1945,6 +1971,60 @@ namespace TheDelivery.Narrative
         /// chama. A câmera (foco ainda ativo) o segue durante o trajeto. Sem path nem ponto,
         /// ele apenas some (comportamento antigo), com aviso.
         /// </summary>
+        /// <summary>A FridgeDoor configurada, ou a mais perto da <see cref="fridgeZone"/> (até 3 m).</summary>
+        private FridgeDoor ResolveFridgeDoor()
+        {
+            if (fridgeDoor != null) return fridgeDoor;
+            if (fridgeZone == null) return null;
+            FridgeDoor best = null; float bestD = 3f;
+            foreach (var d in FindObjectsByType<FridgeDoor>(FindObjectsSortMode.None))
+            {
+                float dist = Vector3.Distance(d.transform.position, fridgeZone.position);
+                if (dist < bestD) { bestD = dist; best = d; }
+            }
+            return best;
+        }
+
+        /// <summary>Tempo (s) que o entregador precisa ficar fora da linha de visão para a câmera soltar.</summary>
+        private const float OutOfSightRelease = 0.2f;
+
+        /// <summary>
+        /// Enquanto o foco de câmera está ativo, testa a linha de visão câmera → tronco do entregador (ignora os
+        /// colisores dele e da Clear). Escondido atrás de algo por <see cref="OutOfSightRelease"/> s, solta o foco e
+        /// devolve o controle — ele termina a caminhada fora de vista.
+        /// </summary>
+        private IEnumerator ReleaseFocusWhenOutOfSight(Transform target)
+        {
+            Transform cam = playerController.CameraHolder;
+            float hidden = 0f;
+            yield return new WaitForSeconds(0.5f);   // deixa a meia-volta começar
+            while (cameraFocusRoutine != null && target != null && target.gameObject.activeInHierarchy && cam != null)
+            {
+                Vector3 to = target.position + Vector3.up * deliverymanLookHeight;
+                hidden = HasLineOfSight(cam.position, to, target) ? 0f : hidden + Time.deltaTime;
+                if (hidden >= OutOfSightRelease)
+                {
+                    Debug.Log("[Act3Director] Entregador saiu da linha de visão: câmera solta.", this);
+                    StopCameraFocus();
+                    EnsurePlayerFree();
+                    yield break;
+                }
+                yield return null;
+            }
+        }
+
+        private bool HasLineOfSight(Vector3 from, Vector3 to, Transform target)
+        {
+            Vector3 dir = to - from; float len = dir.magnitude;
+            if (len < 0.01f) return true;
+            foreach (var h in Physics.RaycastAll(from, dir / len, len - 0.05f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (h.transform.IsChildOf(target) || h.transform.IsChildOf(playerController.transform)) continue;
+                return false;
+            }
+            return true;
+        }
+
         private IEnumerator WalkDeliverymanBalconyExit()
         {
             if (deliveryman == null)

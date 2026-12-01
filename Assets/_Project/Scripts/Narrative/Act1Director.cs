@@ -24,7 +24,9 @@ namespace TheDelivery.Narrative
         MarinaArrives = 3, // Beat 3: Marina caminha até a mesa e senta
         Conversation = 4,  // Beat 4: conversa (ambas sentadas)
         MarinaLeaves = 5,  // Beat 5: Marina vai embora e some
-        ClearLeaves = 6    // Beat 6: Clear levanta e sai -> transição p/ o Journey (a rua)
+        ClearLeaves = 6,   // Beat 6: Clear levanta e sai -> transição p/ o Journey (a rua)
+        WaitForMarina = 7  // Beat 2b (2026-11-30): já ligou e convidou a Marina; espera ela chegar. Número 7 só para
+                           // não renumerar os saves antigos — no fluxo vem entre FreeRoam e MarinaArrives.
     }
 
     /// <summary>
@@ -87,7 +89,9 @@ namespace TheDelivery.Narrative
         [Header("Beat 1 - Levantar da cadeira (gate do Espaço)")]
         [Tooltip("Altura local da câmera em pé ao fim do levantar. Ideal ~ standEyeHeight " +
                  "do PlayerController (~1.65) para o handoff não dar 'snap'.")]
-        [SerializeField] private float standingCameraHeight = 1.65f;
+        [SerializeField] private float standingCameraHeight = 1.45f;
+        /// <summary>Altura dos olhos em pé: a do PlayerController (fonte única); o campo só vale sem player.</summary>
+        private float StandingEye => playerController != null ? playerController.StandEyeHeight : standingCameraHeight;
         [Tooltip("Duração (s) da subida da câmera ao levantar da cadeira.")]
         [SerializeField] private float standUpDuration = 1f;
         [Tooltip("Onde a Clear fica EM PÉ depois de levantar — fora da cadeira. " +
@@ -106,6 +110,24 @@ namespace TheDelivery.Narrative
         [Header("Beat 2 - FreeRoam")]
         [Tooltip("Tempo (s) de liberdade antes da Marina chegar.")]
         [SerializeField] private float marinaArrivalDelay = 8f;
+
+        [Header("Beat 2 - Ligação para a Marina (2026-11-30)")]
+        [Tooltip("O celular da Clear na mesa (componente DeadPhone). Armado no Beat 2: 'Ligar para a Marina'. Vazio = a Marina chega por tempo, como antes.")]
+        [SerializeField] private TheDelivery.Interaction.DeadPhone marinaCallPhone;
+        [Tooltip("A tela do celular (PhoneOrderCutscene) — mostra 'chamando', o cronômetro e o desligar.")]
+        [SerializeField] private TheDelivery.UI.PhoneOrderCutscene callCutscene;
+        [Tooltip("Pensamento que dá o objetivo: ligar para a Marina e chamá-la ao café.")]
+        [SerializeField] private ThoughtData callMarinaThought;
+        [Tooltip("A conversa ao telefone (a Clear convida a Marina).")]
+        [SerializeField] private DialogueData callDialogue;
+        [Tooltip("Pensamento depois de desligar (próximo objetivo: esperar a Marina).")]
+        [SerializeField] private ThoughtData afterCallThought;
+        [Tooltip("Tom de chamada (ringback) enquanto o telefone da Marina toca.")]
+        [SerializeField] private AudioClip callRingback;
+        [Tooltip("Farfalhar da roupa ao guardar o celular no bolso depois da ligação.")]
+        [SerializeField] private AudioClip callPocketSound;
+        [Tooltip("Se a Clear não ligar, o pensamento do objetivo se repete a cada N segundos.")]
+        [SerializeField] private float callReminderInterval = 30f;
 
         [Header("Beat 3/5 - Marina")]
         [Tooltip("Ponto de spawn/saída da Marina (porta).")]
@@ -230,6 +252,7 @@ namespace TheDelivery.Narrative
             Act1Beat.Conversation  => BeatConversation(),
             Act1Beat.MarinaLeaves  => BeatMarinaLeaves(),
             Act1Beat.ClearLeaves   => BeatClearLeaves(),
+            Act1Beat.WaitForMarina => BeatWaitForMarina(),
             _ => null,
         };
 
@@ -394,7 +417,7 @@ namespace TheDelivery.Narrative
                 body.SetPositionAndRotation(toBodyPos, toBodyRot);
                 if (characterController != null)
                     characterController.enabled = true;
-                playerController.SyncCameraState(0f, standingCameraHeight);
+                playerController.SyncCameraState(0f, StandingEye);
                 yield break;
             }
 
@@ -415,21 +438,21 @@ namespace TheDelivery.Narrative
                     Vector3.Lerp(fromBodyPos, toBodyPos, t),
                     Quaternion.Slerp(fromBodyRot, toBodyRot, t));
 
-                float h = Mathf.Lerp(fromHeight, standingCameraHeight, t);
+                float h = Mathf.Lerp(fromHeight, StandingEye, t);
                 cam.localPosition = new Vector3(cam.localPosition.x, h, cam.localPosition.z);
                 cam.localRotation = Quaternion.Euler(Mathf.Lerp(fromPitch, 0f, t), 0f, 0f);
                 yield return null;
             }
 
             body.SetPositionAndRotation(toBodyPos, toBodyRot);
-            cam.localPosition = new Vector3(cam.localPosition.x, standingCameraHeight, cam.localPosition.z);
+            cam.localPosition = new Vector3(cam.localPosition.x, StandingEye, cam.localPosition.z);
             cam.localRotation = Quaternion.identity;
 
             // De pé e fora da cadeira: religa a física e alinha o estado interno da
             // câmera (pitch 0, altura em pé) para o handoff sem "snap".
             if (characterController != null)
                 characterController.enabled = true;
-            playerController.SyncCameraState(0f, standingCameraHeight);
+            playerController.SyncCameraState(0f, StandingEye);
         }
 
         /// <summary>
@@ -500,8 +523,98 @@ namespace TheDelivery.Narrative
         /// </summary>
         private IEnumerator BeatFreeRoam()
         {
+            // Sem o celular configurado: o comportamento antigo (a Marina chega por tempo).
+            if (marinaCallPhone == null)
+            {
+                yield return new WaitForSeconds(marinaArrivalDelay);
+                AdvanceToBeat(Act1Beat.MarinaArrives);
+                yield break;
+            }
+
+            // OBJETIVO: ligar para a Marina e chamá-la ao café. O celular dela fica na mesa (F: "Ligar para a Marina").
+            ShowMarinaPhone(true);
+            bool called = false;
+            marinaCallPhone.Arm(() => called = true);
+            yield return ShowThoughtAndWait(callMarinaThought);
+            float idle = 0f;
+            while (!called)
+            {
+                idle += Time.deltaTime;
+                if (callReminderInterval > 0f && idle >= callReminderInterval && callMarinaThought != null &&
+                    (ThoughtSystem.Instance == null || !ThoughtSystem.Instance.IsShowing))
+                {
+                    idle = 0f;
+                    ShowThought(callMarinaThought);
+                }
+                yield return null;
+            }
+            yield return MarinaPhoneCall();
+            AdvanceToBeat(Act1Beat.WaitForMarina);
+        }
+
+        /// <summary>
+        /// A LIGAÇÃO: trava a Clear, o celular sai da mesa (vai para a mão), a tela de chamada aparece com o tom de
+        /// chamando, a Marina atende e a conversa (texto, como a do café) corre por cima; ao fim ela desliga e guarda o
+        /// celular no bolso. Sem a tela configurada, só a conversa.
+        /// </summary>
+        private IEnumerator MarinaPhoneCall()
+        {
+            playerController.CanMove = false;
+            playerController.CanLookOverride = false;
+            if (playerInteraction != null) playerInteraction.InteractionEnabled = false;
+            ShowMarinaPhone(false);
+
+            if (callCutscene != null)
+            {
+                callCutscene.gameObject.SetActive(true);
+                yield return callCutscene.PlayCall("Marina", callRingback);
+            }
+
+            ShowDialogue(callDialogue);
+            yield return null;
+            yield return new WaitUntil(() => DialogueSystem.Instance == null || !DialogueSystem.Instance.IsShowing);
+
+            if (callCutscene != null)
+            {
+                yield return callCutscene.EndCall();
+                yield return callCutscene.PocketAway(callPocketSound);
+                callCutscene.gameObject.SetActive(false);
+            }
+
+            playerController.CanMove = true;
+            if (playerInteraction != null) playerInteraction.InteractionEnabled = true;
+            Debug.Log("[Act1Director] Ligação feita: a Marina está a caminho (próximo objetivo: esperar na mesa).", this);
+        }
+
+        // --- BEAT 2b: WaitForMarina ---------------------------------------
+
+        /// <summary>Depois da ligação: o próximo objetivo (esperar a Marina), e ela chega depois de
+        /// <see cref="marinaArrivalDelay"/>. Um save feito aqui volta direto à espera, sem refazer a ligação.</summary>
+        private IEnumerator BeatWaitForMarina()
+        {
+            ShowMarinaPhone(false);   // o celular já está no bolso
+            if (marinaCallPhone != null) marinaCallPhone.Disarm();
+            playerController.CanMove = true;
+            if (playerInteraction != null) playerInteraction.InteractionEnabled = true;
+            yield return ShowThoughtAndWait(afterCallThought);
             yield return new WaitForSeconds(marinaArrivalDelay);
             AdvanceToBeat(Act1Beat.MarinaArrives);
+        }
+
+        /// <summary>Mostra/esconde o celular da mesa (renderers e colisores; o objeto segue ativo).</summary>
+        private void ShowMarinaPhone(bool on)
+        {
+            if (marinaCallPhone == null) return;
+            foreach (var r in marinaCallPhone.GetComponentsInChildren<Renderer>(true)) r.enabled = on;
+            foreach (var c in marinaCallPhone.GetComponentsInChildren<Collider>(true)) c.enabled = on;
+        }
+
+        private IEnumerator ShowThoughtAndWait(ThoughtData thought)
+        {
+            if (thought == null) yield break;
+            ShowThought(thought);
+            yield return null;
+            yield return new WaitUntil(() => ThoughtSystem.Instance == null || !ThoughtSystem.Instance.IsShowing);
         }
 
         // --- BEAT 3: MarinaArrives ----------------------------------------

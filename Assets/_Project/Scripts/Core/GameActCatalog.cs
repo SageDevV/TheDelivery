@@ -40,6 +40,7 @@ namespace TheDelivery.Core
             new ActInfo(GameAct.Act3,         GameScene.Apartment, "Ato 3",      "O Apartamento"),
             new ActInfo(GameAct.Act4,         GameScene.Apartment, "Ato 4",      "A Caçada"),
             new ActInfo(GameAct.ActEscape,    GameScene.Escape,    "Ato 5",      "A Fuga"),
+            new ActInfo(GameAct.ActHighway,   GameScene.Highway,   "Ato 6",      "A Estrada"),
         };
 
         /// <summary>Posição do ato na história (-1 se não for jogável).</summary>
