@@ -180,7 +180,9 @@ namespace TheDelivery.Player
                     overlayCanvases.Add(cv);
                     cv.renderMode = RenderMode.ScreenSpaceCamera;
                     cv.worldCamera = cam;
-                    cv.planeDistance = cam.nearClipPlane + 0.001f; // colado na lente: nada da cena passa na frente da UI
+                    // colado na lente: nada da cena passa na frente da UI. Com o plano de corte muito curto (0,05 m, ao volante no
+                    // Ato 6) o texto TMP sumia do quadro: nunca menos que 0,1 m.
+                    cv.planeDistance = cam.nearClipPlane < 0.1f ? 0.1f : cam.nearClipPlane + 0.001f;
                 }
             Canvas.ForceUpdateCanvases();
 

@@ -7,10 +7,10 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: HighwayGround
-  m_DiffuseTexture: {fileID: 2800000, guid: c20fc5190647fd84ab284fcccf4e325a, type: 2}
-  m_NormalMapTexture: {fileID: 0}
+  m_DiffuseTexture: {fileID: 2800000, guid: 174d070c3d09b6646a12257e526d4d99, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: cc9ba4d62698d1a4697f070d877cabc3, type: 3}
   m_MaskMapTexture: {fileID: 0}
-  m_TileSize: {x: 6, y: 6}
+  m_TileSize: {x: 3.5, y: 3.5}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0

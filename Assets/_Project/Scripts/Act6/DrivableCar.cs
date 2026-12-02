@@ -1,8 +1,8 @@
 using System.Collections;
+using TheDelivery.Act5;
 using TheDelivery.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
 
 namespace TheDelivery.Act6
 {
@@ -45,6 +45,14 @@ namespace TheDelivery.Act6
         [SerializeField] private float lookSensitivity = 0.09f;
         [SerializeField] private Vector2 yawLimit = new Vector2(-110f, 110f);
         [SerializeField] private Vector2 pitchLimit = new Vector2(-35f, 45f);
+        [Header("Ao volante (a mesma pose do fim do Ato 5)")]
+        [SerializeField] private MeshFilter cabin;
+        [SerializeField] private Material steeringFinish;
+        [SerializeField] private Transform leftHand, rightHand;
+        [SerializeField] private Renderer[] headlightLenses;
+        [SerializeField] private Light dashLight;
+        [Tooltip("Graus do volante por grau de esterço das rodas.")]
+        [SerializeField] private float steeringRatio = 3.2f;
 
         private Rigidbody rb;
         private readonly Vector3[] wheelLocal = new Vector3[4];
@@ -53,7 +61,13 @@ namespace TheDelivery.Act6
         private float lookYaw, lookPitch, steerSmoothed;
         private float fuelUsed;
         private bool engineOn;
-        private RectTransform needle; private Image reserveLamp; private GameObject gauge;
+        private Renderer[] glass;
+        private Camera seatCam; private float prevNear;
+        // pose ao volante (EscapeCar.PoseDriver): volante separado do painel, mãos às 9 e às 3, braços por IK
+        private Transform steeringPivot; private Mesh stationaryCabin, movableWheel;
+        private SkinnedMeshRenderer leftSkin, rightSkin; private DrivingArm leftArm, rightArm;
+        private Quaternion steering = Quaternion.identity;
+        private float poseTime, lastForward, accelSmoothed, leanForward;   // vidros do modelo: opacos por dentro (o Tocus é low-poly) — somem com ela ao volante
 
         /// <summary>Entrada externa (demos/roteiro): x = esterço −1..1, y = acelerador −1..1. Null = teclado/controle.</summary>
         public Vector2? ScriptedInput { get; set; }
@@ -79,7 +93,25 @@ namespace TheDelivery.Act6
             wheelLocal[1] = new Vector3(wheelHalfTrack.x, rayHeight, wheelHalfTrack.y);    // FR
             wheelLocal[2] = new Vector3(-wheelHalfTrack.x, rayHeight, -wheelHalfTrack.y);  // RL
             wheelLocal[3] = new Vector3(wheelHalfTrack.x, rayHeight, -wheelHalfTrack.y);   // RR
+            if (cabin != null && steeringFinish != null)
+                steeringPivot = EscapeCar.SplitSteeringWheel(transform, cabin, steeringFinish, out stationaryCabin, out movableWheel);
+            if (leftHand != null && rightHand != null)
+            {
+                leftSkin = leftHand.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                rightSkin = rightHand.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                leftArm = new DrivingArm(leftSkin.transform);
+                rightArm = new DrivingArm(rightSkin.transform);
+                leftHand.gameObject.SetActive(false); rightHand.gameObject.SetActive(false);
+            }
         }
+
+        private void OnDestroy()
+        {
+            if (stationaryCabin != null) Destroy(stationaryCabin);
+            if (movableWheel != null) Destroy(movableWheel);
+        }
+
+        private bool HasHands => leftSkin != null && rightSkin != null && steeringPivot != null;
 
         // ------------------------------------------------------------------ motorista
         /// <summary>Senta a Clear no banco (sem animação: o Ato 6 começa com ela já dirigindo).</summary>
@@ -93,10 +125,23 @@ namespace TheDelivery.Act6
             pc.transform.position = seat.position - transform.up * pc.EyeHeight;
             var head = pc.CameraHolder;
             head.localPosition = new Vector3(0f, pc.EyeHeight, 0f); head.localRotation = Quaternion.identity;
-            lookYaw = 0f; lookPitch = 6f;
+            lookYaw = 0f; lookPitch = HasHands ? 0f : 6f;   // com as mãos, a inclinação de 9° vem da pose do Ato 5
+            if (HasHands)
+            {
+                foreach (var (hand, skin) in new[] { (leftHand, leftSkin), (rightHand, rightSkin) })
+                {
+                    hand.gameObject.SetActive(true);
+                    skin.SetBlendShapeWeight(EscapeCar.WheelGripShape, 100f);
+                    skin.SetBlendShapeWeight(EscapeCar.WireReleaseShape, 0f);
+                }
+                lastForward = ForwardSpeed; accelSmoothed = 0f;
+                leanForward = Speed > 1f ? 1f : 0f;
+            }
+            if (dashLight != null) dashLight.enabled = true;
             var body = pc.GetComponentInChildren<FirstPersonBody>(true); if (body != null) body.gameObject.SetActive(false);
-            var cam = head.GetComponentInChildren<Camera>(); if (cam != null) cam.nearClipPlane = Mathf.Min(cam.nearClipPlane, 0.05f);
-            BuildGauge();
+            var cam = head.GetComponentInChildren<Camera>(); if (cam != null) { prevNear = cam.nearClipPlane; seatCam = cam; cam.nearClipPlane = Mathf.Min(cam.nearClipPlane, 0.05f); }
+            glass = System.Array.FindAll(GetComponentsInChildren<Renderer>(true), r => r.name.Contains("Win_"));
+            foreach (var g in glass) g.enabled = false;
         }
 
         /// <summary>A Clear desce do carro (pela porta do motorista) e volta a andar.</summary>
@@ -114,9 +159,11 @@ namespace TheDelivery.Act6
             for (float t = 0f; t < 1.6f; t += Time.deltaTime)
             {
                 float u = Mathf.SmoothStep(0f, 1f, t / 1.6f);
+                if (HasHands) LetGo(Mathf.Clamp01(t / 0.45f));
                 head.SetPositionAndRotation(Vector3.Lerp(fromPos, toPos, u) + Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.15f, Quaternion.Slerp(fromRot, toRot, u));
                 yield return null;
             }
+            if (HasHands) { leftHand.gameObject.SetActive(false); rightHand.gameObject.SetActive(false); }
             pc.transform.SetParent(null, true);
             pc.transform.SetPositionAndRotation(outside, Quaternion.LookRotation(Vector3.ProjectOnPlane(transform.forward, Vector3.up)));
             head.localPosition = new Vector3(0f, pc.StandEyeHeight, 0f); head.localRotation = Quaternion.identity;
@@ -124,7 +171,8 @@ namespace TheDelivery.Act6
             var body = pc.GetComponentInChildren<FirstPersonBody>(true); if (body != null) body.gameObject.SetActive(true);
             pc.SyncCameraState(0f, pc.StandEyeHeight);
             pc.CanMove = true;
-            if (gauge != null) gauge.SetActive(false);
+            if (glass != null) foreach (var g in glass) if (g != null) g.enabled = true;
+            if (seatCam != null && prevNear > 0f) seatCam.nearClipPlane = prevNear;   // a pé, o plano de corte volta ao normal
         }
 
         // ------------------------------------------------------------------ motor
@@ -136,7 +184,33 @@ namespace TheDelivery.Act6
                 if (withStarter && starter != null) engine.PlayOneShot(starter, 0.8f);
                 engine.clip = engineLoop; engine.loop = true; engine.volume = 0.55f; engine.Play();
             }
-            foreach (var l in headlights) if (l != null) l.enabled = true;
+            SwitchOnHeadlights();
+        }
+
+        /// <summary>Faróis baixos acesos, com a lente brilhando (igual ao EscapeCar.SwitchOnHeadlights). Ficam acesos com
+        /// o motor morto (bateria): o carro parado na ponte continua iluminando a estrada.</summary>
+        public void SwitchOnHeadlights()
+        {
+            var props = new MaterialPropertyBlock();
+            int emission = Shader.PropertyToID("_EmissionColor");
+            for (int i = 0; i < headlights.Length; i++)
+            {
+                var lamp = headlights[i]; if (lamp == null) continue;
+                lamp.enabled = true;
+                if (headlightLenses == null || i >= headlightLenses.Length || headlightLenses[i] == null) continue;
+                var lens = headlightLenses[i];
+                lens.GetPropertyBlock(props);
+                props.SetColor(emission, lamp.color * 3.6f);
+                lens.SetPropertyBlock(props);
+            }
+        }
+
+        /// <summary>Abasteceu (o galão da vila): devolve segundos de motor ligado.</summary>
+        public void AddFuel(float seconds)
+        {
+            fuelUsed = Mathf.Max(0f, fuelUsed - seconds);
+            if (fuelSeconds - fuelUsed < seconds) fuelUsed = Mathf.Max(0f, fuelSeconds - seconds);
+            OutOfFuel = false;
         }
 
         private void KillEngine()
@@ -250,12 +324,7 @@ namespace TheDelivery.Act6
                 engine.pitch = Mathf.Lerp(0.75f, 1.45f, s) * Mathf.Lerp(0.6f, 1f, sputterMul);
                 engine.volume = Mathf.Lerp(0.42f, 0.7f, s) * Mathf.Lerp(0.35f, 1f, sputterMul);
             }
-            if (gauge != null && gauge.activeSelf)
-            {
-                needle.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-60f, 60f, FuelLeft01));
-                bool blink = OnReserve && (Time.time % 1.2f) < 0.7f;
-                reserveLamp.color = new Color(1f, 0.62f, 0.1f, OnReserve ? (blink ? 0.95f : 0.25f) : 0.08f);
-            }
+            // (2026-12-01: sem marcador de gasolina no HUD — a gasolina continua contando por baixo)
         }
 
         private void LateUpdate()
@@ -277,29 +346,56 @@ namespace TheDelivery.Act6
                 lookPitch = Mathf.Clamp(lookPitch - r.y * 90f * Time.deltaTime, pitchLimit.x, pitchLimit.y);
             }
             driver.transform.SetPositionAndRotation(seat.position - transform.up * driver.EyeHeight, transform.rotation);
-            head.localPosition = new Vector3(0f, driver.EyeHeight, 0f);
-            head.localRotation = Quaternion.Euler(lookPitch, lookYaw, 0f);
+            if (!HasHands)
+            {
+                head.localPosition = new Vector3(0f, driver.EyeHeight, 0f);
+                head.localRotation = Quaternion.Euler(lookPitch, lookYaw, 0f);
+                return;
+            }
+            float dt = Time.deltaTime;
+            poseTime += dt;
+            // aceleração sentida no corpo (0..1), como o 4·t·(1−t) da arrancada do Ato 5
+            float fwd = ForwardSpeed;
+            float accel = dt > 1e-5f ? (fwd - lastForward) / dt : 0f; lastForward = fwd;
+            accelSmoothed = Mathf.Lerp(accelSmoothed, Mathf.Clamp01(accel / 2.6f), 1f - Mathf.Exp(-5f * dt));
+            leanForward = Mathf.MoveTowards(leanForward, Speed > 1f ? 1f : 0f, dt / 1.35f);
+            // volante: o esterço das rodas (D = direita = +) gira o aro no sentido horário visto do banco
+            steering = Quaternion.AngleAxis(Mathf.Clamp(-steerSmoothed * steeringRatio, -70f, 70f), EscapeCar.ColumnAxis);
+            steeringPivot.localRotation = steering;
+            PoseDriver(head, poseTime, accelSmoothed, leanForward);
         }
 
-        // ------------------------------------------------------------------ marcador de gasolina
-        private void BuildGauge()
+        /// <summary>EscapeCar.PoseDriver: respiração, recuo na aceleração, inclinação para a frente ao andar, mãos no aro
+        /// (às 9 e às 3) girando com o volante e os braços por IK. O olhar do mouse soma por cima.</summary>
+        private void PoseDriver(Transform head, float time, float acceleration, float lean)
         {
-            if (gauge != null) { gauge.SetActive(true); return; }
-            gauge = new GameObject("MarcadorGasolina", typeof(RectTransform));
-            var canvas = gauge.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 20;
-            var scaler = gauge.AddComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1920, 1080);
-            Image Img(string n, Transform p, Color c, Vector2 pos, Vector2 size, Vector2 pivot)
-            {
-                var go = new GameObject(n, typeof(RectTransform), typeof(Image)); go.transform.SetParent(p, false);
-                var rt = (RectTransform)go.transform; rt.anchorMin = rt.anchorMax = new Vector2(0f, 0f); rt.pivot = pivot;
-                rt.anchoredPosition = pos; rt.sizeDelta = size; var im = go.GetComponent<Image>(); im.color = c; im.raycastTarget = false; return im;
-            }
-            var dial = Img("Mostrador", gauge.transform, new Color(0f, 0f, 0f, 0.45f), new Vector2(150f, 90f), new Vector2(170f, 90f), new Vector2(0.5f, 0f));
-            Img("E", dial.transform, new Color(0.85f, 0.2f, 0.15f, 0.9f), new Vector2(14f, 10f), new Vector2(18f, 6f), new Vector2(0f, 0f));
-            Img("F", dial.transform, new Color(0.9f, 0.9f, 0.9f, 0.9f), new Vector2(138f, 10f), new Vector2(18f, 6f), new Vector2(0f, 0f));
-            var n = Img("Ponteiro", dial.transform, new Color(1f, 0.55f, 0.12f, 0.95f), new Vector2(85f, 8f), new Vector2(4f, 70f), new Vector2(0.5f, 0f));
-            needle = n.rectTransform;
-            reserveLamp = Img("Reserva", dial.transform, new Color(1f, 0.62f, 0.1f, 0.08f), new Vector2(76f, 34f), new Vector2(18f, 18f), new Vector2(0f, 0f));
+            float breath = Mathf.Sin(time * 1.65f);
+            Vector3 offset = new Vector3(0f, .003f * breath - .007f * acceleration, -.045f + .12f * lean - .012f * acceleration);
+            head.SetPositionAndRotation(transform.TransformPoint(seat.localPosition + offset),
+                transform.rotation * Quaternion.Euler(0f, lookYaw, 0f) * Quaternion.Euler(9f - .95f * acceleration - .19f * breath + lookPitch, 0f, 0f));
+            Vector3 tangent = new Vector3(0f, .92f, .39f);
+            leftHand.localPosition = EscapeCar.WheelCentre + steering * (EscapeCar.LeftGrip - EscapeCar.WheelCentre);
+            rightHand.localPosition = EscapeCar.WheelCentre + steering * (EscapeCar.RightGrip - EscapeCar.WheelCentre);
+            leftHand.localRotation = steering * Quaternion.AngleAxis(2.6f * acceleration + .35f * breath, tangent) * EscapeCar.WheelRotation(-1f);
+            rightHand.localRotation = steering * Quaternion.AngleAxis(-1.9f * acceleration - .25f * breath, tangent) * EscapeCar.WheelRotation(1f);
+            Quaternion undoTurn = transform.rotation * Quaternion.Inverse(steering) * Quaternion.Inverse(transform.rotation);
+            leftArm.Pose(undoTurn, steeringPivot.position);
+            rightArm.Pose(undoTurn, steeringPivot.position);
         }
+
+        /// <summary>Ao descer: os dedos abrem e as mãos recuam do aro (o ReleaseWires do Ato 5, ao contrário).</summary>
+        private void LetGo(float u)
+        {
+            float e = Mathf.SmoothStep(0f, 1f, u);
+            leftHand.localPosition = EscapeCar.WheelCentre + steering * (EscapeCar.LeftGrip - EscapeCar.WheelCentre) + new Vector3(-.03f, -.09f, -.16f) * e;
+            rightHand.localPosition = EscapeCar.WheelCentre + steering * (EscapeCar.RightGrip - EscapeCar.WheelCentre) + new Vector3(.04f, -.10f, -.17f) * e;
+            leftSkin.SetBlendShapeWeight(EscapeCar.WheelGripShape, 100f * (1f - e)); leftSkin.SetBlendShapeWeight(EscapeCar.WireReleaseShape, 60f * e);
+            rightSkin.SetBlendShapeWeight(EscapeCar.WheelGripShape, 100f * (1f - e)); rightSkin.SetBlendShapeWeight(EscapeCar.WireReleaseShape, 60f * e);
+            Quaternion undoTurn = transform.rotation * Quaternion.Inverse(steering) * Quaternion.Inverse(transform.rotation);
+            leftArm.Pose(undoTurn, steeringPivot.position);
+            rightArm.Pose(undoTurn, steeringPivot.position);
+            if (u >= 1f) { leftHand.gameObject.SetActive(false); rightHand.gameObject.SetActive(false); }
+        }
+
     }
 }

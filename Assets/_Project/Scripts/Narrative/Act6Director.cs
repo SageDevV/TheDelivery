@@ -1,8 +1,12 @@
 using System.Collections;
+using TheDelivery.Act5;
 using TheDelivery.Act6;
+using TheDelivery.AI;
 using TheDelivery.Core;
+using TheDelivery.Interaction;
 using TheDelivery.Persistence;
 using TheDelivery.Player;
+using TheDelivery.UI;
 using UnityEngine;
 
 namespace TheDelivery.Narrative
@@ -12,18 +16,24 @@ namespace TheDelivery.Narrative
     {
         None = 0,
         Drive = 1,     // dirigindo na estrada costeira (≤ 4 min de gasolina)
-        OutOfGas = 2,  // o motor engasga e morre; ela desce
-        Condo = 3,     // o condomínio: pedir ajuda (Fase 2)
-        Village = 4,   // a vila abandonada: o Lenin caça (Fase 3)
-        Station = 5,   // a estação repetidora: o rádio (Fase 4)
-        Dawn = 6       // desce rumo à cidade (Fase 4)
+        OutOfGas = 2,  // o motor engasga e morre na ponte caída; ela desce
+        Condo = 3,     // Residencial Mirante: fusível → disjuntor → portão; o morador (gasolina perto da torre); carregar o celular
+        Station = 4,   // estação da torre: sinal → liga para a polícia → o LENIN intercepta; bilhete: o galão está na vila velha
+        Village = 5,   // vila abandonada: a camionete dele; o galão no galpão; o Lenin caça
+        Escape = 6     // de volta ao carro: abastece, dá partida e foge (o Lenin na beira da estrada)
     }
 
     /// <summary>
-    /// "Maestro" do Ato 6 — A Estrada (2026-12-01, Fase 1). A Clear começa JÁ DIRIGINDO o carro que o Lenin deixou no
-    /// cais. A gasolina (DrivableCar) dura no máximo 4 min; ou acaba antes, se ela chegar à ponte caída. Ela desce e o
-    /// resto do ato é a pé: condomínio → vila → estação (Fases 2–4; aqui ficam só as zonas de passagem).
-    /// A luz vermelha da torre, no alto do morro, é visível da estrada inteira (o farol do level design).
+    /// "Maestro" do Ato 6 — A Estrada. ROTEIRO NOVO (2026-12-01, pedido do usuário):
+    ///   1. CONDOMÍNIO — o carro morre na ponte caída. Portão sem energia; fusível na gaveta da guarita → disjuntor → luz.
+    ///      Um MORADOR (casa 7) sai na varanda e conversa cara a cara: deixou um galão de gasolina perto da estação da torre
+    ///      e diz que lá em cima o celular às vezes pega. A Clear CARREGA O CELULAR na tomada da guarita (vira lanterna).
+    ///   2. ESTAÇÃO DA TORRE — perto da torre pega sinal: ela liga 190; a atendente some na estática e quem fica na linha é
+    ///      o LENIN ("vem buscar, eu te espero na vila"). No lugar do galão, um BILHETE: "o galão está na vila velha".
+    ///   3. VILA ABANDONADA — a camionete dele parada na entrada (motor estalando, ainda quente). O galão no galpão de redes.
+    ///      O Lenin caça (AntagonistAI, esconderijos nos armários); pegar o galão faz barulho.
+    ///   4. FUGA — de volta à ponte: abastece o carro, dá partida e sai; os faróis pegam o Lenin parado na beira da estrada.
+    ///      Cartela do Ato 7 (a delegacia).
     /// </summary>
     public sealed class Act6Director : BeatDirector<Act6Beat>
     {
@@ -31,25 +41,116 @@ namespace TheDelivery.Narrative
         [SerializeField] private PlayerController playerController;
         [SerializeField] private DrivableCar car;
         [SerializeField] private RoadPath road;
-        [Tooltip("Fim da estrada: a ponte caída. Chegando aqui, o motor morre mesmo com gasolina.")]
+        [Tooltip("Onde o carro costuma parar (perto do condomínio): retomada e fuga partem daqui.")]
         [SerializeField] private Transform bridgeStop;
-        [SerializeField] private float bridgeStopRadius = 45f;
+        [Tooltip("Passando por aqui (perto do condomínio), a gasolina entra nos últimos segundos: o motor engasga e morre sozinho. Sem barreira.")]
+        [SerializeField] private Transform fuelOutPoint;
+        [SerializeField] private float fuelOutLeft = 9f;
         [SerializeField] private Transform condoZone, villageZone, stationZone;
         [SerializeField] private float zoneRadius = 14f;
         [Tooltip("Placas da estrada: ao passar perto, a Clear lê em voz baixa (pensamento).")]
         [SerializeField] private Transform[] signs;
         [SerializeField] private string[] signThoughts;
 
-        private bool[] signRead;
+        [Header("Retomada (carregar jogo / tecla de depuração): onde cada beat começa a pé")]
+        [SerializeField] private Transform condoEntry, stationEntry, villageEntry, carEntry;
 
+        [Header("Condomínio")]
+        [SerializeField] private Act6Usable guardLog, intercomUse, mapUse, moradorUse, chargeUse;
+        [SerializeField] private Light[] condoLamps;
+        [SerializeField] private Light moradoraLight, porchLight;
+        [SerializeField] private GameObject moradora, morador;
+        [Tooltip("O celular dela na bancada da guarita, ligado no carregador (aparece ao carregar).")]
+        [SerializeField] private GameObject chargingPhone;
+        [SerializeField] private float chargeSeconds = 9f;
+        [SerializeField] private GameObject phoneModel;
+
+        [Header("Estação")]
+        [SerializeField] private Transform signalSpot;
+        [SerializeField] private float signalRadius = 16f;
+        [SerializeField] private Act6Usable mugUse, stationNoteUse;
+        [SerializeField] private GameObject stationNote;
+
+        [Header("Vila")]
+        [SerializeField] private Act6Usable jerrycanUse;
+        [SerializeField] private GameObject jerrycanInVillage;
+        [SerializeField] private AntagonistAI lenin;
+        [SerializeField] private Transform leninSpawn;
+        [SerializeField] private float villageRadius = 75f;
+        [SerializeField] private AudioSource truckTicking;
+
+        [Header("Fuga")]
+        [SerializeField] private Act6Usable fuelCapUse, driverDoorUse;
+        [SerializeField] private GameObject jerrycanAtCar;
+        [Tooltip("Onde o Lenin fica parado na beira da estrada quando os faróis passam por ele.")]
+        [SerializeField] private Transform leninRoadside;
+        [SerializeField] private float escapeDistance = 160f;
+
+        [Header("Luzes da cidade (vistas do alto do morro)")]
+        [SerializeField] private Light moon;
+        [SerializeField] private GameObject cityLights;
+
+        [Header("Som")]
+        [SerializeField] private AudioClip rainCarLoop, engineDie, carRadioStatic, coastLoop, villageLoop, stationLoop, hillLoop;
+        [SerializeField] private AudioClip keysPickup, phoneTap, chargePlug, dialRing, callStatic, callDrop, canPickup, fuelPour, carStarter;
+        [SerializeField] private AudioClip[] flickerClips;
+        [Tooltip("Diálogos SÓ EM TEXTO (2026-12-01): nenhuma fala gravada no Ato 6.")]
+        [SerializeField] private string[] moradorText;
+        [SerializeField] private string[] operatorText;
+        [SerializeField] private string[] leninText;
+
+        private bool[] signRead;
+        private bool fuelOutTriggered, moradorOut, talking, talked, charging, phoneCharged, calling, called, noteRead, hasGas, refueled, inCar;
+        private AudioSource rainSrc, carRadioSrc, coastSrc, villageSrc, stationSrc, hillSrc, sfx, phoneSpeaker;
+        private Vector3 spawnPos;
+        private PhoneFlashlight flashlight;
+
+        public bool Talked => talked;
+        public bool PhoneCharged => phoneCharged;
+        public bool Called => called;
+        public bool NoteRead => noteRead;
+        public bool HasGas => hasGas;
+        public bool Refueled => refueled;
+        public bool InCar => inCar;
+        public bool Charging => charging;
+
+        // ------------------------------------------------------------------ ciclo
         private void Start()
         {
             if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();
+            spawnPos = playerController != null ? playerController.transform.position : Vector3.zero;
             var cam = Camera.main;
             if (cam != null) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = RenderSettings.fogColor; }
             foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (t.name == "StandUpPrompt") t.gameObject.SetActive(false);
             signRead = new bool[signs != null ? signs.Length : 0];
+
+            rainSrc = Loop(rainCarLoop, 0f); carRadioSrc = Loop(carRadioStatic, 0f); coastSrc = Loop(coastLoop, 0f);
+            villageSrc = Loop(villageLoop, 0f); stationSrc = Loop(stationLoop, 0f); hillSrc = Loop(hillLoop, 0f);
+            sfx = gameObject.AddComponent<AudioSource>(); sfx.playOnAwake = false; sfx.spatialBlend = 0f;
+            // o alto-falante do celular (2D, faixa estreita de telefone)
+            var ps = new GameObject("AltoFalanteDoCelular"); ps.transform.SetParent(transform, false);
+            phoneSpeaker = ps.AddComponent<AudioSource>(); phoneSpeaker.playOnAwake = false; phoneSpeaker.spatialBlend = 0f;
+            ps.AddComponent<AudioLowPassFilter>().cutoffFrequency = 3400f;
+            ps.AddComponent<AudioHighPassFilter>().cutoffFrequency = 350f;
+
+            Hook(guardLog, OnLog); Hook(intercomUse, OnIntercom); Hook(mapUse, OnMap); Hook(moradorUse, OnMorador); Hook(chargeUse, OnCharge);
+            Hook(mugUse, OnMug); Hook(stationNoteUse, OnStationNote); Hook(jerrycanUse, OnJerrycan);
+            Hook(fuelCapUse, OnFuelCap); Hook(driverDoorUse, OnDriverDoor);
+            SetUsable(moradorUse, false); SetUsable(chargeUse, true); SetUsable(stationNoteUse, false);
+            SetUsable(jerrycanUse, false); SetUsable(fuelCapUse, false); SetUsable(driverDoorUse, false);
+            if (chargingPhone != null) chargingPhone.SetActive(false);
+            if (jerrycanAtCar != null) jerrycanAtCar.SetActive(false);
+            if (stationNote != null) stationNote.SetActive(false);
+            if (morador != null) morador.SetActive(false);
+            if (porchLight != null) porchLight.enabled = false;
+            // o condomínio tem luz (ninguém invade nada: ela entra pelo portão aberto)
+            foreach (var l in condoLamps ?? new Light[0]) if (l != null) l.enabled = true;
+            if (car != null && car.FuelSeconds < 600f) car.FuelSeconds = 900f;   // o tanque não acaba antes do condomínio
+            if (cam != null) { cam.farClipPlane = Mathf.Min(cam.farClipPlane, 1800f); cam.layerCullSpherical = true; }
+            if (cityLights != null) cityLights.SetActive(true);
+            if (lenin != null) { lenin.SuspendForDirector(); lenin.gameObject.SetActive(false); }
+
             AdvanceToBeat(startBeat);
         }
 
@@ -58,23 +159,114 @@ namespace TheDelivery.Narrative
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             HandleDebugKeys();
 #endif
+            Ambience();
         }
+
+        private AudioSource Loop(AudioClip c, float vol)
+        {
+            var s = gameObject.AddComponent<AudioSource>();
+            s.clip = c; s.loop = true; s.volume = vol; s.spatialBlend = 0f; s.playOnAwake = false;
+            if (c != null) s.Play();
+            return s;
+        }
+
+        private static void Hook(Act6Usable u, System.Action<Act6Usable> h) { if (u != null) u.Used += h; }
+        private static void SetUsable(Act6Usable u, bool on) { if (u != null) u.Usable = on; }
 
         protected override IEnumerator CreateBeatRoutine(Act6Beat beat) => beat switch
         {
             Act6Beat.Drive => BeatDrive(),
             Act6Beat.OutOfGas => BeatOutOfGas(),
-            Act6Beat.Condo => BeatZone(condoZone, "Uma luz acesa... ali. Alguém mora ali.", "Preciso de um telefone.", Act6Beat.Village),
-            Act6Beat.Village => BeatZone(villageZone, "A vila... parece que ninguém mora aqui faz tempo.", "A trilha da torre começa do outro lado.", Act6Beat.Station),
-            Act6Beat.Station => BeatZone(stationZone, "A torre. Tem que ter um rádio aqui.", "Alguém... por favor.", Act6Beat.Dawn),
-            Act6Beat.Dawn => BeatDawn(),
+            Act6Beat.Condo => BeatCondo(),
+            Act6Beat.Station => BeatStation(),
+            Act6Beat.Village => BeatVillage(),
+            Act6Beat.Escape => BeatEscape(),
             _ => null,
         };
 
-        private static void Think(string s) => ThoughtSystem.Instance?.Show(s);
+        protected override void OnBeatExit(Act6Beat next)
+        {
+            if (CurrentBeat == Act6Beat.Village && next != Act6Beat.Village) StowLenin();
+        }
 
-        private bool NearBridge => car != null && bridgeStop != null &&
-                                   DirectorUtility.IsWithinRadiusXZ(car.transform.position, bridgeStop.position, bridgeStopRadius);
+        private static void Think(string s) => ThoughtSystem.Instance?.Show(s);
+        private static void ThinkNow(string s) => ThoughtSystem.Instance?.ShowImmediate(s);
+        private Vector3 P => playerController.transform.position;
+        private bool Near(Transform t, float r) => t != null && DirectorUtility.IsWithinRadiusXZ(P, t.position, r);
+        private void Play(AudioClip c, float v = 1f) { if (c != null) sfx.PlayOneShot(c, v); }
+        private static void PlayAt(AudioClip c, Vector3 p, float v = 1f) { if (c != null) AudioSource.PlayClipAtPoint(c, p, v); }
+
+        private bool NearCarRest => car != null && bridgeStop != null &&
+                                    DirectorUtility.IsWithinRadiusXZ(car.transform.position, bridgeStop.position, 45f);
+
+        /// <summary>Tempo de leitura de uma linha de diálogo (texto puro, sem voz).</summary>
+        private static float ReadTime(string line) => Mathf.Clamp(1.4f + (line?.Length ?? 0) * 0.055f, 2.4f, 8f);
+
+        /// <summary>Fala da Clear DENTRO de um diálogo: mostra o pensamento (assim que a legenda anterior sair) e espera
+        /// ele terminar, para a próxima legenda nunca entrar por cima.</summary>
+        private static IEnumerator SayClear(string s)
+        {
+            var ts = ThoughtSystem.Instance;
+            if (ts == null || string.IsNullOrEmpty(s)) yield break;
+            ts.Interrupt();
+            ts.Show(s, Mathf.Clamp(1.2f + s.Length * 0.05f, 2.2f, 7f));
+            float t0 = Time.time;
+            yield return null;
+            while (ts != null && ts.IsShowing && Time.time - t0 < 14f) yield return null;
+        }
+
+        private float ambCoast, ambVillage, ambStation, ambHill, ambRain, ambRadio;
+        private void Ambience()
+        {
+            if (playerController == null) return;
+            bool driving = car != null && car.Driver != null;
+            float d(Transform t) => t == null ? 9999f : Vector2.Distance(new Vector2(P.x, P.z), new Vector2(t.position.x, t.position.z));
+            float tRain = driving ? 0.55f : 0f;
+            float tRadio = driving && car.EngineOn ? 0.12f : 0f;
+            float tVillage = CurrentBeat >= Act6Beat.Condo ? Mathf.InverseLerp(140f, 50f, d(villageZone)) * 0.75f : 0f;
+            float tStation = CurrentBeat >= Act6Beat.Condo ? Mathf.InverseLerp(160f, 40f, d(stationZone)) * 0.45f : 0f;
+            float tHill = CurrentBeat >= Act6Beat.Condo ? Mathf.InverseLerp(120f, 30f, d(stationZone)) * 0.6f : 0f;
+            float tCoast = (driving ? 0.12f : 0.45f) * (1f - Mathf.Max(tVillage, tStation) * 0.8f);
+            float k = Time.deltaTime * 0.5f;
+            ambRain = Mathf.MoveTowards(ambRain, tRain, k); ambRadio = Mathf.MoveTowards(ambRadio, tRadio, k);
+            ambCoast = Mathf.MoveTowards(ambCoast, tCoast, k); ambVillage = Mathf.MoveTowards(ambVillage, tVillage, k);
+            ambStation = Mathf.MoveTowards(ambStation, tStation, k); ambHill = Mathf.MoveTowards(ambHill, tHill, k * 0.5f);
+            if (rainSrc) rainSrc.volume = ambRain; if (carRadioSrc) carRadioSrc.volume = ambRadio; if (coastSrc) coastSrc.volume = ambCoast;
+            if (villageSrc) villageSrc.volume = ambVillage; if (stationSrc) stationSrc.volume = ambStation; if (hillSrc) hillSrc.volume = ambHill;
+        }
+
+        /// <summary>Retomada: se o beat começou com a Clear ainda no ponto inicial (carregar jogo / tecla), leva ao início a pé.</summary>
+        private IEnumerator ResumeAt(Transform entry)
+        {
+            if (playerController == null) yield break;
+            if (car != null && car.Driver != null) { car.ScriptedInput = Vector2.zero; yield return car.ExitDriver(); }
+            playerController.CanMove = true;
+            if (entry == null || Vector3.Distance(P, spawnPos) > 40f) yield break;
+            var cc = playerController.GetComponent<CharacterController>();
+            if (cc) cc.enabled = false;
+            playerController.transform.SetPositionAndRotation(entry.position + Vector3.up * 0.1f, entry.rotation);
+            if (cc) cc.enabled = true;
+            ParkAtBridge();
+        }
+
+        private void ParkAtBridge()
+        {
+            if (car == null || bridgeStop == null || NearCarRest) return;
+            var rb = car.GetComponent<Rigidbody>();
+            car.transform.SetPositionAndRotation(bridgeStop.position + Vector3.up * 0.6f - bridgeStop.forward * 6f, bridgeStop.rotation);
+            if (rb) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+        }
+
+        private void Checkpoint(string id) { if (GameManager.Instance != null) SaveManager.SaveCheckpoint("act6-" + id, includePose: false); }
+
+        /// <summary>Celular carregado: a lanterna do Ato 5 (F liga/desliga, bateria fraca que engasga).</summary>
+        private void GivePhone()
+        {
+            phoneCharged = true;
+            if (flashlight == null && Camera.main != null)
+                flashlight = PhoneFlashlight.Create(Camera.main, phoneModel, playerController, phoneTap, flickerClips);
+            if (flashlight != null) { flashlight.LowBattery = true; flashlight.On = true; }
+        }
 
         // ------------------------------------------------------------------ Beat 1: a estrada
         private IEnumerator BeatDrive()
@@ -84,13 +276,19 @@ namespace TheDelivery.Narrative
             if (!car.EngineOn) car.StartEngine();
             float t0 = Time.time;
             bool said1 = false, said2 = false, phoneDead = false, reserve = false;
-            while (!car.OutOfFuel && !NearBridge)
+            while (!car.OutOfFuel)
             {
                 float t = Time.time - t0;
                 if (!said1 && t > 2.5f) { said1 = true; Think("Eu saí... eu saí de lá."); }
                 if (!said2 && t > 14f) { said2 = true; Think("Preciso chegar na cidade. Na polícia."); }
-                if (!phoneDead && t > 55f) { phoneDead = true; Think("O celular... morreu de vez. Não... agora não."); }
-                if (!reserve && car.OnReserve) { reserve = true; Think("A luz da gasolina... está na reserva."); }
+                if (!phoneDead && t > 55f) { phoneDead = true; Think("O celular... sem bateria. Se eu achasse uma tomada..."); }
+                if (fuelOutPoint != null)
+                {
+                    float dist = Vector3.Distance(car.transform.position, fuelOutPoint.position);
+                    if (!reserve && dist < 650f) { reserve = true; Think("A luz da gasolina acendeu... está na reserva."); }
+                    // a gasolina acaba AQUI, perto do condomínio: engasga e morre sozinha (sem barreira na pista)
+                    if (!fuelOutTriggered && dist < 16f) { fuelOutTriggered = true; if (car.FuelSecondsLeft > fuelOutLeft) car.FuelSeconds = car.FuelSeconds - car.FuelSecondsLeft + fuelOutLeft; }
+                }
                 for (int i = 0; i < signRead.Length; i++)
                     if (!signRead[i] && signs[i] != null && i < signThoughts.Length &&
                         DirectorUtility.IsWithinRadiusXZ(car.transform.position, signs[i].position, 28f))
@@ -103,10 +301,15 @@ namespace TheDelivery.Narrative
         // ------------------------------------------------------------------ Beat 2: a pane
         private IEnumerator BeatOutOfGas()
         {
-            if (car != null)
+            if (car != null && car.Driver != null)
             {
-                if (car.EngineOn && NearBridge && car.FuelSecondsLeft > 6f) car.FuelSeconds = car.FuelSeconds - car.FuelSecondsLeft + 6f; // engasga ali mesmo
-                while (car.EngineOn) yield return null;
+                bool died = false;
+                while (car.EngineOn)
+                {
+                    if (!died && car.FuelSecondsLeft < 6.5f) { died = true; Play(engineDie, 0.9f); }
+                    yield return null;
+                }
+                if (!died) Play(engineDie, 0.9f);
                 Think("Não, não, não...");
                 while (car.Speed > 0.3f) yield return null;
                 yield return new WaitForSeconds(1.2f);
@@ -115,31 +318,408 @@ namespace TheDelivery.Narrative
                 yield return car.ExitDriver();
             }
             yield return new WaitForSeconds(0.8f);
-            Think("A torre... aquela luz vermelha. Tem que ter gente lá.");
+            Think("Sem gasolina. Sem celular. No meio do nada.");
+            Think("Ali... uma entrada de terra. Um condomínio. Tem luz numa casa.");
             AdvanceToBeat(Act6Beat.Condo);
         }
 
-        // ------------------------------------------------------------------ Fases 2–4 (provisório: zonas de passagem)
-        private IEnumerator BeatZone(Transform zone, string arriving, string inside, Act6Beat next)
+        // ------------------------------------------------------------------ Beat 3: o condomínio
+        private IEnumerator BeatCondo()
         {
-            if (playerController != null) playerController.CanMove = true;
-            if (zone == null) { AdvanceToBeat(next); yield break; }
-            bool near = false;
-            while (!DirectorUtility.IsWithinRadiusXZ(playerController.transform.position, zone.position, zoneRadius))
+            yield return ResumeAt(condoEntry);
+            Checkpoint("condo");
+            bool near = false, nudged = false;
+            float since = -1f;
+            while (!(talked && phoneCharged))
             {
-                if (!near && DirectorUtility.IsWithinRadiusXZ(playerController.transform.position, zone.position, zoneRadius * 4f)) { near = true; Think(arriving); }
+                if (!near && Near(condoZone, 70f)) { near = true; Think("Residencial Mirante... o portão está aberto. Tem luz."); }
+                if (!moradorOut && Near(condoZone, 30f)) MoradorComesOut();
+                if (talked && !phoneCharged && !charging)
+                {
+                    if (since < 0f) since = Time.time;
+                    if (!nudged && Time.time - since > 25f) { nudged = true; Think("A tomada da guarita. O celular primeiro."); }
+                }
                 yield return null;
             }
-            Think(inside);
-            yield return new WaitForSeconds(4f);
-            AdvanceToBeat(next);
+            Think("A trilha dos fundos sobe até a torre. O galão... e o sinal.");
+            while (!Near(stationZone, 90f)) yield return null;
+            AdvanceToBeat(Act6Beat.Station);
         }
 
-        private IEnumerator BeatDawn()
+        private void OnLog(Act6Usable u)
         {
-            Think("As luzes da cidade... lá embaixo.");
-            yield return new WaitForSeconds(5f);
+            ThinkNow("\"Ocorrências\"... \"luz caiu de novo\"... \"a estrada, ninguém passa\".");
+            Think("\"Casa 3 vazia, aberta.\"");
+        }
+
+        /// <summary>Ela chega perto da casa 7: a varanda acende e o morador sai (ouviu alguém na rua).</summary>
+        private void MoradorComesOut()
+        {
+            if (moradorOut) return;
+            moradorOut = true;
+            if (porchLight != null) StartCoroutine(LampOn(porchLight, 0.3f));
+            if (morador != null) morador.SetActive(true);
+            SetUsable(moradorUse, true);
+            Think("A porta da casa 7 abriu... tem alguém na varanda.");
+        }
+
+        private void OnIntercom(Act6Usable u)
+        {
+            if (!talked) ThinkNow("O interfone... ninguém atende. Mas tem luz na casa 7.");
+            else ThinkNow("Ele não vai sair de novo.");
+        }
+
+        private void OnMorador(Act6Usable u)
+        {
+            if (talking || talked) return;
+            StartCoroutine(MoradorTalk(u));
+        }
+
+        private IEnumerator MoradorTalk(Act6Usable u)
+        {
+            talking = true; u.Usable = false;
+            if (playerController != null) playerController.CanMove = false;
+            // o olhar vai para ele
+            yield return LookAt(morador != null ? morador.transform.position + Vector3.up * 1.55f : P + playerController.transform.forward, 0.8f);
+            var anim = morador != null ? morador.GetComponentInChildren<Animator>() : null;
+            ThoughtSystem.Instance?.Interrupt();
+            string[] clear = {
+                "Por favor, me ajuda... um homem me sequestrou. Meu carro ficou sem gasolina na estrada, aqui perto. Eu preciso de um telefone!",
+                null,
+                "Gasolina... onde?",
+                "A polícia. Se eu conseguir sinal...",
+                null };
+            for (int i = 0; i < (moradorText?.Length ?? 0); i++)
+            {
+                string line = moradorText[i];
+                float len = ReadTime(line);
+                if (anim != null) anim.CrossFade("Talk", 0.3f);
+                Act6Subtitles.Show("Morador", line, len + 0.4f);
+                yield return new WaitForSeconds(len + 0.35f);
+                if (anim != null) anim.CrossFade("Idle", 0.4f);
+                if (i < clear.Length && clear[i] != null) yield return SayClear(clear[i]);
+            }
+            Act6Subtitles.Hide();
+            if (playerController != null) playerController.CanMove = true;
+            talked = true; talking = false;
+            // ele volta para dentro: a varanda apaga
+            if (porchLight != null) StartCoroutine(LampOff(porchLight, 2f));
+            yield return new WaitForSeconds(1.2f);
+            if (morador != null) morador.SetActive(false);
+            if (!phoneCharged) ThinkNow(charging ? "O celular está carregando na guarita." : "A guarita. A tomada... o celular.");
+        }
+
+        private void OnCharge(Act6Usable u)
+        {
+            if (phoneCharged) return;
+            if (!charging) { StartCoroutine(ChargeRoutine(u)); return; }
+        }
+
+        private IEnumerator ChargeRoutine(Act6Usable u)
+        {
+            charging = true; u.Usable = false;
+            if (chargingPhone != null) chargingPhone.SetActive(true);
+            Play(chargePlug, 0.8f);
+            ThinkNow("Vamos... liga.");
+            float t0 = Time.time;
+            yield return new WaitForSeconds(chargeSeconds * 0.5f);
+            Think("A tela acendeu. Bateria... três por cento.");
+            while (Time.time - t0 < chargeSeconds) yield return null;
+            u.Prompt = "Pegar o celular"; u.Usable = true;
+            Think("Nove por cento. Dá para uma ligação.");
+            // espera ela pegar (Used chama OnCharge de novo → cai aqui pelo flag)
+            u.Used -= OnCharge; bool got = false;
+            void Take(Act6Usable x) { got = true; }
+            u.Used += Take;
+            while (!got) yield return null;
+            u.Used -= Take; u.Usable = false;
+            if (chargingPhone != null) chargingPhone.SetActive(false);
+            Play(phoneTap, 0.7f);
+            charging = false;
+            GivePhone();
+            ThinkNow("Sem sinal aqui embaixo. Mas a lanterna funciona.");
+            Think("(F liga e desliga a lanterna.)");
+        }
+
+        private void OnMap(Act6Usable u)
+        {
+            ThinkNow("Um mapa feito à mão... o condomínio. A torre. A vila.");
+            Think("\"Ela vem por aqui.\"");
+            Think("Ele desenhou o meu caminho. Ele sabe para onde eu vou.");
+        }
+
+        // ------------------------------------------------------------------ Beat 4: a estação da torre
+        private IEnumerator BeatStation()
+        {
+            yield return ResumeAt(stationEntry);
+            if (!talked) talked = true;
+            if (!phoneCharged) GivePhone();
+            Checkpoint("station");
+            Think("A estação da torre. O portão... arrombado.");
+            Think("Uma barra de sinal... perto da torre.");
+            while (!Near(signalSpot, signalRadius)) yield return null;
+            yield return CallRoutine();
+            while (!noteRead) yield return null;
+            Think("A vila velha. A trilha desce para lá.");
+            while (!Near(villageZone, villageRadius)) yield return null;
+            AdvanceToBeat(Act6Beat.Village);
+        }
+
+        private IEnumerator CallRoutine()
+        {
+            calling = true;
+            if (playerController != null) playerController.CanMove = false;
+            yield return SayClear("Duas barras! Liga... liga!");
+            Play(phoneTap, 0.7f);
+            Act6Subtitles.Show("", "<size=80%>Ligando para 190...</size>", 3.2f);
+            if (dialRing != null) { phoneSpeaker.clip = dialRing; phoneSpeaker.loop = true; phoneSpeaker.volume = 0.6f; phoneSpeaker.Play(); }
+            yield return new WaitForSeconds(4.2f);
+            phoneSpeaker.Stop(); phoneSpeaker.loop = false;
+            // a atendente
+            for (int i = 0; i < (operatorText?.Length ?? 0); i++)
+            {
+                float len = ReadTime(operatorText[i]);
+                Act6Subtitles.Show("Atendente (190)", operatorText[i], len + 0.4f);
+                yield return new WaitForSeconds(len + 0.3f);
+                if (i == 0)
+                {
+                    yield return SayClear("Eu fui sequestrada! Estou na estação da torre, no Morro do Facho, perto do Residencial Mirante!");
+                    // a linha começa a chiar
+                    if (callStatic != null) { phoneSpeaker.clip = callStatic; phoneSpeaker.loop = true; phoneSpeaker.volume = 0.18f; phoneSpeaker.Play(); }
+                }
+            }
+            if (phoneSpeaker.isPlaying) phoneSpeaker.volume = 0.32f;
+            yield return SayClear("Alô? Alô! Morro do Facho! A torre!");
+            if (phoneSpeaker.loop) { phoneSpeaker.Stop(); phoneSpeaker.loop = false; }
+            yield return new WaitForSeconds(0.9f);
+            // o silêncio... e ele
+            string[] after = { "...Não. Essa voz.", "Como você entrou na ligação?", "...", null };
+            for (int i = 0; i < (leninText?.Length ?? 0); i++)
+            {
+                float len = ReadTime(leninText[i]);
+                Act6Subtitles.Show("Lenin", leninText[i], len + 0.4f);
+                yield return new WaitForSeconds(len + 0.4f);
+                if (i < after.Length && after[i] != null && after[i] != "...") yield return SayClear(after[i]);
+            }
+            Play(callDrop, 0.8f);
+            Act6Subtitles.Show("", "<size=80%>Chamada encerrada</size>", 2.2f);
+            yield return new WaitForSeconds(2.2f);
+            Act6Subtitles.Hide();
+            if (playerController != null) playerController.CanMove = true;
+            calling = false; called = true;
+            if (stationNote != null) stationNote.SetActive(true);
+            SetUsable(stationNoteUse, true);
+            ThinkNow("Ele estava esperando a minha ligação.");
+            Think("O galão... o morador disse que deixou perto do gerador.");
+        }
+
+        private void OnMug(Act6Usable u)
+        {
+            ThinkNow("A caneca do vigia... fria.");
+            Think("Faz dias que ninguém sobe aqui.");
+        }
+
+        private void OnStationNote(Act6Usable u)
+        {
+            if (!called) return;
+            noteRead = true; u.Usable = false;
+            ThinkNow("Um bilhete no gerador... \"O galão está na vila velha.\"");
+            Think("Essa letra... não é do vigia.");
+        }
+
+        // ------------------------------------------------------------------ Beat 5: a vila abandonada
+        private IEnumerator BeatVillage()
+        {
+            yield return ResumeAt(villageEntry);
+            if (!phoneCharged) GivePhone();
+            called = noteRead = true;
+            Checkpoint("village");
+            SetUsable(jerrycanUse, !hasGas);
+            if (truckTicking != null && !truckTicking.isPlaying) truckTicking.Play();
+            Think("A vila velha... abandonada faz anos.");
+            // a lanterna denuncia: o Lenin vê a luz de longe (PlayerLight). Ela apaga ao entrar; F acende de novo.
+            if (flashlight != null && flashlight.On) { flashlight.On = false; Think("Se ele estiver aqui, vê a luz. Melhor apagar."); }
+            bool truckSeen = false;
+            float t0 = Time.time;
+            while (!hasGas)
+            {
+                if (!truckSeen && truckTicking != null && Near(truckTicking.transform, 14f))
+                { truckSeen = true; ThinkNow("Uma camionete. O capô ainda está quente..."); Think("Tem alguém aqui."); }
+                // a armadilha: ele espera ela achar o galão (ou se ela demorar demais na vila)
+                if (lenin != null && !lenin.gameObject.activeSelf && Time.time - t0 > 90f) WakeLenin();
+                yield return null;
+            }
+            if (lenin != null && !lenin.gameObject.activeSelf) WakeLenin();
+            Think("Agora o carro. A trilha volta pelo condomínio até a estrada.");
+            while (!(car != null && Near(car.transform, 14f))) yield return null;
+            AdvanceToBeat(Act6Beat.Escape);
+        }
+
+        private void WakeLenin()
+        {
+            if (lenin == null || lenin.gameObject.activeSelf) return;
+            if (leninSpawn != null)
+            {
+                var ag = lenin.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (ag != null) ag.Warp(leninSpawn.position); else lenin.transform.position = leninSpawn.position;
+                lenin.transform.rotation = leninSpawn.rotation;
+            }
+            lenin.gameObject.SetActive(true);
+            lenin.ResumeFromDirector();
+        }
+
+        private void StowLenin()
+        {
+            if (lenin == null || !lenin.gameObject.activeSelf) return;
+            lenin.SuspendForDirector();
+            lenin.gameObject.SetActive(false);
+        }
+
+        private void OnJerrycan(Act6Usable u)
+        {
+            if (hasGas) return;
+            hasGas = true; u.Usable = false;
+            if (jerrycanInVillage != null) jerrycanInVillage.SetActive(false);
+            Play(canPickup, 0.9f);
+            ThinkNow("Cheio. Está pesado...");
+            // era a isca: ele chega pela entrada da vila, vindo do barulho
+            if (lenin != null && !lenin.gameObject.activeSelf) WakeLenin();
+            if (lenin != null && lenin.gameObject.activeSelf) lenin.InvestigateFromDirector(u.transform.position);
+            Think("Passos. Ele estava esperando isso. Esconde!");
+        }
+
+        // ------------------------------------------------------------------ Beat 6: a fuga
+        private IEnumerator BeatEscape()
+        {
+            if (car != null && car.Driver != null) { car.ScriptedInput = Vector2.zero; yield return car.ExitDriver(); }
+            if (playerController != null) playerController.CanMove = true;
+            if (!hasGas) { hasGas = true; if (jerrycanInVillage != null) jerrycanInVillage.SetActive(false); }
+            if (Vector3.Distance(P, spawnPos) < 40f && carEntry != null)
+            {
+                ParkAtBridge();
+                var cc = playerController.GetComponent<CharacterController>(); if (cc) cc.enabled = false;
+                playerController.transform.SetPositionAndRotation(carEntry.position + Vector3.up * 0.1f, carEntry.rotation);
+                if (cc) cc.enabled = true;
+            }
+            Checkpoint("escape");
+            SetUsable(fuelCapUse, true);
+            Think("O carro. A tampa do tanque...");
+            while (!refueled) yield return null;
+            SetUsable(driverDoorUse, true);
+            Think("Entra. Entra no carro!");
+            while (!inCar) yield return null;
+            // os faróis vão passar por ele, parado na beira da estrada
+            if (lenin != null && leninRoadside != null)
+            {
+                lenin.gameObject.SetActive(true);
+                lenin.SuspendForDirector();
+                var ag = lenin.GetComponent<UnityEngine.AI.NavMeshAgent>(); if (ag != null) ag.enabled = false;
+                lenin.transform.SetPositionAndRotation(leninRoadside.position, leninRoadside.rotation);
+            }
+            yield return new WaitForSeconds(0.4f);
+            if (car != null && carStarter != null) Play(carStarter, 0.9f);
+            yield return new WaitForSeconds(1.6f);
+            if (car != null) { car.AddFuel(180f); car.StartEngine(); }
+            ThinkNow("Pegou! Vai... vai!");
+            // ela dirige: estrada em frente, rumo à cidade. Os faróis passam pelo Lenin parado na beira da pista.
+            Vector3 start = car != null ? car.transform.position : P;
+            float t0 = Time.time; bool saw = false;
+            while (car != null && Vector3.Distance(car.transform.position, start) < escapeDistance && Time.time - t0 < 45f)
+            {
+                if (!saw && lenin != null && leninRoadside != null && Vector3.Distance(car.transform.position, leninRoadside.position) < 26f)
+                { saw = true; ThinkNow("Ele... parado ali. Só olhando."); }
+                yield return null;
+            }
+            yield return Act6Subtitles.FadeBlack(1f, 2.5f);
+            if (playerController != null) playerController.CanMove = false;
+            if (car != null) car.ScriptedInput = Vector2.zero;
+            yield return Act6Subtitles.Card("<size=70%>Próximo:</size>\nAto 7 — A Delegacia\n\n<size=60%>Continua...</size>", 3.5f);
             if (GameManager.Instance != null) SaveManager.CompleteAct(GameAct.ActHighway);
+            ReleaseBeatRoutine();
+            if (GameManager.Instance != null) GameManager.Instance.ReturnToMainMenu();
+        }
+
+        private void OnFuelCap(Act6Usable u)
+        {
+            if (refueled || !hasGas) return;
+            u.Usable = false;
+            StartCoroutine(RefuelRoutine());
+        }
+
+        private IEnumerator RefuelRoutine()
+        {
+            if (playerController != null) playerController.CanMove = false;
+            if (jerrycanAtCar != null) jerrycanAtCar.SetActive(true);
+            ThinkNow("Rápido... rápido.");
+            Play(fuelPour, 1f);
+            yield return new WaitForSeconds(fuelPour != null ? fuelPour.length : 5f);
+            if (jerrycanAtCar != null) jerrycanAtCar.SetActive(false);
+            if (playerController != null) playerController.CanMove = true;
+            refueled = true;
+        }
+
+        private void OnDriverDoor(Act6Usable u)
+        {
+            if (!refueled || inCar) return;
+            u.Usable = false;
+            inCar = true;
+            // ao volante o celular vai para o bolso (as duas mãos no volante)
+            if (flashlight != null) { flashlight.On = false; flashlight.gameObject.SetActive(false); }
+            if (car != null) car.SeatDriver(playerController);
+        }
+
+        // ------------------------------------------------------------------ utilidades
+        private IEnumerator LookAt(Vector3 target, float seconds)
+        {
+            if (playerController == null) yield break;
+            var body = playerController.transform; var head = playerController.CameraHolder;
+            Vector3 flat = target - body.position; flat.y = 0f;
+            if (flat.sqrMagnitude < 0.01f) yield break;
+            Quaternion b0 = body.rotation, b1 = Quaternion.LookRotation(flat);
+            float pitch = -Mathf.Atan2(target.y - head.position.y, flat.magnitude) * Mathf.Rad2Deg;
+            Quaternion h0 = head.localRotation, h1 = Quaternion.Euler(pitch, 0f, 0f);
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+                body.rotation = Quaternion.Slerp(b0, b1, k); head.localRotation = Quaternion.Slerp(h0, h1, k);
+                yield return null;
+            }
+            body.rotation = b1; head.localRotation = h1;
+            playerController.SyncCameraState(pitch, playerController.StandEyeHeight);
+        }
+
+        private static IEnumerator Slide(Transform t, Vector3 to, float seconds, bool easeOut)
+        {
+            Vector3 from = t.localPosition;
+            for (float e = 0f; e < seconds; e += Time.deltaTime)
+            {
+                float k = e / seconds; k = easeOut ? 1f - (1f - k) * (1f - k) : Mathf.SmoothStep(0f, 1f, k);
+                t.localPosition = Vector3.Lerp(from, to, k); yield return null;
+            }
+            t.localPosition = to;
+        }
+
+        private static IEnumerator Turn(Transform t, Quaternion to, float seconds)
+        {
+            Quaternion from = t.localRotation;
+            for (float e = 0f; e < seconds; e += Time.deltaTime) { t.localRotation = Quaternion.Slerp(from, to, Mathf.SmoothStep(0f, 1f, e / seconds)); yield return null; }
+            t.localRotation = to;
+        }
+
+        private static IEnumerator LampOn(Light l, float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            float target = l.intensity > 0f ? l.intensity : 1f;
+            l.enabled = true;
+            for (int i = 0; i < 3; i++) { l.intensity = target; yield return new WaitForSeconds(Random.Range(0.05f, 0.15f)); l.intensity = 0f; yield return new WaitForSeconds(Random.Range(0.05f, 0.2f)); }
+            l.intensity = target;
+        }
+
+        private static IEnumerator LampOff(Light l, float seconds)
+        {
+            float from = l.intensity;
+            for (float e = 0f; e < seconds; e += Time.deltaTime) { l.intensity = Mathf.Lerp(from, 0f, e / seconds); yield return null; }
+            l.enabled = false; l.intensity = from;
         }
     }
 }

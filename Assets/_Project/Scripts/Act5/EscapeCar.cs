@@ -40,18 +40,18 @@ namespace TheDelivery.Act5
         private Quaternion steering = Quaternion.identity, roadHeading;
         private Vector3 departurePoint;
         private float distanceAlongRoad;
-        private static readonly Vector3 WheelCentre = new Vector3(-.34713f,.80612f,.5501f);
-        private static readonly Vector3 ColumnAxis = new Vector3(0f,-.39f,.92f).normalized;
-        private static readonly Vector3 LeftGrip = new Vector3(-.497f,.818f,.5555f);
-        private static readonly Vector3 RightGrip = new Vector3(-.197f,.818f,.5555f);
+        internal static readonly Vector3 WheelCentre = new Vector3(-.34713f,.80612f,.5501f);
+        internal static readonly Vector3 ColumnAxis = new Vector3(0f,-.39f,.92f).normalized;
+        internal static readonly Vector3 LeftGrip = new Vector3(-.497f,.818f,.5555f);
+        internal static readonly Vector3 RightGrip = new Vector3(-.197f,.818f,.5555f);
         private SkinnedMeshRenderer leftSkin, rightSkin;
         private DrivingArm leftArm, rightArm;
         private Camera cabinCamera;
         private DriverSeatBelt belt;
         private float previousNearClip;
         // Ordem das poses nos dois modelos das mãos da Clear.
-        private const int WheelGripShape = 0;
-        private const int WireReleaseShape = 1;
+        internal const int WheelGripShape = 0;
+        internal const int WireReleaseShape = 1;
 
         private void Awake()
         {
@@ -67,7 +67,12 @@ namespace TheDelivery.Act5
             rightSkin.SetBlendShapeWeight(WireReleaseShape, 0f);
         }
 
-        private void PrepareSteeringWheel()
+        private void PrepareSteeringWheel() =>
+            steeringPivot = SplitSteeringWheel(transform, cabin, steeringFinish, out stationaryCabin, out movableWheel);
+
+        /// <summary>Separa o aro/raios/cubo (um slot de material do interior do Tocus) numa malha própria, presa a um eixo
+        /// em <see cref="WheelCentre"/> — usado aqui e no carro dirigível do Ato 6.</summary>
+        internal static Transform SplitSteeringWheel(Transform car, MeshFilter cabin, Material steeringFinish, out Mesh stationaryCabin, out Mesh movableWheel)
         {
             // The Tocus interior contains the rim, spokes and hub in one material slot.
             var original = cabin.sharedMesh;
@@ -80,14 +85,15 @@ namespace TheDelivery.Act5
             movableWheel.subMeshCount = 1;
             movableWheel.SetTriangles(triangles, 0);
 
-            steeringPivot = new GameObject("Eixo do volante").transform;
-            steeringPivot.SetParent(transform, false);
+            var steeringPivot = new GameObject("Eixo do volante").transform;
+            steeringPivot.SetParent(car, false);
             steeringPivot.localPosition = WheelCentre;
             var wheel = new GameObject("Volante");
             wheel.transform.SetParent(cabin.transform, false);
             wheel.transform.SetParent(steeringPivot, true);
             wheel.AddComponent<MeshFilter>().sharedMesh = movableWheel;
             wheel.AddComponent<MeshRenderer>().sharedMaterial = steeringFinish;
+            return steeringPivot;
         }
 
         private void OnDestroy()
@@ -511,44 +517,6 @@ namespace TheDelivery.Act5
             rightArm.Pose(undoTurn, steeringPivot.position);
         }
 
-        private sealed class DrivingArm
-        {
-            private readonly Transform skin, forearm, upperArm;
-            private readonly Vector3 elbowBind, shoulderBind;
-
-            public DrivingArm(Transform skin)
-            {
-                this.skin = skin;
-                forearm = skin.Find("Forearm");
-                upperArm = skin.Find("UpperArm");
-                elbowBind = upperArm.localPosition;
-                shoulderBind = skin.Find("ShoulderGuide").localPosition;
-            }
-
-            public void Pose(Quaternion undoTurn, Vector3 column)
-            {
-                Vector3 wrist = forearm.position;
-                Vector3 fore = undoTurn * skin.TransformVector(elbowBind - forearm.localPosition);
-                Vector3 upper = undoTurn * skin.TransformVector(shoulderBind - elbowBind);
-                Vector3 restWrist = column + undoTurn * (wrist - column);
-                Vector3 shoulder = restWrist + fore + upper + .18f * (wrist - restWrist);
-                Vector3 reach = shoulder - wrist;
-                Vector3 axis = reach.normalized;
-                float a = fore.magnitude, b = upper.magnitude;
-                // Allow a little shoulder travel before locking or folding the elbow.
-                float distance = Mathf.Clamp(reach.magnitude,
-                    Mathf.Sqrt(a*a + b*b + .52f*a*b), Mathf.Sqrt(a*a + b*b + 1.73f*a*b));
-                shoulder = wrist + axis * distance;
-                float along = (a*a - b*b + distance*distance) / (2f*distance);
-                Vector3 bend = Vector3.ProjectOnPlane(fore, (fore + upper).normalized);
-                bend = Vector3.ProjectOnPlane(bend, axis).normalized;
-                Vector3 elbow = wrist + axis * along + bend * Mathf.Sqrt(Mathf.Max(0f, a*a - along*along));
-                Quaternion rest = undoTurn * skin.rotation;
-                forearm.rotation = Quaternion.FromToRotation(fore, elbow - wrist) * rest;
-                upperArm.SetPositionAndRotation(elbow, Quaternion.FromToRotation(upper, shoulder - elbow) * rest);
-            }
-        }
-
         public IEnumerator FadeDeparture(CanvasGroup black)
         {
             const float fadeTime = 1.8f;
@@ -590,7 +558,7 @@ namespace TheDelivery.Act5
             hand.localRotation = Quaternion.Slerp(rotation, WheelRotation(side), t);
         }
 
-        private static Quaternion WheelRotation(float side) =>
+        internal static Quaternion WheelRotation(float side) =>
             Quaternion.LookRotation(new Vector3(0f, -.39f, .92f), Vector3.right * side);
 
         private void Update()

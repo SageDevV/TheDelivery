@@ -40,6 +40,19 @@ namespace TheDelivery.Narrative
         private readonly Queue<ThoughtLine[]> queue = new();
         private Coroutine runner;
 
+        // Pausa externa (2026-12-01): enquanto uma legenda de diálogo está na tela, o pensamento atual some rápido e a
+        // fila espera — os dois textos nunca aparecem juntos. Contador: cada Hold() pede um Release().
+        private int holds;
+
+        /// <summary>True enquanto alguém (ex.: a legenda do diálogo) segura os pensamentos.</summary>
+        public bool IsHeld => holds > 0;
+
+        /// <summary>Segura os pensamentos: o que está na tela some rápido e a fila espera o <see cref="Release"/>.</summary>
+        public void Hold() => holds++;
+
+        /// <summary>Solta os pensamentos segurados por <see cref="Hold"/>.</summary>
+        public void Release() { if (holds > 0) holds--; }
+
         // O fade-out rápido da interrupção roda SOLTO (fora do runner). Guardado para
         // ser parado quando um pensamento novo começa: sem isso os dois fades disputam
         // o alpha do mesmo CanvasGroup, e o fade-out (que termina depois) apagaria o
@@ -169,13 +182,19 @@ namespace TheDelivery.Narrative
                     if (line.delay > 0f)
                         yield return new WaitForSeconds(line.delay);
 
+                    // uma legenda de diálogo na tela: espera ela sair antes de mostrar o pensamento
+                    while (holds > 0)
+                        yield return null;
+
                     display.SetText(line.text);
                     yield return display.FadeIn(fadeInTime);
 
+                    // segura o tempo de leitura, mas cede a vez na hora se um diálogo começar
                     float hold = line.duration > 0f ? line.duration : AutoDuration(line.text);
-                    yield return new WaitForSeconds(hold);
+                    for (float t = 0f; t < hold && holds == 0; t += Time.deltaTime)
+                        yield return null;
 
-                    yield return display.FadeOut(fadeOutTime);
+                    yield return display.FadeOut(holds > 0 ? interruptFadeTime : fadeOutTime);
 
                     if (i < lines.Length - 1 && lineGap > 0f)
                         yield return new WaitForSeconds(lineGap);
