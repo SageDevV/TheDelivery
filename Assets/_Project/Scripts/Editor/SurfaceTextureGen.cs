@@ -15,7 +15,7 @@ namespace TheDelivery.EditorTools
     {
         public const string Dir = "Assets/_Project/Materials/Surfaces";
 
-        public enum Kind { SquareTile, Subway, Planks, Granite, Wainscot, Asphalt, Pavers, Marble, Concrete, Plaster, HullPlate, DeckPlate }
+        public enum Kind { SquareTile, Subway, Planks, Granite, Wainscot, Asphalt, Pavers, Marble, Concrete, Plaster, HullPlate, DeckPlate, Gravel }
 
         public sealed class Spec
         {
@@ -72,6 +72,17 @@ namespace TheDelivery.EditorTools
             float h00 = Hash(Wu(x0), Wv(y0), seed), h10 = Hash(Wu(x0 + 1), Wv(y0), seed);
             float h01 = Hash(Wu(x0), Wv(y0 + 1), seed), h11 = Hash(Wu(x0 + 1), Wv(y0 + 1), seed);
             return Mathf.Lerp(Mathf.Lerp(h00, h10, fx), Mathf.Lerp(h01, h11, fx), fy);
+        }
+
+        /// <summary>Só regrava a textura se mudou: regravar um PNG idêntico que o Unity mantém mapeado dava IOException 1224.</summary>
+        private static void WriteIfChanged(string path, byte[] bytes)
+        {
+            if (File.Exists(path))
+            {
+                var old = File.ReadAllBytes(path);
+                if (old.Length == bytes.Length && System.Linq.Enumerable.SequenceEqual(old, bytes)) return;
+            }
+            File.WriteAllBytes(path, bytes);
         }
 
         // ------------------------------------------------------------------ geração
@@ -262,6 +273,37 @@ namespace TheDelivery.EditorTools
                         curMetal = s.metal * (1f - rustM * 0.85f) * (seam ? 0.3f : 1f);
                         break;
                     }
+                    case Kind.Gravel:
+                    {
+                        // (2026-12-03, estação do Ato 6) BRITA: pedrinhas angulosas (células de Voronoi periódicas de ~tile m),
+                        // cada uma com um tom entre a e b, bordas escuras, terra (groutColor) aparecendo entre elas e em
+                        // manchas largas onde a brita rareou
+                        float gx = pu / s.tile, gy = pv / s.tile; int ix = Mathf.FloorToInt(gx), iy = Mathf.FloorToInt(gy);
+                        float f1 = 9f, f2 = 9f; int bx = 0, by = 0;
+                        for (int oy = -1; oy <= 1; oy++)
+                            for (int ox = -1; ox <= 1; ox++)
+                            {
+                                int cx = ix + ox, cy = iy + oy, wx = ((cx % cellsU) + cellsU) % cellsU, wy = ((cy % cellsU) + cellsU) % cellsU;
+                                float jx = cx + 0.1f + 0.8f * Hash(wx, wy, s.seed), jy = cy + 0.1f + 0.8f * Hash(wx + 7, wy + 3, s.seed);
+                                // distância "chebyshev + euclidiana" = pedras com faces (anguloso)
+                                float dx = Mathf.Abs(gx - jx), dy = Mathf.Abs(gy - jy);
+                                float d = Mathf.Lerp(Mathf.Sqrt(dx * dx + dy * dy), Mathf.Max(dx, dy) + 0.35f * Mathf.Min(dx, dy), 0.55f);
+                                if (d < f1) { f2 = f1; f1 = d; bx = wx; by = wy; } else if (d < f2) f2 = d;
+                            }
+                        float gap = f2 - f1;
+                        float soilPatch = Fbm(u, v, Mathf.Max(1, Mathf.RoundToInt(m * 0.5f)), 5, s.seed + 5);
+                        float thin = Mathf.Clamp01((soilPatch - 0.56f) * 5f);               // onde a brita rareou
+                        float rs = Hash(bx, by, s.seed + 1), rs2 = Hash(bx + 3, by + 9, s.seed + 2);
+                        bool missing = rs2 < thin * 0.85f;
+                        float stone = missing ? 0f : Mathf.Clamp01((gap - 0.03f) / 0.08f);
+                        float fine = Fbm(u, v, Mathf.Max(1, Mathf.RoundToInt(m * 60)), 3, s.seed + 3);
+                        Color st = Color.Lerp(s.a, s.b, rs) * (0.85f + 0.3f * fine) * (rs2 > 0.93f ? 1.25f : 1f);
+                        Color soil = s.groutColor * (0.8f + 0.4f * Fbm(u, v, Mathf.Max(1, Mathf.RoundToInt(m * 12)), 4, s.seed + 6));
+                        c = Color.Lerp(soil, st, stone) * Mathf.Lerp(0.8f, 1f, Mathf.Clamp01(gap * 6f));
+                        h = stone * (0.45f + 0.55f * Mathf.Sqrt(Mathf.Clamp01(gap * 2.2f))) + (fine - 0.5f) * 0.08f;
+                        g = Mathf.Lerp(s.groutSmooth, s.smooth, stone) * (0.85f + 0.3f * fine);
+                        break;
+                    }
                     default: // Pavers: blocos de concreto com junta de areia
                     {
                         float tw = m / cellsU; int cx = Mathf.FloorToInt(pu / tw), cy = Mathf.FloorToInt(pv / tw);
@@ -286,7 +328,7 @@ namespace TheDelivery.EditorTools
             Directory.CreateDirectory(td);
             var baseT = new Texture2D(N, N, TextureFormat.RGBA32, true);
             baseT.SetPixels(col); baseT.Apply();
-            File.WriteAllBytes($"{td}/base_color.png", baseT.EncodeToPNG());
+            WriteIfChanged($"{td}/base_color.png", baseT.EncodeToPNG());
             var nrm = new Color[N * N]; var ms = new Color[N * N];
             float k = s.bump * N / (s.meters * 300f);
             for (int y = 0; y < N; y++)
@@ -300,9 +342,9 @@ namespace TheDelivery.EditorTools
                 ms[y * N + x] = new Color(mtl, mtl, mtl, gloss[y * N + x]);
             }
             var nT = new Texture2D(N, N, TextureFormat.RGBA32, false, true); nT.SetPixels(nrm); nT.Apply();
-            File.WriteAllBytes($"{td}/normal.png", nT.EncodeToPNG());
+            WriteIfChanged($"{td}/normal.png", nT.EncodeToPNG());
             var mT = new Texture2D(N, N, TextureFormat.RGBA32, false, true); mT.SetPixels(ms); mT.Apply();
-            File.WriteAllBytes($"{td}/metallic_smoothness.png", mT.EncodeToPNG());
+            WriteIfChanged($"{td}/metallic_smoothness.png", mT.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(baseT); UnityEngine.Object.DestroyImmediate(nT); UnityEngine.Object.DestroyImmediate(mT);
 
             AssetDatabase.ImportAsset($"{td}/base_color.png");

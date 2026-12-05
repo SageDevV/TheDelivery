@@ -354,9 +354,10 @@ namespace TheDelivery.EditorTools
                 if (ac < 7.0f) return 1;
                 if (ac < 11.0f) return 2;
                 float tr = trailD.At(x, z);
-                if (tr < 1.8f) return 0;
-                if (tr < 3.2f) return 1;
-                if (tr < 5.5f) return 2;
+                // (rodada 3) clareira mais larga: chão limpo até 2,8 m do eixo, só capim baixo até 4,8 m, sem árvore alta até 8,5 m
+                if (tr < 2.8f) return 0;
+                if (tr < 4.8f) return 1;
+                if (tr < 8.5f) return 2;
                 float rv = riverD.At(x, z);
                 if (rv < 6f) return 0;
                 if (rv < 12f) return 1;

@@ -49,15 +49,17 @@ namespace TheDelivery.EditorTools
         // orientação de cada lugar (yaw do +Z local): condomínio de costas para a ponte, vila de frente para o rio,
         // estação com o portão virado para a vila
         private const float CondoYaw = -121.8f, VillageYaw = 36.87f, StationYaw = 136.97f;
-        private static readonly (Vector2 c, float r)[] Pads = { (Condo, 46f), (Village, 44f), (Station, 30f) };
+        // (2026-12-03) a vila emenda com o morro da estação em 60 m (com 30 m virava um paredão de ~75° na chegada da trilha)
+        // (2026-12-03) o plano da vila vai até 56 m: as ruas e os quintais passam dos 44 m (fora do plano, ficavam na encosta)
+        private static readonly (Vector2 c, float r, float blend)[] Pads = { (Condo, 46f, 30f), (Village, 56f, 60f), (Station, 30f, 30f) };
         private static float PadBlend(float x, float z, float h)
         {
             foreach (var pd in Pads)
             {
                 float d = Vector2.Distance(new Vector2(x, z), pd.c);
-                if (d > pd.r + 30f) continue;
+                if (d > pd.r + pd.blend) continue;
                 float ph = NaturalRaw(pd.c.x, pd.c.y);
-                h = Mathf.Lerp(ph, h, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(pd.r, pd.r + 30f, d)));
+                h = Mathf.Lerp(ph, h, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(pd.r, pd.r + pd.blend, d)));
             }
             return h;
         }
@@ -402,20 +404,21 @@ namespace TheDelivery.EditorTools
 
                 // ---- a noite
                 var moon = new GameObject("Lua").AddComponent<Light>(); moon.transform.SetParent(root, false);
-                moon.type = LightType.Directional; moon.intensity = 0.24f; moon.color = new Color(0.58f, 0.66f, 0.9f);
+                moon.type = LightType.Directional; moon.intensity = NightMoon; moon.color = new Color(0.58f, 0.66f, 0.9f);
                 moon.transform.rotation = Quaternion.Euler(32f, 205f, 0f); moon.shadows = LightShadows.Soft;
                 RenderSettings.skybox = null;
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-                RenderSettings.ambientLight = new Color(0.05f, 0.058f, 0.082f);
+                RenderSettings.ambientLight = NightAmbient;
                 // NEBLINA (pedido 2026-12-02): antes o fog era quase preto e ralo (0.0042) — só escurecia, não lia como névoa.
                 // Agora é cinza-azulado de luar e bem mais denso (a 60 m sobra ~2/3, a 120 m quase nada), e a névoa rasteira
                 // de partículas (Act6Mist) segue a câmera: os faróis, os postes e a lanterna acendem a névoa por onde passam.
-                RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = 0.0105f;
-                RenderSettings.fogColor = new Color(0.066f, 0.074f, 0.092f);
+                RenderSettings.fog = true; RenderSettings.fogMode = FogMode.ExponentialSquared; RenderSettings.fogDensity = NightFogDensity;
+                RenderSettings.fogColor = NightFogColor;
                 RenderSettings.sun = moon;
                 RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
                 RenderSettings.customReflectionTexture = null;
-                RenderSettings.reflectionIntensity = 0.12f;
+                RenderSettings.reflectionIntensity = 0.06f;
+                NightVolume(root);
                 BuildMist(root);
 
                 // ---- caminho (para o diretor e o piloto automático das demos)
@@ -455,6 +458,8 @@ namespace TheDelivery.EditorTools
                 HighwayVegetation.OutfitCar(car, log);
                 HighwayVegetation.Plant(scene, log);
                 HighwayPhotoTextures.Apply(scene, log);   // texturas fotográficas (Meshy) nos materiais e no terreno
+                // (2026-12-03) nada flutuando: assenta no terreno o que ficou no ar (troncos/pedras de trilha, carros em declive...)
+                HighwayGroundAudit.Fix(scene, log);
 
                 EditorSceneManager.MarkSceneDirty(scene);
                 EditorSceneManager.SaveScene(scene, ScenePath);
@@ -546,6 +551,32 @@ namespace TheDelivery.EditorTools
 
         /// <summary>Névoa rasteira (Act6Mist): material de partícula ILUMINADO (os faróis e os postes acendem a névoa), copiado
         /// do DreamFog (mesma textura macia), com partícula suave no chão e esmaecendo perto da câmera.</summary>
+        // NOITE OPRESSIVA (2026-12-03, pedido: a cena estava clara demais para a noite). Antes: lua 0,24, ambiente
+        // (0,05/0,058/0,082), névoa exp² 0,0105 (cor 0,066/0,074/0,092), sem pós. Agora a lua e o ambiente caem ~60%,
+        // a névoa fecha (a 45 m sobra ~1/2, a 80 m quase nada) e um volume global escurece/dessatura e fecha as bordas.
+        // O que é aceso (lampiões das trilhas, postes, varandas, faróis, lanterna) continua lendo por cima.
+        private const float NightMoon = 0.1f, NightFogDensity = 0.0185f;
+        private static readonly Color NightAmbient = new Color(0.021f, 0.025f, 0.036f);
+        private static readonly Color NightFogColor = new Color(0.036f, 0.041f, 0.054f);
+
+        /// <summary>Volume global só da cena Highway: exposição −0,6, contraste +12, menos saturação, leve tom de luar e vinheta.</summary>
+        private static void NightVolume(Transform root)
+        {
+            const string ap = "Assets/_Project/Settings/HighwayNightVolume.asset";
+            AssetDatabase.DeleteAsset(ap);
+            var prof = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
+            AssetDatabase.CreateAsset(prof, ap);
+            var ca = prof.Add<UnityEngine.Rendering.Universal.ColorAdjustments>(true);
+            ca.postExposure.Override(-0.6f); ca.contrast.Override(12f); ca.saturation.Override(-22f);
+            ca.colorFilter.Override(new Color(0.9f, 0.95f, 1.06f));
+            var vg = prof.Add<UnityEngine.Rendering.Universal.Vignette>(true);
+            vg.intensity.Override(0.36f); vg.smoothness.Override(0.5f); vg.color.Override(Color.black);
+            foreach (var c in prof.components) { c.name = c.GetType().Name; AssetDatabase.AddObjectToAsset(c, prof); }
+            EditorUtility.SetDirty(prof); AssetDatabase.SaveAssets();
+            var go = new GameObject("NoiteVolume"); go.transform.SetParent(root, false);
+            var v = go.AddComponent<UnityEngine.Rendering.Volume>(); v.isGlobal = true; v.priority = 5f; v.sharedProfile = prof;
+        }
+
         private static void BuildMist(Transform root)
         {
             const string path = "Assets/_Project/Materials/Highway/Act6Mist.mat";

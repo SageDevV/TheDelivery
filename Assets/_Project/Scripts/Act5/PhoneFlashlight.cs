@@ -48,6 +48,56 @@ namespace TheDelivery.Act5
         private Quaternion beamRot;
 
         public Light Beam => beam;
+
+        /// <summary>(2026-12-03, Ato 6) GUARDADO: o celular sai da mão (ex.: subindo a escada da torre — as duas mãos nos
+        /// degraus). A lanterna apaga e volta como estava quando ele reaparece.</summary>
+        public bool Stowed { get => stowedByScript; set { if (value == stowedByScript) return; stowedByScript = value; if (value) { wasOn = On; On = false; } else On = wasOn; } }
+        private bool stowedByScript, wasOn;
+        /// <summary>(2026-12-03, Ato 6) Barras de sinal na tela (canto de cima): −1 esconde; 0 = sem sinal (o "x"); 1..4.</summary>
+        public int SignalBars { get => signalBars; set { signalBars = value; RefreshBars(); } }
+        private int signalBars = -1;
+        /// <summary>0..1: traz o celular para o meio da vista, perto do rosto (ela olhando a tela — ex.: o sinal voltando).</summary>
+        public float Inspect { get; set; }
+        private static readonly Vector3 InspectPosition = new Vector3(0.035f, -0.07f, 0.37f);   // (mais perto que ~0,3 m o plano de corte da câmera some com ele)
+        private static readonly Vector3 InspectEuler = new Vector3(-6f, 0f, 0f);
+        private Transform barsRoot; private Renderer[] barR; private Renderer noSignal; private Material barOn, barOff;
+
+        private void BuildBars()
+        {
+            var sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (sh == null) return;
+            barOn = new Material(sh); barOn.SetColor("_BaseColor", new Color(0.92f, 0.96f, 1f) * 1.4f);
+            barOff = new Material(sh); barOff.SetColor("_BaseColor", new Color(0.16f, 0.18f, 0.22f));
+            barsRoot = new GameObject("SinalNaTela").transform; barsRoot.SetParent(root, false);
+            // canto de cima, à direita da tela (a tela olha para −Z do root; o aparelho tem ~15 cm de altura)
+            barsRoot.localPosition = new Vector3(0.006f, phoneLength * 0.33f, -0.0065f);
+            barR = new Renderer[4];
+            for (int i = 0; i < 4; i++)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(q.GetComponent<Collider>());
+                q.name = "Barra" + (i + 1); q.transform.SetParent(barsRoot, false);
+                float h = 0.0055f + i * 0.0035f;
+                q.transform.localPosition = new Vector3(i * 0.0065f, h / 2f, 0f); q.transform.localScale = new Vector3(0.0045f, h, 1f);
+                q.transform.localRotation = Quaternion.identity;   // o Quad do Unity já é visto de −Z (a câmera)
+                var r = q.GetComponent<Renderer>(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; barR[i] = r;
+                SetLayer(q.transform, gameObject.layer);
+            }
+            // "sem sinal": um traço baixo ao lado das barras
+            var x = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(x.GetComponent<Collider>());
+            x.name = "SemSinal"; x.transform.SetParent(barsRoot, false); x.transform.localPosition = new Vector3(-0.005f, 0.002f, 0f);
+            x.transform.localScale = new Vector3(0.004f, 0.0012f, 1f); x.transform.localRotation = Quaternion.identity;
+            noSignal = x.GetComponent<Renderer>(); noSignal.shadowCastingMode = ShadowCastingMode.Off; noSignal.sharedMaterial = barOn;
+            SetLayer(x.transform, gameObject.layer);
+            RefreshBars();
+        }
+
+        private void RefreshBars()
+        {
+            if (barsRoot == null) return;
+            barsRoot.gameObject.SetActive(signalBars >= 0);
+            for (int i = 0; i < barR.Length; i++) barR[i].sharedMaterial = i < signalBars ? barOn : barOff;
+            if (noSignal != null) noSignal.enabled = signalBars == 0;
+        }
         public bool On { get => beam != null && beam.enabled; set { if (beam != null) beam.enabled = value; } }   // a tela continua acesa (fraca) com a lanterna apagada
 
         public static PhoneFlashlight Create(Camera camera, GameObject phonePrefab, PlayerController pc, AudioClip toggleClip = null, AudioClip[] flickerClips = null)
@@ -194,6 +244,7 @@ namespace TheDelivery.Act5
             g.transform.localPosition = new Vector3(0f, 0f, -0.06f);
             glow = g.AddComponent<Light>();
             glow.type = LightType.Point; glow.color = new Color(0.62f, 0.75f, 1f); glow.intensity = 0.05f; glow.range = 0.45f; glow.shadows = LightShadows.None;
+            BuildBars();
 
         }
 
@@ -204,7 +255,7 @@ namespace TheDelivery.Act5
         {
             if (cam == null) return;
             var hiding = PlayerHiding.Instance;
-            bool stowed = hiding != null && (hiding.IsHidden || hiding.IsTransitioning || hiding.IsCaptured);
+            bool stowed = stowedByScript || (hiding != null && (hiding.IsHidden || hiding.IsTransitioning || hiding.IsCaptured));
             if (root.gameObject.activeSelf == stowed) root.gameObject.SetActive(!stowed);
             if (stowed) On = false;
             else HandleToggle();
@@ -217,9 +268,10 @@ namespace TheDelivery.Act5
             bob += Time.deltaTime * (moving ? 7.5f : 1.2f);
             float amp = moving ? 0.008f : 0.002f;
             float r = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Raise));
-            Vector3 target = Vector3.Lerp(LowPosition, holdPosition, r) + new Vector3(Mathf.Sin(bob) * amp, Mathf.Abs(Mathf.Cos(bob)) * amp, 0f) * r;
+            float ins = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Inspect));
+            Vector3 target = Vector3.Lerp(Vector3.Lerp(LowPosition, holdPosition, r), InspectPosition, ins) + new Vector3(Mathf.Sin(bob) * amp, Mathf.Abs(Mathf.Cos(bob)) * amp, 0f) * r * (1f - ins);
             root.localPosition = Vector3.Lerp(root.localPosition, target, 1f - Mathf.Exp(-12f * Time.deltaTime));
-            root.localRotation = Quaternion.Slerp(root.localRotation, Quaternion.Slerp(Quaternion.Euler(LowEuler), Quaternion.Euler(holdEuler), r), 1f - Mathf.Exp(-12f * Time.deltaTime));
+            root.localRotation = Quaternion.Slerp(root.localRotation, Quaternion.Slerp(Quaternion.Slerp(Quaternion.Euler(LowEuler), Quaternion.Euler(holdEuler), r), Quaternion.Euler(InspectEuler), ins), 1f - Mathf.Exp(-12f * Time.deltaTime));
             // o feixe segue o olhar com um leve atraso (a mão não é uma câmera)
             beamRot = Quaternion.Slerp(beamRot, cam.rotation, 1f - Mathf.Exp(-lag * Time.deltaTime));
             beamPivot.position = root.TransformPoint(new Vector3(0f, phoneLength * 0.45f, 0.01f));

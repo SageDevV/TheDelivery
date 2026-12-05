@@ -144,15 +144,23 @@ namespace TheDelivery.Persistence
         public static bool DevUnlockAll
         {
             get => devUnlockAll;
-            set => devUnlockAll = value && (Application.isEditor || Debug.isDebugBuild);
+            set => devUnlockAll = value && (Application.isEditor || Debug.isDebugBuild || AllActsBuild);
         }
         private static bool devUnlockAll;
+
+        /// <summary>(2026-12-03) Build de teste com TODOS os atos liberados na Seleção de Atos (sem ser Development Build):
+        /// o símbolo THEDELIVERY_ALL_ACTS entra só nessa build (GameBuild, extraScriptingDefines) — o projeto não muda.</summary>
+#if THEDELIVERY_ALL_ACTS
+        public const bool AllActsBuild = true;
+#else
+        public const bool AllActsBuild = false;
+#endif
 
         public static bool IsActUnlocked(GameAct act)
         {
             int i = GameActCatalog.IndexOf(act);
             if (i < 0) return false;
-            if (DevUnlockAll) return true;
+            if (DevUnlockAll || AllActsBuild) return true;
             if (i == 0) return true;
             return Completed.Contains(GameActCatalog.Story[i - 1].Act);
         }

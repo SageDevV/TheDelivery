@@ -119,6 +119,11 @@ namespace TheDelivery.EditorTools
             Dress(S + "HwyFloorTerracotta.mat", "floortile", Vector2.one * 0.75f, Color.white, 1f, log);
             Dress(S + "HwyCondoPaving.mat", "pavers", Vector2.one * 1.25f, Color.white, 1f, log);
             Dress(S + "HwyDirtPath.mat", "dirt", Vector2.one * 1.6f, Color.white, 1f, log);       // trilhas: 1 UV = 4 m
+            // (2026-12-03) paredes da VILA: mesmas fotos, cor apagada de sol/tempo (o tijolo saturado e os pastéis pareciam novos)
+            Dress(H + "VilaBrick.mat", "brick", Vector2.one, new Color(0.6f, 0.5f, 0.46f), 0.8f, log);
+            Dress(H + "VilaPlasterOchre.mat", "plaster", Vector2.one * 0.9f, new Color(0.86f, 0.75f, 0.58f), 0.8f, log);
+            Dress(H + "VilaPlasterBlue.mat", "plaster", Vector2.one * 1.1f, new Color(0.66f, 0.74f, 0.77f), 0.8f, log);
+            Dress(H + "VilaWhitewash.mat", "whitewash", Vector2.one, new Color(0.86f, 0.84f, 0.78f), 0.8f, log);
             // estrada: u 0..1 atravessa os 7,6 m; v = metros/4
             Dress(H + "AsphaltWet.mat", "asphalt", new Vector2(7.6f / 2.6f, 4f / 2.6f), new Color(0.78f, 0.78f, 0.8f), 1.25f, log);
             Dress(H + "ConcreteOld.mat", "concrete", Vector2.one, new Color(0.85f, 0.85f, 0.83f), 1f, log);
@@ -190,7 +195,7 @@ namespace TheDelivery.EditorTools
                     float noise = Mathf.PerlinNoise(wx * 0.045f + 3.3f, wz * 0.045f + 1.7f), fine = Mathf.PerlinNoise(wx * 0.21f, wz * 0.21f);
                     // mata fechada = folhiço; perto da estrada capim; acostamento de terra; manchas de terra no capim
                     float forest = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(14f, 34f, rd)) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4f, 14f, tr));
-                    float dirt = Mathf.Max(1f - Mathf.InverseLerp(4.5f, 7.5f, rd), 1f - Mathf.InverseLerp(1.6f, 3.6f, tr));
+                    float dirt = Mathf.Max(1f - Mathf.InverseLerp(4.5f, 7.5f, rd), 1f - Mathf.InverseLerp(2.6f, 5.2f, tr));   // (rodada 3) acostamento de terra mais largo nas trilhas
                     dirt = Mathf.Max(dirt, Mathf.Clamp01((noise - 0.68f) * 3f) * (1f - forest) * 0.8f);
                     forest = Mathf.Clamp01(forest + (fine - 0.5f) * 0.35f);
                     foreach (var s in sites)

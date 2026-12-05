@@ -8,7 +8,7 @@ enum: ActEscape = 7
 diretor: Act5Director
 status: jogável (modelos e sons; ajustes finos pendentes)
 anterior: "[[Ato 4 - A Caçada]]"
-proximo: "— (Ato 6, gancho)"
+proximo: "[[Ato 6 - A Estrada]]"
 mecanica_principal: Ligar os 5 geradores no breu, com a lanterna do celular, enquanto o Lenin caça
 registrado: 2026-11-23
 atualizado: 2026-11-26
@@ -31,7 +31,7 @@ atualizado: 2026-11-26
 | `Explore` | "Preciso achar um jeito de sair desse navio." / "Tem um portão de carga... está sem energia. Geradores." Os geradores 1 e 2. O Lenin só dá **sinais**: porta de aço batendo, passos e cantarolar ao longe. |
 | `Hunt` | No **3º gerador** o Lenin acorda fora da vista dela, a pelo menos 10 m, e vem investigar o barulho: susto + "Ele está aqui." A partir daí é [[IA do antagonista]] completa. |
 | `Powered` | Com os 5 geradores ligados, o portão sobe: "O portão! Agora!" |
-| `Exit` | No convés, ela se vira, e o Lenin está **parado no portão, olhando**: "...Por que ele não vem?". Fade e **"Continua..."**. Gancho para o Ato 6. |
+| `Exit` | No cais, o Lenin ri e não vai atrás dela ("Por que ele não vem atrás de mim?") — e **olha para um carro**. Ela entra, faz a **ligação direta** e sai de farol baixo. Fade. Segue no [[Ato 6 - A Estrada]] (o carro foi deixado para ela, na reserva). |
 
 Contagem dos geradores (pensamentos): "Um... faltam quatro." / "Dois. Esse barulho todo..." / "N... faltam M."
 

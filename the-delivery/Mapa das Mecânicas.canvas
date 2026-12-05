@@ -26,7 +26,7 @@
 			"label": "História (ordem dos atos)",
 			"x": -40,
 			"y": -560,
-			"width": 2760,
+			"width": 3150,
 			"height": 260,
 			"color": "1"
 		},
@@ -349,6 +349,34 @@
 			"width": 320,
 			"height": 120,
 			"color": "1"
+		},
+		{
+			"id": "a6",
+			"type": "file",
+			"file": "Atos/Ato 6 - A Estrada.md",
+			"x": 2730,
+			"y": -500,
+			"width": 320,
+			"height": 160,
+			"color": "1"
+		},
+		{
+			"id": "m_direcao",
+			"type": "file",
+			"file": "Mecânicas/Direção e combustível.md",
+			"x": 2700,
+			"y": -40,
+			"width": 300,
+			"height": 120
+		},
+		{
+			"id": "m_radio",
+			"type": "file",
+			"file": "Mecânicas/Transmissão pelo rádio.md",
+			"x": 3030,
+			"y": -40,
+			"width": 300,
+			"height": 120
 		}
 	],
 	"edges": [
@@ -561,6 +589,37 @@
 			"fromSide": "bottom",
 			"toNode": "m_geradores",
 			"toSide": "top"
+		},
+		{
+			"id": "e7",
+			"fromNode": "a5",
+			"fromSide": "right",
+			"toNode": "a6",
+			"toSide": "left",
+			"color": "1"
+		},
+		{
+			"id": "e_a6_m_direcao",
+			"fromNode": "a6",
+			"fromSide": "bottom",
+			"toNode": "m_direcao",
+			"toSide": "top"
+		},
+		{
+			"id": "e_a6_m_radio",
+			"fromNode": "a6",
+			"fromSide": "bottom",
+			"toNode": "m_radio",
+			"toSide": "top"
+		},
+		{
+			"id": "e24",
+			"fromNode": "a6",
+			"fromSide": "bottom",
+			"toNode": "ia",
+			"toSide": "top",
+			"label": "o Lenin na vila",
+			"color": "1"
 		}
 	]
 }

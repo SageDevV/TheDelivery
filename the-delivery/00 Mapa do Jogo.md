@@ -26,6 +26,7 @@ flowchart LR
 | 4 | [[Ato 3 - O Apartamento]] | Apartment | `Act3 = 3` | Act3Director | jogável |
 | 5 | [[Ato 4 - A Caçada]] | Apartment | `Act4 = 4` | Act4Director | jogável |
 | 6 | [[Ato 5 - A Fuga]] | Escape | `ActEscape = 7` | Act5Director | jogável |
+| 7 | [[Ato 6 - A Estrada]] | Highway | `ActHighway = 8` | Act6Director | jogável (2026-12-01) |
 
 ## Mecânica principal e lore por ato
 | Ato | Mecânica principal | A história em uma linha |
@@ -37,19 +38,22 @@ flowchart LR
 | [[Ato 3 - O Apartamento\|Ato 3]] | **Interagir com a casa** | O entregador sabe onde ela mora; campainha, ligação muda, vizinho hostil, e ele a encara da rua |
 | [[Ato 4 - A Caçada\|Ato 4]] | **Esconder-se** (com o microfone) | Ele está dentro de casa; o celular morre, a ligação cai, ela se esconde no box e é emboscada e levada |
 | [[Ato 5 - A Fuga\|Ato 5]] | **Ligar 5 geradores no breu** (só a lanterna do celular) | Presa numa cela num navio naufragado, ela pega a chave, liga os geradores e foge; o Lenin a caça do 3º gerador em diante e, no fim, só fica olhando: "Continua..." |
+| [[Ato 6 - A Estrada\|Ato 6]] | **Dirigir até a gasolina acabar** (≤ 4 min) e atravessar a região a pé | O Lenin deixou o carro na reserva: ela para num condomínio (ninguém abre), cruza uma vila abandonada caçada por ele e pede socorro numa torre de rádio — e quem responde é o Lenin |
 
 > [!question] Fios em aberto da lore
 > - Quem é o Leaning, e quem é o "ele" que "não gosta que eu demore"?
 > - Qual é a **escolha** que o Leaning promete? Nenhuma mecânica do jogo a entrega claramente ainda.
 > - O que aconteceu com o Seu Jorge, e como o Jef sabia o nome da Clear?
 > - O pesadelo é uma premonição? A criatura a pega e a leva, como o killer faz no Ato 4.
-> - Na Fuga: **o Lenin é o sequestrador**. Por que ele a prendeu num navio naufragado, e por que não a segue no fim ("...Por que ele não vem?")? É o gancho do Ato 6.
+> - Na Fuga: **o Lenin é o sequestrador**. Por que ele a prendeu num navio naufragado? Ele não a segue no fim porque **deixou o carro para ela**, na reserva ([[Ato 6 - A Estrada]]) — o que ele quer com esse jogo?
 > - O Lenin e o killer do Ato 4 são a mesma pessoa, ou trabalham juntos?
 
 O número do enum **não** é a ordem da história: ele é fixo por causa da serialização. A ordem fica no `GameActCatalog`. Um ato novo ganha o próximo número livre (**8**). Ver [[Máquina de beats]].
 
 ## Mecânicas
 **Jogador**
+- [[Direção e combustível]] — dirigir com WASD; a gasolina acaba em até 4 min (Ato 6)
+- [[Transmissão pelo rádio]] — falar no microfone para pedir socorro pela torre (Ato 6)
 - [[Movimento em primeira pessoa]] — andar, correr, agachar, espiar (Q/E)
 - [[Fôlego (estamina)]] — corrida limitada e persistente entre cenas
 - [[Lanterna do celular]] — a única luz dela no navio escuro (Ato 5)
@@ -83,23 +87,25 @@ O número do enum **não** é a ordem da história: ele é fixo por causa da ser
 ## Matriz ato × mecânica
 ● = central no ato · ○ = presente, mas secundário
 
-| Mecânica | Prólogo | Ato 1 | Interlúdio | Ato 2 | Ato 3 | Ato 4 | Ato 5 |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Movimento | ● | ○ | ● | ○ | ○ | ● | ● |
-| Fôlego / corrida | ● |  |  |  |  | ● | ● |
-| Interação (F) |  | ● |  | ● | ● | ● | ● |
-| Pensamentos | ● | ● | ● | ● | ● | ● | ● |
-| Diálogos |  | ● | ● | ● | ● | ● |  |
-| Inventário |  |  |  |  | ● | ○ | ● |
-| Ruído e audição |  |  |  |  |  | ● | ● |
-| Esconderijos |  |  |  |  |  | ● | ● |
-| Microfone |  |  |  |  |  | ● |  |
-| IA do antagonista |  |  |  |  |  | ● | ● |
-| Captura / Game Over | ○ |  |  |  |  | ● | ● |
-| Cutscene dirigida | ● | ○ | ● | ● | ● | ● | ○ |
-| Lanterna do celular |  |  |  |  |  |  | ● |
-| Geradores e portão |  |  |  |  |  |  | ● |
-| Ambiente dinâmico | ● | ○ | ● |  | ● | ● |  |
+| Mecânica | Prólogo | Ato 1 | Interlúdio | Ato 2 | Ato 3 | Ato 4 | Ato 5 | Ato 6 |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Movimento | ● | ○ | ● | ○ | ○ | ● | ● | ● |
+| Fôlego / corrida | ● |  |  |  |  | ● | ● | ● |
+| Interação (F) |  | ● |  | ● | ● | ● | ● | ● |
+| Pensamentos | ● | ● | ● | ● | ● | ● | ● | ● |
+| Diálogos |  | ● | ● | ● | ● | ● |  | ● |
+| Inventário |  |  |  |  | ● | ○ | ● | ○ |
+| Ruído e audição |  |  |  |  |  | ● | ● | ● |
+| Esconderijos |  |  |  |  |  | ● | ● | ● |
+| Microfone |  |  |  |  |  | ● |  | ● |
+| IA do antagonista |  |  |  |  |  | ● | ● | ● |
+| Captura / Game Over | ○ |  |  |  |  | ● | ● |  |
+| Cutscene dirigida | ● | ○ | ● | ● | ● | ● | ○ |  |
+| Lanterna do celular |  |  |  |  |  |  | ● |  |
+| Geradores e portão |  |  |  |  |  |  | ● | ○ |
+| Ambiente dinâmico | ● | ○ | ● |  | ● | ● |  |  |
+| [[Direção e combustível\|Direção e gasolina]] |  |  |  |  |  |  |  | ● |
+| [[Transmissão pelo rádio\|Rádio (transmissão)]] |  |  |  |  |  |  |  | ● |
 
 No Prólogo a "captura" é o ataque em tela cheia da criatura, que leva ao mesmo corte da queda (não há Game Over).
 

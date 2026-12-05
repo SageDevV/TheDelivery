@@ -246,6 +246,13 @@ namespace TheDelivery.Player
         public bool CanLookOverride { get; set; } = false;
 
         /// <summary>
+        /// O vetor de andar que o JOGADOR está apertando agora (W/S/A/D ou analógico), mesmo com
+        /// <see cref="CanMove"/> em false. Para mecânicas que prendem o corpo e reaproveitam o input
+        /// (ex.: a escada da torre no Ato 6, onde W sobe e S desce).
+        /// </summary>
+        public Vector2 RawMoveInput => moveAction != null && moveAction.enabled ? moveAction.ReadValue<Vector2>() : Vector2.zero;
+
+        /// <summary>
         /// Transform do CameraHolder (filho do Player, pai da Main Camera).
         /// Exposto para que sequências narrativas controlem a câmera diretamente
         /// (pitch + altura) enquanto <see cref="CanMove"/> está em false — nesse
