@@ -65,6 +65,15 @@ namespace TheDelivery.Act5
             face.enabled = true;
         }
 
+        public void UnseatDriver()
+        {
+            if (reel != null && reel.isPlaying) reel.Stop();
+            if (buckle != null && buckle.isPlaying) buckle.Stop();
+            if (clothes != null) clothes.gameObject.SetActive(false);
+            if (face != null) face.enabled = false;
+            Pose(0f, 0f, 0f, out _);
+        }
+
         private Vector3 Pose(float pull, float insert, float slack, out Quaternion turn)
         {
             float rest = 1f - pull;

@@ -66,6 +66,8 @@ namespace TheDelivery.Narrative
         [SerializeField] private GameObject chargingPhone;
         [SerializeField] private float chargeSeconds = 9f;
         [SerializeField] private GameObject phoneModel;
+        [Tooltip("Pontos opcionais no condomínio (obra parada da casa 3 e portão dos fundos) para pensamentos espaciais sutis.")]
+        [SerializeField] private Transform condoHouse3Point, condoBackGatePoint;
 
         [Header("Estação")]
         [SerializeField] private Transform signalSpot;
@@ -74,6 +76,8 @@ namespace TheDelivery.Narrative
         [SerializeField] private Act6TowerClimb towerClimb;
         [SerializeField] private Act6Usable mugUse, stationNoteUse;
         [SerializeField] private GameObject stationNote;
+        [Tooltip("Pontos opcionais na estação (guarita do Seu Amaro e baia do gerador) para pensamentos espaciais sutis.")]
+        [SerializeField] private Transform stationBoothPoint, stationGenPoint;
 
         [Header("Vila")]
         [SerializeField] private Act6Usable jerrycanUse;
@@ -90,6 +94,10 @@ namespace TheDelivery.Narrative
         [Tooltip("(2026-12-03) A TEMPESTADE que começa quando ela chega na vila (chuva, relâmpagos, trovões; RainController do Ato 4).")]
         [SerializeField] private RainController storm;
         [SerializeField] private AudioClip stormWind;
+        [Tooltip("Pontos de referência na vila (praça da igrejinha e galpão de redes) para pensamentos espaciais sutis.")]
+        [SerializeField] private Transform chapelPlazaPoint, shedBeaconPoint;
+        [Tooltip("(2026-12-06) Orquestrador de terror atmosférico da Vila (fio faiscando, sino, portões, rádio fantasma, aparição relâmpago e apagão do lampião).")]
+        [SerializeField] private Act6VillageHorror villageHorror;
 
         [Header("Fuga")]
         [SerializeField] private Act6Usable fuelCapUse, driverDoorUse;
@@ -122,6 +130,11 @@ namespace TheDelivery.Narrative
         private AudioSource musicSrc, driveMusicSrc; private float ambMusic, ambDriveMusic; private bool droneStarted;
         private AudioSource rainSrc, carRadioSrc, coastSrc, villageSrc, stationSrc, hillSrc, sfx, phoneSpeaker, stormWindSrc;
         private bool stormOn, villageRequested; private float baseFog = -1f;
+        private Color baseAmbient, baseFogColor; private bool ambientCached;
+        private float baseMoonIntensity = -1f;
+        private float baseRunSpeed = -1f;
+        private Act6Mist mist;
+        private Coroutine silhouetteRoutine, ambushRoutine;
         private Vector3 spawnPos;
         private PhoneFlashlight flashlight;
 
@@ -138,6 +151,12 @@ namespace TheDelivery.Narrative
         private void Start()
         {
             if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();
+            if (playerController != null) baseRunSpeed = playerController.RunSpeed;
+            baseAmbient = RenderSettings.ambientLight;
+            baseFogColor = RenderSettings.fogColor;
+            if (moon != null) baseMoonIntensity = moon.intensity;
+            ambientCached = true;
+            mist = FindAnyObjectByType<Act6Mist>();
             spawnPos = playerController != null ? playerController.transform.position : Vector3.zero;
             var cam = Camera.main;
             if (cam != null) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = RenderSettings.fogColor; }
@@ -160,7 +179,8 @@ namespace TheDelivery.Narrative
             Hook(guardLog, OnLog); Hook(intercomUse, OnIntercom); Hook(mapUse, OnMap); Hook(moradorUse, OnMorador); Hook(chargeUse, OnCharge);
             Hook(mugUse, OnMug); Hook(stationNoteUse, OnStationNote); Hook(jerrycanUse, OnJerrycan);
             Hook(fuelCapUse, OnFuelCap); Hook(driverDoorUse, OnDriverDoor);
-            SetUsable(moradorUse, false); SetUsable(chargeUse, false);   // (rodada 5) a tomada só libera depois da conversa com o morador SetUsable(stationNoteUse, false);
+            SetUsable(moradorUse, false); SetUsable(chargeUse, false);   // (rodada 5) a tomada só libera depois da conversa com o morador
+            SetUsable(stationNoteUse, false);
             SetUsable(jerrycanUse, false); SetUsable(fuelCapUse, false); SetUsable(driverDoorUse, false);
             if (chargingPhone != null) chargingPhone.SetActive(false);
             if (jerrycanAtCar != null) jerrycanAtCar.SetActive(false);
@@ -182,6 +202,20 @@ namespace TheDelivery.Narrative
             if (lenin != null) { lenin.SuspendForDirector(); lenin.gameObject.SetActive(false); }
 
             AdvanceToBeat(startBeat);
+        }
+
+        private void OnDisable()
+        {
+            if (ambientCached)
+            {
+                RenderSettings.ambientLight = baseAmbient;
+                RenderSettings.fogColor = baseFogColor;
+                if (Camera.main != null) Camera.main.backgroundColor = baseFogColor;
+            }
+            if (moon != null && baseMoonIntensity >= 0f) moon.intensity = baseMoonIntensity;
+            if (baseFog > 0f) RenderSettings.fogDensity = baseFog;
+            if (playerController != null && baseRunSpeed > 0f) playerController.RunSpeed = baseRunSpeed;
+            if (mist != null) mist.SetRuntimeMultiplier(1f);
         }
 
         private void Update()
@@ -248,7 +282,14 @@ namespace TheDelivery.Narrative
 
         protected override void OnBeatExit(Act6Beat next)
         {
-            if (CurrentBeat == Act6Beat.Village && next != Act6Beat.Village) StowLenin();
+            if (CurrentBeat == Act6Beat.Village && next != Act6Beat.Village)
+            {
+                if (silhouetteRoutine != null) { StopCoroutine(silhouetteRoutine); silhouetteRoutine = null; }
+                if (ambushRoutine != null) { StopCoroutine(ambushRoutine); ambushRoutine = null; }
+                villageHorror?.SetStormActive(false, null, null);
+                villageHorror?.SetCarryingGas(false);
+                StowLenin();
+            }
         }
 
         private static void Think(string s) => ThoughtSystem.Instance?.Show(s);
@@ -297,9 +338,29 @@ namespace TheDelivery.Narrative
             ambStation = Mathf.MoveTowards(ambStation, tStation, k); ambHill = Mathf.MoveTowards(ambHill, tHill, k * 0.5f);
             if (rainSrc) rainSrc.volume = ambRain; if (carRadioSrc) carRadioSrc.volume = ambRadio; if (coastSrc) coastSrc.volume = ambCoast;
             if (villageSrc) villageSrc.volume = ambVillage; if (stationSrc) stationSrc.volume = ambStation; if (hillSrc) hillSrc.volume = ambHill;
-            // (2026-12-03) a tempestade: rajadas de vento por baixo da chuva e névoa ~35% mais fechada (o clarão do relâmpago recorta)
+            // (2026-12-03/06) a tempestade: rajadas de vento por baixo da chuva; dentro da vila oprime a lua, escurece o fog e engrossa a névoa
             if (stormWindSrc) stormWindSrc.volume = Mathf.MoveTowards(stormWindSrc.volume, stormOn && !driving ? 0.4f * (0.75f + 0.25f * Mathf.PerlinNoise(Time.time * 0.25f, 3.1f)) : (stormOn ? 0.15f : 0f), Time.deltaTime * 0.3f);
-            if (stormOn && baseFog > 0f && (towerClimb == null || !towerClimb.Climbing)) RenderSettings.fogDensity = Mathf.MoveTowards(RenderSettings.fogDensity, baseFog * 1.35f, Time.deltaTime * 0.002f);
+            bool inVillageStorm = stormOn && villageZone != null && d(villageZone) < villageRadius;
+            if (stormOn && baseFog > 0f && (towerClimb == null || !towerClimb.Climbing))
+            {
+                float targetFog = baseFog * (inVillageStorm ? 1.82f : 1.35f);
+                RenderSettings.fogDensity = Mathf.MoveTowards(RenderSettings.fogDensity, targetFog, Time.deltaTime * 0.0032f);
+            }
+            if (ambientCached)
+            {
+                Color targetAmb = inVillageStorm ? baseAmbient * 0.34f : baseAmbient;
+                RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, targetAmb, Time.deltaTime * 0.85f);
+                Color targetFogCol = inVillageStorm ? new Color(0.015f, 0.019f, 0.026f) : baseFogColor;
+                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, targetFogCol, Time.deltaTime * 0.65f);
+                if (Camera.main != null) Camera.main.backgroundColor = RenderSettings.fogColor;
+            }
+            if (moon != null && baseMoonIntensity >= 0f)
+            {
+                float targetMoon = inVillageStorm ? baseMoonIntensity * 0.32f : baseMoonIntensity;
+                moon.intensity = Mathf.MoveTowards(moon.intensity, targetMoon, Time.deltaTime * 0.04f);
+            }
+            if (mist != null)
+                mist.SetRuntimeMultiplier(inVillageStorm ? 1.75f : 1f);
             // trilha: entra devagar, fica baixa sob os efeitos e abaixa mais em diálogo e ligação
             // (2026-12-02) duas trilhas: a melódica na estrada; quando a gasolina acaba ela some e entra a drone (do começo)
             bool roadPart = CurrentBeat <= Act6Beat.Drive && (car == null || !car.OutOfFuel);
@@ -318,20 +379,27 @@ namespace TheDelivery.Narrative
             if (playerController == null) yield break;
             if (car != null && car.Driver != null) { car.ScriptedInput = Vector2.zero; yield return car.ExitDriver(); }
             playerController.CanMove = true;
-            if (entry == null || Vector3.Distance(P, spawnPos) > 40f) yield break;
-            var cc = playerController.GetComponent<CharacterController>();
-            if (cc) cc.enabled = false;
-            playerController.transform.SetPositionAndRotation(entry.position + Vector3.up * 0.1f, entry.rotation);
-            if (cc) cc.enabled = true;
-            ParkAtBridge();
+            bool atStart = Vector3.Distance(P, spawnPos) <= 40f;
+            if (entry != null && atStart)
+            {
+                var cc = playerController.GetComponent<CharacterController>();
+                if (cc) cc.enabled = false;
+                playerController.transform.SetPositionAndRotation(entry.position + Vector3.up * 0.1f, entry.rotation);
+                if (cc) cc.enabled = true;
+            }
+            // Garante que o carro nunca fique abandonado 2 km atrás no início da estrada se pulou/carregou direto num beat avançado
+            if (car != null && !NearCarRest && (atStart || Vector3.Distance(car.transform.position, spawnPos) < 250f || car.transform.position.y < -5f))
+                ParkAtBridge(force: true);
         }
 
-        private void ParkAtBridge()
+        private void ParkAtBridge(bool force = false)
         {
-            if (car == null || bridgeStop == null || NearCarRest) return;
-            var rb = car.GetComponent<Rigidbody>();
-            car.transform.SetPositionAndRotation(bridgeStop.position + Vector3.up * 0.6f - bridgeStop.forward * 6f, bridgeStop.rotation);
-            if (rb) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+            if (car == null || bridgeStop == null) return;
+            if (!car.gameObject.activeSelf) car.gameObject.SetActive(true);
+            if (!force && NearCarRest && car.transform.position.y > -5f) return;
+            Vector3 spot = bridgeStop.position - bridgeStop.forward * 6f;
+            car.TeleportAndPark(spot, bridgeStop.rotation);
+            Debug.Log($"[Act6] Carro estacionado para retomada/fuga em {car.transform.position:F2}.");
         }
 
         private void Checkpoint(string id) { if (GameManager.Instance != null) SaveManager.SaveCheckpoint("act6-" + id, includePose: false); }
@@ -405,11 +473,13 @@ namespace TheDelivery.Narrative
         {
             yield return ResumeAt(condoEntry);
             Checkpoint("condo");
-            bool near = false, nudged = false;
+            bool near = false, nudged = false, sawHouse3 = false, sawBackGate = false;
             float since = -1f;
             while (!(talked && phoneCharged))
             {
                 if (!near && Near(condoZone, 70f)) { near = true; Think("Residencial Mirante... o portão está aberto. Tem luz."); }
+                if (!sawHouse3 && Near(condoHouse3Point, 6.5f)) { sawHouse3 = true; Think("Casa 3... obra parada. Tudo trancado."); }
+                if (!sawBackGate && !talked && Near(condoBackGatePoint, 5.5f)) { sawBackGate = true; Think("Um portãozinho nos fundos... dá direto na mata."); }
                 if (!moradorOut && Near(condoZone, 30f)) MoradorComesOut();
                 // (rodada 5) ela chega perto do lote: ele para de varrer, leva a vassoura até a mureta e volta de frente;
                 // só então dá para falar com ele
@@ -562,9 +632,13 @@ namespace TheDelivery.Narrative
             yield return new WaitForSeconds(3.6f);
             Think("Lá em cima da torre deve pegar melhor.");
             // (2026-12-03) sem atalho: o sinal só pega com ela em cima da torre (sem a escada, cai no raio antigo)
-            bool saidMid = false, saidTop = false;
+            bool saidMid = false, saidTop = false, boothSeen = false, genSeen = false;
             while (towerClimb != null ? !towerClimb.OnTop : !Near(signalSpot, signalRadius))
             {
+                if (!boothSeen && stationBoothPoint != null && Near(stationBoothPoint, 4.2f))
+                { boothSeen = true; Think("A guarita do Seu Amaro... tudo largado."); }
+                if (!genSeen && stationGenPoint != null && Near(stationGenPoint, 4.5f))
+                { genSeen = true; Think("O gerador... nenhum galão aqui. Só uma mancha de óleo no chão."); }
                 if (towerClimb != null && towerClimb.Climbing && !saidMid && towerClimb.Height > 9f) { saidMid = true; Think("Não olha pra baixo... não olha pra baixo."); }
                 yield return null;
             }
@@ -657,28 +731,50 @@ namespace TheDelivery.Narrative
             SetUsable(jerrycanUse, !hasGas);
             if (truckTicking != null && !truckTicking.isPlaying) truckTicking.Play();
             StartStorm();
+            villageHorror?.SetStormActive(true, playerController != null ? playerController.transform : null, lenin != null ? lenin.transform : null);
             Think("A vila velha... abandonada faz anos.");
             // a lanterna denuncia: o Lenin vê a luz de longe (PlayerLight). Ela apaga ao entrar; F acende de novo.
             if (flashlight != null && flashlight.On) { flashlight.On = false; Think("Se ele estiver aqui, vê a luz. Melhor apagar."); }
-            bool truckSeen = false;
+            bool truckSeen = false, plazaSeen = false, shedSeen = false;
             float t0 = Time.time, foundAt = -1f;
             while (!hasGas)
             {
                 if (!truckSeen && truckTicking != null && Near(truckTicking.transform, 14f))
                 { truckSeen = true; ThinkNow("Uma camionete. O capô ainda está quente..."); Think("Tem alguém aqui."); }
+                // (2026-12-06) Aparição relâmpago: ao descer a rua rumo à praça, 1 clarão revela a silhueta muda do Lenin diante da capela; no seguinte ele sumiu
+                if (villageHorror != null && !villageHorror.SilhouetteTeaseDone && lenin != null && !lenin.gameObject.activeSelf
+                    && chapelPlazaPoint != null && Near(chapelPlazaPoint, 29f) && !Near(chapelPlazaPoint, 12.5f))
+                {
+                    silhouetteRoutine = StartCoroutine(SilhouetteTeaseWrapper());
+                }
+                if (!plazaSeen && chapelPlazaPoint != null && Near(chapelPlazaPoint, 11f))
+                { plazaSeen = true; Think("São Bento... não sobrou ninguém aqui."); }
+                if (!shedSeen && foundAt < 0f && shedBeaconPoint != null && Near(shedBeaconPoint, 19f))
+                { shedSeen = true; Think("Tem um lampião aceso ali... no galpão de redes."); }
                 // (2026-12-03) achou o galão: tem 15 s para pegar; passou disso, ele acorda e começa a ronda
                 if (foundAt < 0f && jerrycanInVillage != null && Near(jerrycanInVillage.transform, 8f))
                 { foundAt = Time.time; ThinkNow("O galão... ali, no galpão."); }
-                if (lenin != null && !lenin.gameObject.activeSelf && foundAt >= 0f && Time.time - foundAt > leninGrace)
+                bool teasing = villageHorror != null && villageHorror.IsTeasingSilhouette;
+                if (!teasing && lenin != null && !lenin.gameObject.activeSelf && foundAt >= 0f && Time.time - foundAt > leninGrace)
                 { WakeLenin(); ThinkNow("Passos... lá fora. Tem alguém andando na vila."); }
                 // e se ela nem achar o galão, ele aparece do mesmo jeito
-                if (lenin != null && !lenin.gameObject.activeSelf && Time.time - t0 > 90f) WakeLenin();
+                if (!teasing && lenin != null && !lenin.gameObject.activeSelf && Time.time - t0 > 90f) WakeLenin();
                 yield return null;
             }
-            if (lenin != null && !lenin.gameObject.activeSelf) WakeLenin();
+            if (ambushRoutine != null) yield return ambushRoutine;
+            else if (lenin != null && !lenin.gameObject.activeSelf) WakeLenin();
             Think("Agora o carro. A trilha volta pelo condomínio até a estrada.");
             while (!(car != null && Near(car.transform, 14f))) yield return null;
             AdvanceToBeat(Act6Beat.Escape);
+        }
+
+        private IEnumerator SilhouetteTeaseWrapper()
+        {
+            if (villageHorror == null) yield break;
+            yield return villageHorror.PlaySilhouetteTease(lenin, storm, playerController != null ? playerController.transform : null);
+            if (!hasGas && CurrentBeat == Act6Beat.Village)
+                ThinkNow("Espera... tinha alguém parado ali na praça?!");
+            silhouetteRoutine = null;
         }
 
         /// <summary>(2026-12-03) a TEMPESTADE: chuva forte, relâmpagos e trovões a partir da chegada na vila.</summary>
@@ -700,16 +796,31 @@ namespace TheDelivery.Narrative
             if (hold) inv.Add(jerrycanItem); else inv.Remove(jerrycanItem);
         }
 
-        private void WakeLenin()
+        private void WakeLenin(Transform overrideSpawn = null)
         {
-            if (lenin == null || lenin.gameObject.activeSelf) return;
-            if (leninSpawn != null)
-            {
-                var ag = lenin.GetComponent<UnityEngine.AI.NavMeshAgent>();
-                if (ag != null) ag.Warp(leninSpawn.position); else lenin.transform.position = leninSpawn.position;
-                lenin.transform.rotation = leninSpawn.rotation;
-            }
+            if (lenin == null) return;
+            var saw = lenin.GetComponent<Act6LeninChainsaw>();
+            if (saw != null) saw.SilentMode = false;
+            var sack = lenin.GetComponent<Act6LeninHeadSack>();
+            if (sack != null) sack.SetSackVisible(CurrentBeat == Act6Beat.Village);
+            var pat = lenin.GetComponent<PatrolBehavior>();
+            if (pat != null) pat.enabled = true;
+            var vis = lenin.GetComponent<AIVision>();
+            if (vis != null) vis.enabled = true;
+            var hear = lenin.GetComponent<AIHearing>();
+            if (hear != null) hear.enabled = true;
+            var ag = lenin.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            if (ag != null && !ag.enabled) ag.enabled = true;
+            lenin.enabled = true;
+            if (lenin.gameObject.activeSelf) return;
+            Transform sp = overrideSpawn != null ? overrideSpawn : leninSpawn;
+            Vector3 targetPos = sp != null ? sp.position : lenin.transform.position;
+            Quaternion targetRot = sp != null ? sp.rotation : lenin.transform.rotation;
+            if (UnityEngine.AI.NavMesh.SamplePosition(targetPos, out var navHit, 5f, UnityEngine.AI.NavMesh.AllAreas))
+                targetPos = navHit.position;
+            lenin.transform.SetPositionAndRotation(targetPos, targetRot);
             lenin.gameObject.SetActive(true);
+            if (ag != null && ag.isActiveAndEnabled) ag.Warp(targetPos);
             lenin.ResumeFromDirector();
         }
 
@@ -727,11 +838,36 @@ namespace TheDelivery.Narrative
             if (jerrycanInVillage != null) jerrycanInVillage.SetActive(false);
             HoldJerrycan(true);
             Play(canPickup, 0.9f);
-            ThinkNow("Cheio. Está pesado...");
-            // era a isca: ele chega pela entrada da vila, vindo do barulho
-            if (lenin != null && !lenin.gameObject.activeSelf) WakeLenin();
-            if (lenin != null && lenin.gameObject.activeSelf) lenin.InvestigateFromDirector(u.transform.position);
-            Think("Passos. Ele estava esperando isso. Esconde!");
+            // peso do galão cheio: reduz velocidade de corrida na fuga e ativa ofego/batimento
+            if (playerController != null && baseRunSpeed > 0f)
+                playerController.RunSpeed = baseRunSpeed * 0.86f;
+            villageHorror?.SetCarryingGas(true);
+            // o lampião da isca apaga na hora — escuridão total (dilema da lanterna!)
+            villageHorror?.SnuffBaitLantern();
+            if (silhouetteRoutine != null) { StopCoroutine(silhouetteRoutine); silhouetteRoutine = null; }
+            if (villageHorror != null && villageHorror.IsTeasingSilhouette && lenin != null) lenin.gameObject.SetActive(false);
+            ThinkNow("Cheio. Está pesado... o lampião apagou!");
+            ambushRoutine = StartCoroutine(AmbushWakeRoutine(u.transform.position));
+        }
+
+        private IEnumerator AmbushWakeRoutine(Vector3 shedPos)
+        {
+            // 1,35 s só de chuva no breu após apagar o lampião, então clarão + rugido da motosserra na esquina!
+            bool alreadyAwake = lenin != null && lenin.gameObject.activeSelf;
+            if (!alreadyAwake)
+                yield return new WaitForSeconds(1.35f);
+
+            Transform sp = villageHorror != null && villageHorror.AmbushSpawnPoint != null ? villageHorror.AmbushSpawnPoint : leninSpawn;
+            if (lenin != null && !lenin.gameObject.activeSelf)
+                WakeLenin(sp);
+            if (storm != null) storm.FlashNow();
+            if (lenin != null && lenin.gameObject.activeSelf)
+            {
+                lenin.GetComponent<Act6LeninChainsaw>()?.TriggerDramaticRev(1.30f);
+                lenin.InvestigateFromDirector(shedPos);
+            }
+            ThinkNow("Uma motosserra?! Ele estava esperando! Esconde!");
+            ambushRoutine = null;
         }
 
         // ------------------------------------------------------------------ Beat 6: a fuga
@@ -742,12 +878,31 @@ namespace TheDelivery.Narrative
             if (!hasGas) { hasGas = true; if (jerrycanInVillage != null) jerrycanInVillage.SetActive(false); }
             HoldJerrycan(true);
             if (!stormOn) StartStorm();
-            if (Vector3.Distance(P, spawnPos) < 40f && carEntry != null)
+
+            // Retomada / Seleção de Atos / Salto de debug: se a Clear não chegou a pé ao lado do carro na região da ponte,
+            // estaciona o carro de forma segura na estrada e coloca a Clear em CarEntry olhando direto para ele.
+            bool carStillAtStart = car != null && Vector3.Distance(car.transform.position, spawnPos) < 250f;
+            bool arrivedAtCar = car != null && !carStillAtStart && Near(car.transform, 30f) && car.transform.position.y > -5f && Vector3.Distance(P, spawnPos) >= 40f;
+            if (!arrivedAtCar)
             {
-                ParkAtBridge();
-                var cc = playerController.GetComponent<CharacterController>(); if (cc) cc.enabled = false;
-                playerController.transform.SetPositionAndRotation(carEntry.position + Vector3.up * 0.1f, carEntry.rotation);
-                if (cc) cc.enabled = true;
+                bool needsPark = car != null && (!NearCarRest || carStillAtStart || car.transform.position.y < -5f);
+                ParkAtBridge(force: needsPark);
+                if (carEntry != null && playerController != null)
+                {
+                    Vector3 pos = carEntry.position + Vector3.up * 0.1f;
+                    if (Physics.Raycast(carEntry.position + Vector3.up * 3f, Vector3.down, out var gh, 10f, ~0, QueryTriggerInteraction.Ignore))
+                        pos = gh.point + Vector3.up * 0.08f;
+                    Quaternion rot = carEntry.rotation;
+                    if (car != null)
+                    {
+                        Vector3 toCar = car.transform.position - pos; toCar.y = 0f;
+                        if (toCar.sqrMagnitude > 0.25f) rot = Quaternion.LookRotation(toCar.normalized);
+                    }
+                    var cc = playerController.GetComponent<CharacterController>(); if (cc) cc.enabled = false;
+                    playerController.transform.SetPositionAndRotation(pos, rot);
+                    if (cc) cc.enabled = true;
+                    playerController.SyncCameraState(0f, playerController.StandEyeHeight);
+                }
             }
             Checkpoint("escape");
             SetUsable(fuelCapUse, true);
@@ -756,19 +911,16 @@ namespace TheDelivery.Narrative
             SetUsable(driverDoorUse, true);
             Think("Entra. Entra no carro!");
             while (!inCar) yield return null;
-            if (storm != null) storm.SetRaining(false);   // dentro do carro: só o barulho da chuva no teto (rainSrc)
             // os faróis vão passar por ele, parado na beira da estrada
             if (lenin != null && leninRoadside != null)
             {
+                var pat = lenin.GetComponent<PatrolBehavior>(); if (pat != null) pat.enabled = false;
+                var ag = lenin.GetComponent<UnityEngine.AI.NavMeshAgent>(); if (ag != null) ag.enabled = false;
+                var sack = lenin.GetComponent<Act6LeninHeadSack>(); if (sack != null) sack.SetSackVisible(false);
+                lenin.transform.SetPositionAndRotation(leninRoadside.position, leninRoadside.rotation);
                 lenin.gameObject.SetActive(true);
                 lenin.SuspendForDirector();
-                var ag = lenin.GetComponent<UnityEngine.AI.NavMeshAgent>(); if (ag != null) ag.enabled = false;
-                lenin.transform.SetPositionAndRotation(leninRoadside.position, leninRoadside.rotation);
             }
-            yield return new WaitForSeconds(0.4f);
-            if (car != null && carStarter != null) Play(carStarter, 0.9f);
-            yield return new WaitForSeconds(1.6f);
-            if (car != null) { car.AddFuel(180f); car.StartEngine(); }
             ThinkNow("Pegou! Vai... vai!");
             // ela dirige: estrada em frente, rumo à cidade. Os faróis passam pelo Lenin parado na beira da pista.
             Vector3 start = car != null ? car.transform.position : P;
@@ -797,7 +949,12 @@ namespace TheDelivery.Narrative
 
         private IEnumerator RefuelRoutine()
         {
-            if (playerController != null) playerController.CanMove = false;
+            if (playerController != null)
+            {
+                playerController.CanMove = false;
+                if (baseRunSpeed > 0f) playerController.RunSpeed = baseRunSpeed;
+            }
+            villageHorror?.SetCarryingGas(false);
             HoldJerrycan(false);
             if (jerrycanAtCar != null)
             {
@@ -815,14 +972,30 @@ namespace TheDelivery.Narrative
             refueled = true;
         }
 
+        private bool boardingCar;
         private void OnDriverDoor(Act6Usable u)
         {
-            if (!refueled || inCar) return;
+            if (!refueled || inCar || boardingCar) return;
+            boardingCar = true;
             u.Usable = false;
+            StartCoroutine(BoardEscapeCarRoutine());
+        }
+
+        private IEnumerator BoardEscapeCarRoutine()
+        {
+            if (car != null)
+            {
+                yield return car.BoardForEscape(playerController, flashlight, () =>
+                {
+                    if (storm != null) storm.SetRaining(false);   // ao fechar a porta: chuva passa a soar abafada no teto
+                });
+            }
+            else if (flashlight != null)
+            {
+                flashlight.On = false; flashlight.gameObject.SetActive(false);
+            }
+            if (storm != null) storm.SetRaining(false);
             inCar = true;
-            // ao volante o celular vai para o bolso (as duas mãos no volante)
-            if (flashlight != null) { flashlight.On = false; flashlight.gameObject.SetActive(false); }
-            if (car != null) car.SeatDriver(playerController);
         }
 
         // ------------------------------------------------------------------ utilidades

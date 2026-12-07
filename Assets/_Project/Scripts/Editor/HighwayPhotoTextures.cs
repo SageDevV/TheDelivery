@@ -75,6 +75,136 @@ namespace TheDelivery.EditorTools
             }
         }
 
+        private static string EnsureMat(string matPath)
+        {
+            if (AssetDatabase.LoadAssetAtPath<Material>(matPath) == null)
+            {
+                var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, matPath);
+            }
+            return matPath;
+        }
+
+        /// <summary>(2026-12-05) Gera base + normal PBR contínuos para tecidos/lonas/estopa combinando foto real (manchas e
+        /// desgaste orgânico) com trama tecida de fios cruzados e relevo normal.</summary>
+        private static void DressWoven(string matPath, string texBaseName, string photo, Color tint, float weaveFreq, float weaveAmp, Vector2 tiling, float smoothness, System.Text.StringBuilder log)
+        {
+            EnsureMat(matPath);
+            string basePath = $"Assets/_Project/Materials/Highway/{texBaseName}_base.png";
+            string nrmPath = $"Assets/_Project/Materials/Highway/{texBaseName}_normal.png";
+            string srcPhoto = $"{PhotoDir}/{photo}_base.png";
+            if ((!File.Exists(basePath) || !File.Exists(nrmPath)) && File.Exists(srcPhoto))
+            {
+                const int S = 512;
+                var src = new Texture2D(2, 2); src.LoadImage(File.ReadAllBytes(srcPhoto));
+                var bt = new Texture2D(S, S, TextureFormat.RGB24, false);
+                var nt = new Texture2D(S, S, TextureFormat.RGB24, false);
+                var h = new float[S * S];
+                var bc = new Color32[S * S];
+                int sw = src.width, sh = src.height;
+                Color[] spx = src.GetPixels();
+                for (int y = 0; y < S; y++)
+                    for (int x = 0; x < S; x++)
+                    {
+                        float u = x / (float)S, v = y / (float)S;
+                        int sx = (int)(u * sw) % sw, sy = (int)(v * sh) % sh;
+                        Color sc = spx[sy * sw + sx];
+                        float lum = sc.r * 0.299f + sc.g * 0.587f + sc.b * 0.114f;
+                        // Trama periódica (warp/weft cruzado + leve ondulação de dobras)
+                        float wx = Mathf.Sin(u * weaveFreq * Mathf.PI * 2f);
+                        float wy = Mathf.Sin(v * weaveFreq * Mathf.PI * 2f);
+                        float alt = Mathf.Sin((u + v) * weaveFreq * Mathf.PI) * 0.5f + 0.5f;
+                        float thread = Mathf.Lerp(wx, wy, alt) * 0.5f + 0.5f;
+                        float fold = Mathf.Sin((u * 3f + v * 2f) * Mathf.PI * 2f) * 0.08f
+                                   + Mathf.Sin((u * 5f - v * 4f) * Mathf.PI * 2f) * 0.05f;
+                        float detail = Mathf.Clamp(0.55f + lum * 0.72f, 0.35f, 1.35f) * (1f - weaveAmp * 0.5f + thread * weaveAmp) + fold;
+                        Color c = new Color(
+                            Mathf.Clamp01(tint.r * detail * (0.85f + 0.30f * sc.r)),
+                            Mathf.Clamp01(tint.g * detail * (0.85f + 0.30f * sc.g)),
+                            Mathf.Clamp01(tint.b * detail * (0.85f + 0.30f * sc.b)));
+                        bc[y * S + x] = c;
+                        h[y * S + x] = thread * 0.55f + lum * 0.35f + fold * 1.4f;
+                    }
+                bt.SetPixels32(bc); bt.Apply(); File.WriteAllBytes(basePath, bt.EncodeToPNG());
+                var nc = new Color32[S * S];
+                for (int y = 0; y < S; y++)
+                    for (int x = 0; x < S; x++)
+                    {
+                        float hl = h[y * S + ((x - 1 + S) % S)], hr = h[y * S + ((x + 1) % S)];
+                        float hd = h[((y - 1 + S) % S) * S + x], hu = h[((y + 1) % S) * S + x];
+                        Vector3 n = new Vector3((hl - hr) * 2.6f, (hd - hu) * 2.6f, 1f).normalized;
+                        nc[y * S + x] = new Color32((byte)((n.x * 0.5f + 0.5f) * 255), (byte)((n.y * 0.5f + 0.5f) * 255), (byte)((n.z * 0.5f + 0.5f) * 255), 255);
+                    }
+                nt.SetPixels32(nc); nt.Apply(); File.WriteAllBytes(nrmPath, nt.EncodeToPNG());
+                Object.DestroyImmediate(src); Object.DestroyImmediate(bt); Object.DestroyImmediate(nt);
+                AssetDatabase.ImportAsset(basePath); AssetDatabase.ImportAsset(nrmPath);
+                if (AssetImporter.GetAtPath(basePath) is TextureImporter tiB) { tiB.wrapMode = TextureWrapMode.Repeat; tiB.anisoLevel = 8; tiB.SaveAndReimport(); }
+                if (AssetImporter.GetAtPath(nrmPath) is TextureImporter tiN) { tiN.textureType = TextureImporterType.NormalMap; tiN.wrapMode = TextureWrapMode.Repeat; tiN.anisoLevel = 8; tiN.SaveAndReimport(); }
+            }
+            var m = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (m == null) return;
+            var bTex = AssetDatabase.LoadAssetAtPath<Texture2D>(basePath);
+            var nTex = AssetDatabase.LoadAssetAtPath<Texture2D>(nrmPath);
+            m.SetTexture("_BaseMap", bTex); m.SetTextureScale("_BaseMap", tiling); m.SetTextureOffset("_BaseMap", Vector2.zero);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetTexture("_BumpMap", nTex); m.SetFloat("_BumpScale", 1.15f); m.EnableKeyword("_NORMALMAP");
+            m.SetTexture("_MetallicGlossMap", null); m.DisableKeyword("_METALLICSPECGLOSSMAP");
+            m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(m);
+            log.AppendLine($"  {Path.GetFileNameWithoutExtension(matPath)} ← tecido {texBaseName} ×{tiling.x:0.##}");
+        }
+
+        /// <summary>(2026-12-06) Pátio de brita fotográfico para a Estação Repetidora: combina foto contínua de asfalto
+        /// grosso + terra + cascalho com manchas orgânicas de umidade e normal map forte (substitui o ruído cinza chapado).</summary>
+        private static void DressPhotoGravel(string matPath, System.Text.StringBuilder log)
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (m == null) { log.AppendLine("MATERIAL? " + matPath); return; }
+            const string basePath = "Assets/_Project/Materials/Highway/HwyPhotoGravel_base.png";
+            const string srcAsph = "Assets/_Project/Materials/Highway/Photo/asphalt_base.png";
+            const string srcDirt = "Assets/_Project/Materials/Highway/Photo/dirt_base.png";
+            if (!File.Exists(basePath) && File.Exists(srcAsph) && File.Exists(srcDirt))
+            {
+                const int S = 1024;
+                var aTex = new Texture2D(2, 2); aTex.LoadImage(File.ReadAllBytes(srcAsph));
+                var dTex = new Texture2D(2, 2); dTex.LoadImage(File.ReadAllBytes(srcDirt));
+                Color[] apx = aTex.GetPixels(), dpx = dTex.GetPixels();
+                int aw = aTex.width, ah = aTex.height, dw = dTex.width, dh = dTex.height;
+                var bt = new Texture2D(S, S, TextureFormat.RGB24, false);
+                var bc = new Color32[S * S];
+                for (int y = 0; y < S; y++)
+                    for (int x = 0; x < S; x++)
+                    {
+                        float u = x / (float)S, v = y / (float)S;
+                        // Tiling periódico exato (2×2 de brita/asfalto + 1×1 de terra)
+                        int ax = (int)(Mathf.Repeat(u * 2f, 1f) * aw) % aw, ay = (int)(Mathf.Repeat(v * 2f, 1f) * ah) % ah;
+                        int dx = (int)(u * dw) % dw, dy = (int)(v * dh) % dh;
+                        Color stone = apx[ay * aw + ax] * 1.48f;
+                        Color earth = dpx[dy * dw + dx] * 1.05f;
+                        // Mistura periódica de manchas de terra entre a brita (tiling contínuo usando seno/cosseno)
+                        float m1 = Mathf.Sin(u * Mathf.PI * 2f + 0.7f) * Mathf.Cos(v * Mathf.PI * 2f - 0.4f) * 0.5f + 0.5f;
+                        float m2 = Mathf.Sin((u * 2f - v) * Mathf.PI * 2f) * 0.5f + 0.5f;
+                        float dirtMix = Mathf.Clamp01(0.24f + 0.34f * (m1 * 0.65f + m2 * 0.35f));
+                        Color c = Color.Lerp(stone, earth, dirtMix);
+                        bc[y * S + x] = new Color32((byte)(Mathf.Clamp01(c.r) * 255), (byte)(Mathf.Clamp01(c.g) * 255), (byte)(Mathf.Clamp01(c.b) * 255), 255);
+                    }
+                bt.SetPixels32(bc); bt.Apply(); File.WriteAllBytes(basePath, bt.EncodeToPNG());
+                Object.DestroyImmediate(aTex); Object.DestroyImmediate(dTex); Object.DestroyImmediate(bt);
+                AssetDatabase.ImportAsset(basePath);
+                if (AssetImporter.GetAtPath(basePath) is TextureImporter ti) { ti.wrapMode = TextureWrapMode.Repeat; ti.anisoLevel = 8; ti.maxTextureSize = 1024; ti.SaveAndReimport(); }
+            }
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(basePath));
+            m.SetTextureScale("_BaseMap", Vector2.one * 0.85f); m.SetTextureOffset("_BaseMap", Vector2.zero);
+            m.SetColor("_BaseColor", new Color(0.88f, 0.86f, 0.83f));
+            m.SetTexture("_BumpMap", Tex("asphalt_normal")); m.SetTextureScale("_BumpMap", Vector2.one * 1.7f);
+            m.SetFloat("_BumpScale", 1.15f); m.EnableKeyword("_NORMALMAP");
+            m.SetTexture("_MetallicGlossMap", Tex("asphalt_mask")); m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            m.SetFloat("_Smoothness", 0.55f); m.SetFloat("_SmoothnessTextureChannel", 0f);
+            m.SetTexture("_OcclusionMap", null); m.DisableKeyword("_OCCLUSIONMAP");
+            EditorUtility.SetDirty(m);
+            log.AppendLine("  HwyGravelYard ← brita fotográfica (asphalt + dirt + normal)");
+        }
+
         /// <summary>Troca as texturas de um material existente (mantém o material e as referências na cena).</summary>
         private static void Dress(string matPath, string photo, Vector2 tiling, Color tint, float smoothScale, System.Text.StringBuilder log, float metallic = -1f)
         {
@@ -116,6 +246,7 @@ namespace TheDelivery.EditorTools
             Dress(S + "HwyRoofTile.mat", "rooftile", new Vector2(0.8f, 0.7f), Color.white, 1f, log);
             Dress(S + "HwyTinRoof.mat", "tin", new Vector2(1.8f, 1.8f), Color.white, 0.42f, log, 0.55f);
             Dress(S + "HwyWoodBoards.mat", "wood", Vector2.one * 1.2f, Color.white, 1f, log);
+            Dress(S + "HwyDarkWood.mat", "wood", Vector2.one * 1.2f, new Color(0.52f, 0.46f, 0.40f), 0.7f, log);
             Dress(S + "HwyFloorTerracotta.mat", "floortile", Vector2.one * 0.75f, Color.white, 1f, log);
             Dress(S + "HwyCondoPaving.mat", "pavers", Vector2.one * 1.25f, Color.white, 1f, log);
             Dress(S + "HwyDirtPath.mat", "dirt", Vector2.one * 1.6f, Color.white, 1f, log);       // trilhas: 1 UV = 4 m
@@ -124,6 +255,25 @@ namespace TheDelivery.EditorTools
             Dress(H + "VilaPlasterOchre.mat", "plaster", Vector2.one * 0.9f, new Color(0.86f, 0.75f, 0.58f), 0.8f, log);
             Dress(H + "VilaPlasterBlue.mat", "plaster", Vector2.one * 1.1f, new Color(0.66f, 0.74f, 0.77f), 0.8f, log);
             Dress(H + "VilaWhitewash.mat", "whitewash", Vector2.one, new Color(0.86f, 0.84f, 0.78f), 0.8f, log);
+            // (2026-12-05) acabamento fotográfico em materiais antes chapados (igrejinha, ferragens, caixilhos, estrada, pátio e overrides Pier)
+            DressWoven(H + "HwyAltarCloth.mat", "HwyAltarClothTex", "whitewash", new Color(0.80f, 0.74f, 0.62f), 64f, 0.22f, new Vector2(2.2f, 2.2f), 0.14f, log);
+            Dress(H + "HwyCandleWax.mat", "plaster", Vector2.one * 2.6f, new Color(0.84f, 0.78f, 0.64f), 0.36f, log, 0.0f);
+            Dress(H + "HwySteelDark.mat", "concrete", Vector2.one * 1.8f, new Color(0.28f, 0.30f, 0.32f), 0.42f, log, 0.58f);
+            Dress(H + "HwyFrameWhite.mat", "whitewash", Vector2.one * 2.0f, new Color(0.76f, 0.74f, 0.70f), 0.25f, log);
+            Dress(H + "HwyHazardYellow.mat", "concrete", Vector2.one * 1.8f, new Color(0.80f, 0.60f, 0.14f), 0.36f, log, 0.22f);
+            // Overrides fotográficos EXCLUSIVOS dos props Pier usados no Ato 6 (Condomínio, Vila, Estação — não altera o Ato 5 / Navio)
+            DressWoven(H + "HwyVillageTarp.mat", "HwyVillageTarpV2Tex", "plaster", new Color(0.23f, 0.30f, 0.21f), 115f, 0.14f, new Vector2(2.4f, 2.4f), 0.24f, log);
+            DressWoven(H + "HwyVillageBurlap.mat", "HwyVillageBurlapTex", "taipa", new Color(0.68f, 0.58f, 0.44f), 38f, 0.36f, new Vector2(2.4f, 2.4f), 0.12f, log);
+            Dress(EnsureMat(H + "HwyVillageRustBarrel.mat"), "tin", Vector2.one * 1.5f, new Color(0.46f, 0.30f, 0.22f), 0.34f, log, 0.48f);
+            Dress(EnsureMat(H + "HwyVillageRope.mat"), "bark", Vector2.one * 3.0f, new Color(0.76f, 0.64f, 0.46f), 0.14f, log, 0.0f);
+            // Beat 1 (Estrada & Ponte) e Beat 3 (Pátio de brita da Estação): acaba com acostamento, faixas, balizadores e brita chapados
+            Dress(H + "RoadShoulder.mat", "dirt", new Vector2(1.4f, 1.4f), new Color(0.78f, 0.72f, 0.64f), 0.55f, log);
+            Dress(H + "RoadLineYellow.mat", "whitewash", new Vector2(0.35f, 3.5f), new Color(0.92f, 0.74f, 0.22f), 0.35f, log, 0.0f);
+            Dress(H + "RoadLineWhite.mat", "whitewash", new Vector2(0.35f, 3.5f), new Color(0.86f, 0.86f, 0.82f), 0.35f, log, 0.0f);
+            Dress(H + "PostWhite.mat", "whitewash", Vector2.one * 2.2f, new Color(0.86f, 0.85f, 0.80f), 0.25f, log);
+            Dress(H + "SignPost.mat", "concrete", Vector2.one * 2.0f, new Color(0.52f, 0.54f, 0.54f), 0.42f, log, 0.65f);
+            Dress(H + "SignRim.mat", "concrete", Vector2.one * 2.0f, new Color(0.66f, 0.66f, 0.62f), 0.40f, log, 0.50f);
+            DressPhotoGravel(S + "HwyGravelYard.mat", log);
             // estrada: u 0..1 atravessa os 7,6 m; v = metros/4
             Dress(H + "AsphaltWet.mat", "asphalt", new Vector2(7.6f / 2.6f, 4f / 2.6f), new Color(0.78f, 0.78f, 0.8f), 1.25f, log);
             Dress(H + "ConcreteOld.mat", "concrete", Vector2.one, new Color(0.85f, 0.85f, 0.83f), 1f, log);
@@ -182,7 +332,7 @@ namespace TheDelivery.EditorTools
             }
             var sites = new List<(Vector3 c, float r, int kind)>();   // 0 gramado, 1 terra batida
             void Site(string name, float r, int kind) { var t = roots.SelectMany(g => g.GetComponentsInChildren<Transform>(true)).FirstOrDefault(x => x.name == name); if (t != null) sites.Add((t.position, r, kind)); }
-            Site("Condominio_Mirante", 46f, 0); Site("Vila_SaoBento", 58f, 1); Site("Estacao_MorroDoFacho", 30f, 1);
+            Site("Condominio_Mirante", 46f, 0); Site("Vila_SaoBento", 45f, 1); Site("Estacao_MorroDoFacho", 30f, 1);
 
             int res = 1024; td.alphamapResolution = res;
             var map = new float[res, res, 3];

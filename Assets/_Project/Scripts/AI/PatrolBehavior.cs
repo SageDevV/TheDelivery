@@ -57,6 +57,8 @@ namespace TheDelivery.AI
             agent = GetComponent<NavMeshAgent>();
         }
 
+        private bool AgentReady => agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh;
+
         private void Start()
         {
             if (patrolPoints == null || patrolPoints.Length == 0)
@@ -65,8 +67,8 @@ namespace TheDelivery.AI
                 return;
             }
 
-            // Já retomada por quem ativou (ResumePatrol antes do Start): não abre um 2º loop.
-            if (IsPatrolling)
+            // Já retomada por quem ativou (ResumePatrol antes do Start) ou agente suspenso fora da NavMesh.
+            if (IsPatrolling || !AgentReady)
                 return;
 
             agent.speed = patrolSpeed;
@@ -83,13 +85,23 @@ namespace TheDelivery.AI
         {
             while (true)
             {
+                if (!AgentReady)
+                {
+                    yield return new WaitUntil(() => AgentReady);
+                    continue;
+                }
+
                 Vector3 destination = patrolPoints[CurrentPatrolIndex].position;
                 agent.SetDestination(destination);
 
                 // Aguarda o cálculo do caminho terminar e o agente chegar perto o bastante.
                 yield return new WaitUntil(() =>
-                    !agent.pathPending &&
-                    agent.remainingDistance < (agent.stoppingDistance + arrivalThreshold));
+                    !AgentReady ||
+                    (!agent.pathPending &&
+                     agent.remainingDistance < (agent.stoppingDistance + arrivalThreshold)));
+
+                if (!AgentReady)
+                    continue;
 
                 IsWaitingAtPoint = true;
                 float waitTime = Random.Range(minWaitTime, maxWaitTime);

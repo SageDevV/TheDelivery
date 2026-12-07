@@ -8,6 +8,7 @@ namespace TheDelivery.Act5
     {
         private readonly Transform skin, forearm, upperArm;
         private readonly Vector3 elbowBind, shoulderBind;
+        private readonly Quaternion forearmBindRot, upperArmBindRot;
 
         public DrivingArm(Transform skin)
         {
@@ -16,6 +17,18 @@ namespace TheDelivery.Act5
             upperArm = skin.Find("UpperArm");
             elbowBind = upperArm.localPosition;
             shoulderBind = skin.Find("ShoulderGuide").localPosition;
+            forearmBindRot = forearm.localRotation;
+            upperArmBindRot = upperArm.localRotation;
+        }
+
+        public void ResetToBind()
+        {
+            if (forearm != null) forearm.localRotation = forearmBindRot;
+            if (upperArm != null)
+            {
+                upperArm.localPosition = elbowBind;
+                upperArm.localRotation = upperArmBindRot;
+            }
         }
 
         public void Pose(Quaternion undoTurn, Vector3 column)

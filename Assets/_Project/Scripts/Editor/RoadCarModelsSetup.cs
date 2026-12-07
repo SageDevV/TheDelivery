@@ -173,8 +173,11 @@ namespace TheDelivery.EditorTools
             string metP = $"{texDir}/metallic.png", rghP = $"{texDir}/roughness.png";
             string msP = $"{texDir}/metallic_smoothness.png";
 
-            // URP lê metálico no R e suavidade no A de UM mapa só: junta os dois da Meshy.
-            if (!File.Exists(msP) && File.Exists(metP) && File.Exists(rghP))
+            // URP lê metálico no R e suavidade no A de UM mapa só: junta os dois (e regenera sempre que os PNGs assados forem mais novos!).
+            bool needMs = !File.Exists(msP) ||
+                          (File.Exists(metP) && File.GetLastWriteTimeUtc(metP) > File.GetLastWriteTimeUtc(msP)) ||
+                          (File.Exists(rghP) && File.GetLastWriteTimeUtc(rghP) > File.GetLastWriteTimeUtc(msP));
+            if (needMs && File.Exists(metP) && File.Exists(rghP))
             {
                 var met = new Texture2D(2, 2); met.LoadImage(File.ReadAllBytes(metP));
                 var rgh = new Texture2D(2, 2); rgh.LoadImage(File.ReadAllBytes(rghP));
@@ -186,7 +189,7 @@ namespace TheDelivery.EditorTools
                 ms.SetPixels(o);
                 File.WriteAllBytes(msP, ms.EncodeToPNG());
                 Object.DestroyImmediate(met); Object.DestroyImmediate(rgh); Object.DestroyImmediate(ms);
-                AssetDatabase.ImportAsset(msP);
+                AssetDatabase.ImportAsset(msP, ImportAssetOptions.ForceUpdate);
             }
 
             SetupTexture(baseP, TextureImporterType.Default, srgb: true);
@@ -242,13 +245,26 @@ namespace TheDelivery.EditorTools
             bool mips = !palette;
             FilterMode filter = palette ? FilterMode.Point : FilterMode.Trilinear;
             var compression = palette ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
-            if (ti.textureType == type && ti.sRGBTexture == srgb && ti.maxTextureSize == 2048 &&
+            int targetSize = 2048;
+            if (!palette && File.Exists(path))
+            {
+                // Preserva atlases 4096² assados no Blender (ex.: StationBig, VillageDetail, CondoLife)
+                byte[] hdr = new byte[24];
+                using (var fs = File.OpenRead(path))
+                    if (fs.Read(hdr, 0, 24) == 24 && hdr[0] == 137 && hdr[1] == 80 && hdr[2] == 78 && hdr[3] == 71)
+                    {
+                        int w = (hdr[16] << 24) | (hdr[17] << 16) | (hdr[18] << 8) | hdr[19];
+                        int h = (hdr[20] << 24) | (hdr[21] << 16) | (hdr[22] << 8) | hdr[23];
+                        if (Mathf.Max(w, h) > 2048) targetSize = 4096;
+                    }
+            }
+            if (ti.textureType == type && ti.sRGBTexture == srgb && ti.maxTextureSize == targetSize &&
                 ti.textureCompression == compression && ti.anisoLevel == 8 &&
                 ti.filterMode == filter && ti.mipmapEnabled == mips)
                 return;
             ti.textureType = type;
             ti.sRGBTexture = srgb;
-            ti.maxTextureSize = 2048;
+            ti.maxTextureSize = targetSize;
             ti.textureCompression = compression;
             ti.mipmapEnabled = mips;
             ti.filterMode = filter;

@@ -108,7 +108,7 @@ def mats():
     M['chrome'] = K.material("CdChrome", lin((0.80, 0.80, 0.80)), rough=0.2, metal=1.0, dirt=0.2)
     M['black'] = K.material("CdBlackPlastic", lin((0.04, 0.04, 0.045)), rough=0.45, dirt=0.15)
     M['grey'] = K.material("CdGreyPlastic", lin((0.38, 0.39, 0.40)), rough=0.5, dirt=0.25)
-    M['white'] = K.material("CdWhitePlastic", lin((0.86, 0.86, 0.83)), rough=0.4, dirt=0.3, ground_dirt=0.3, color_var=0.04)
+    M['white'] = K.material("CdWhitePlastic", lin((0.73, 0.71, 0.65)), rough=0.52, dirt=0.58, ground_dirt=0.60, streaks=0.45, color_var=0.10)
     M['darkglass'] = K.material("CdDarkGlass", lin((0.04, 0.05, 0.06)), rough=0.15)
     M['lamp'] = K.material("CdLampWarm", lin((1.0, 0.82, 0.55)), rough=0.3, emission=lin((1.0, 0.78, 0.5)), emission_strength=1.0)
     M['lampoff'] = K.material("CdLampOff", lin((0.78, 0.74, 0.62)), rough=0.2, dirt=0.4)
@@ -119,13 +119,13 @@ def mats():
     M['redink'] = K.material("CdRedInk", lin((0.60, 0.05, 0.04)), rough=0.6)
     M['red'] = K.material("CdRedPaint", lin((0.66, 0.08, 0.06)), rough=0.5, dirt=0.3)
     M['yellow'] = K.material("CdWarnYellow", lin((0.88, 0.66, 0.08)), rough=0.5, dirt=0.35, wear=0.2)
-    M['blue'] = K.material("CdTankBlue", lin((0.10, 0.28, 0.58)), rough=0.5, dirt=0.4, streaks=0.5, color_var=0.05)
+    M['blue'] = K.material("CdTankBlue", lin((0.14, 0.27, 0.42)), rough=0.56, dirt=0.55, streaks=0.65, ground_dirt=0.35, wear=0.22, wear_color=lin((0.36, 0.42, 0.46)), color_var=0.10)
     M['cork'] = K.material("CdCork", lin((0.55, 0.38, 0.22)), rough=0.95, color_var=0.25, bump=0.4, bump_scale=900.0)
     M['clay'] = K.material("CdClay", lin((0.62, 0.34, 0.20)), rough=0.85, dirt=0.3, color_var=0.1, bump=0.1, bump_scale=300.0)
     M['rubber'] = K.material("CdRubber", lin((0.05, 0.05, 0.05)), rough=0.85)
-    M['hose'] = K.material("CdHoseGreen", lin((0.15, 0.45, 0.15)), rough=0.5, dirt=0.3)
+    M['hose'] = K.material("CdHoseGreen", lin((0.17, 0.31, 0.16)), rough=0.58, dirt=0.55, ground_dirt=0.55, streaks=0.35, color_var=0.10)
     M['gasblue'] = K.material("CdGasBlue", lin((0.16, 0.30, 0.52)), rough=0.5, metal=0.3, dirt=0.3, rust=0.25, wear=0.3)
-    M['bag'] = K.material("CdTrashBag", lin((0.07, 0.08, 0.09)), rough=0.38, bump=0.35, bump_scale=30.0, dirt=0.2)
+    M['bag'] = K.material("CdTrashBag", lin((0.035, 0.038, 0.042)), rough=0.30, bump=0.45, bump_scale=30.0, dirt=0.22, ground_dirt=0.18)
     M['mat'] = K.material("CdDoormat", lin((0.30, 0.22, 0.14)), rough=0.98, color_var=0.15, bump=0.5, bump_scale=500.0, dirt=0.3)
     M['cloth_a'] = K.material("CdClothBlue", lin((0.20, 0.32, 0.60)), rough=0.95, color_var=0.08)
     M['cloth_b'] = K.material("CdClothWhite", lin((0.85, 0.84, 0.80)), rough=0.95, color_var=0.06)
@@ -444,14 +444,17 @@ def build_props():
     # -------- sacos de lixo
     tb = []
     for (x, y, s) in ((0, 0, 1.0), (0.4, 0.08, 0.85), (0.16, 0.36, 0.75)):
-        # saco cheio: corpo mole e irregular (bolotas), pescoço amarrado com as duas orelhas
-        tb.append(sphere(x, y, 0.2 * s, 0.22 * s, M['bag'], scale=(1.05, 0.9, 1.0)))
+        # saco cheio: corpo mole e irregular (bolotas) com smooth shading (sem facetas planas), pescoço amarrado
+        tb.append(sphere(x, y, 0.2 * s, 0.22 * s, M['bag'], scale=(1.05, 0.9, 1.0), seg=24))
         for k in range(5):
             a = k * 1.3 + s
-            tb.append(sphere(x + math.cos(a) * 0.1 * s, y + math.sin(a) * 0.09 * s, (0.13 + 0.05 * (k % 3)) * s, 0.13 * s, M['bag'], scale=(1.0, 0.9, 0.8), seg=12))
-        tb.append(cone(x, y, 0.44 * s, 0.11 * s, 0.025, 0.12 * s, M['bag'], verts=12))
+            tb.append(sphere(x + math.cos(a) * 0.1 * s, y + math.sin(a) * 0.09 * s, (0.13 + 0.05 * (k % 3)) * s, 0.13 * s, M['bag'], scale=(1.0, 0.9, 0.8), seg=18))
+        tb.append(cone(x, y, 0.44 * s, 0.11 * s, 0.025, 0.12 * s, M['bag'], verts=16))
         for sgn in (-1, 1):
-            ear = cone(x + sgn * 0.035, y, 0.52 * s, 0.02, 0.035, 0.07, M['bag'], verts=8); rot([ear], math.radians(sgn * 40), 'Y', (x, y, 0.5 * s)); tb.append(ear)
+            ear = cone(x + sgn * 0.035, y, 0.52 * s, 0.02, 0.035, 0.07, M['bag'], verts=10); rot([ear], math.radians(sgn * 40), 'Y', (x, y, 0.5 * s)); tb.append(ear)
+    for o in tb:
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.shade_smooth()
     d['TrashBags'] = tb
     # -------- brinquedos: bola, baldinho e pá
     kt = [sphere(0, 0, 0.11, 0.11, M['toyred'], seg=24), cone(0.35, 0.05, 0.08, 0.09, 0.11, 0.16, M['toyblue'], verts=24)]
@@ -820,10 +823,21 @@ def build_life():
         for i in range(NU):
             if (i // 3) % 2 != stripe: continue
             for j in range(NV):
+                # Dois lados separados por 6 mm (evita faces coplanares que assam preto puro no Cycles!)
                 b = len(verts)
-                for (uu, vv) in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)): verts.append(HP(uu / NU, vv / NV))
-                faces.append([b, b + 1, b + 2, b + 3]); faces.append([b + 3, b + 2, b + 1, b])     # duas faces: visível dos dois lados
-        hm.append(_mesh(verts, faces, M['hammock_a' if stripe == 0 else 'hammock_b'], "Rede"))
+                for (uu, vv) in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                    px, py, pz = HP(uu / NU, vv / NV)
+                    verts.append((px, py, pz))
+                faces.append([b, b + 1, b + 2, b + 3])
+                b2 = len(verts)
+                for (uu, vv) in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                    px, py, pz = HP(uu / NU, vv / NV)
+                    verts.append((px, py, pz - 0.006))
+                faces.append([b2 + 3, b2 + 2, b2 + 1, b2])
+        o_hm = _mesh(verts, faces, M['hammock_a' if stripe == 0 else 'hammock_b'], "Rede")
+        bpy.ops.object.select_all(action='DESELECT'); o_hm.select_set(True); bpy.context.view_layer.objects.active = o_hm
+        bpy.ops.object.shade_smooth()
+        hm.append(o_hm)
     for sx in (-1, 1):
         for vv in (0.0, 0.25, 0.5, 0.75, 1.0):
             px, py, pz = HP(0.0 if sx < 0 else 1.0, vv)
@@ -905,8 +919,8 @@ def _more_mats():
     M['logend'] = K.material("LfLogEnd", lin((0.50, 0.38, 0.24)), rough=0.9, wood=True, dirt=0.35)
     M['soil'] = K.material("LfSoil", lin((0.17, 0.12, 0.08)), rough=0.98, color_var=0.2, bump=0.5, bump_scale=200.0)
     M['steelold'] = K.material("LfSteelOld", lin((0.40, 0.40, 0.40)), rough=0.5, metal=0.8, rust=0.5, dirt=0.4)
-    M['hammock_a'] = K.material("LfHammockA", lin((0.75, 0.25, 0.12)), rough=0.95, color_var=0.08, dirt=0.25)
-    M['hammock_b'] = K.material("LfHammockB", lin((0.88, 0.78, 0.45)), rough=0.95, color_var=0.08, dirt=0.25)
+    M['hammock_a'] = K.material("LfHammockA", lin((0.44, 0.19, 0.12)), rough=0.95, color_var=0.14, dirt=0.65, streaks=0.35)
+    M['hammock_b'] = K.material("LfHammockB", lin((0.58, 0.52, 0.40)), rough=0.95, color_var=0.14, dirt=0.65, streaks=0.35)
     M['rope'] = K.material("LfRope", lin((0.60, 0.52, 0.38)), rough=0.95)
 
 
@@ -924,8 +938,8 @@ def build_station():
     M['cabinet'] = K.material("StCabinetGrey", lin((0.62, 0.64, 0.62)), rough=0.45, metal=0.5, dirt=0.4, streaks=0.5, rust=0.15, color_var=0.04)
     M['cable'] = K.material("StCableBlack", lin((0.03, 0.03, 0.035)), rough=0.55)
     M['tank'] = K.material("StTankGreen", lin((0.20, 0.27, 0.18)), rough=0.5, metal=0.4, dirt=0.4, rust=0.4, streaks=0.5, wear=0.3, wear_color=lin((0.30, 0.17, 0.10)))
-    M['drumblue'] = K.material("StDrumBlue", lin((0.10, 0.22, 0.45)), rough=0.5, metal=0.4, dirt=0.4, rust=0.4, wear=0.3, wear_color=lin((0.30, 0.17, 0.10)))
-    M['drumred'] = K.material("StDrumRed", lin((0.45, 0.08, 0.06)), rough=0.5, metal=0.4, dirt=0.4, rust=0.45, wear=0.3, wear_color=lin((0.30, 0.17, 0.10)))
+    M['drumblue'] = K.material("StDrumBlue", lin((0.12, 0.22, 0.36)), rough=0.58, metal=0.45, dirt=0.60, ground_dirt=0.65, rust=0.62, streaks=0.55, wear=0.40, wear_color=lin((0.30, 0.17, 0.10)))
+    M['drumred'] = K.material("StDrumRed", lin((0.40, 0.10, 0.07)), rough=0.58, metal=0.45, dirt=0.60, ground_dirt=0.65, rust=0.65, streaks=0.55, wear=0.40, wear_color=lin((0.30, 0.17, 0.10)))
     M['plywood'] = K.material("StPlywood", lin((0.55, 0.42, 0.27)), rough=0.8, wood=True, dirt=0.4, color_var=0.15)
     M['signyel'] = K.material("StSignYellow", lin((0.90, 0.72, 0.08)), rough=0.5, dirt=0.4, streaks=0.3, wear=0.12, wear_color=lin((0.6, 0.6, 0.58)))
     M['signwhite'] = K.material("StSignWhite", lin((0.85, 0.85, 0.82)), rough=0.5, dirt=0.4, streaks=0.3)
@@ -1218,19 +1232,31 @@ def worn_sign(lines, w, h, film, ink, z0=0.0, post=False, holes=True):
         for zb in (z0 + 0.1, z0 + h - 0.1): s.append(box(-0.05, 0.05, 0.004, 0.04, zb - 0.02, zb + 0.02, M['galvold']))
     return s
 
-def shelter(W, D, H, wallmat, name_front=None, roof_spout=True):
+def shelter(W, D, H, wallmat, name_front=None, roof_spout=True, door_x=0.0):
     """Estrutura de concreto armado por fora das paredes do House() do Unity (W×D, paredes de 0,24 a 0,24+H, laje até
-    0,36+H): pilares nos cantos, cinta no topo, rodapé, laje com platibanda + rufo, buzinote, respiros. A FRENTE da casa no
-    Unity (−Z) é o +Y daqui."""
+    0,36+H): pilares nos cantos, cinta no topo, rodapé (com recorte no vão da porta frontal), laje com platibanda +
+    rufo, buzinote, respiros. A FRENTE da casa no Unity (−Z) é o +Y daqui (e x_blender = −x_unity)."""
     P = []
     top = 0.24 + H + 0.12
     for sx in (-1, 1):
         for sy in (-1, 1):
             P.append(box(sx * (W / 2 + 0.035), sx * (W / 2 - 0.24), sy * (D / 2 + 0.035), sy * (D / 2 - 0.24), 0.0, top, M['frame'], 0.008))
-    for (x0, x1, y0, y1) in ((-W / 2 - 0.03, W / 2 + 0.03, D / 2 - 0.02, D / 2 + 0.03), (-W / 2 - 0.03, W / 2 + 0.03, -D / 2 - 0.03, -D / 2 + 0.02),
-                             (W / 2 - 0.02, W / 2 + 0.03, -D / 2, D / 2), (-W / 2 - 0.03, -W / 2 + 0.02, -D / 2, D / 2)):
+    sides = [(-W / 2 - 0.03, W / 2 + 0.03, D / 2 - 0.02, D / 2 + 0.03, True),
+             (-W / 2 - 0.03, W / 2 + 0.03, -D / 2 - 0.03, -D / 2 + 0.02, False),
+             (W / 2 - 0.02, W / 2 + 0.03, -D / 2, D / 2, False),
+             (-W / 2 - 0.03, -W / 2 + 0.02, -D / 2, D / 2, False)]
+    for (x0, x1, y0, y1, is_front) in sides:
         P.append(box(x0, x1, y0, y1, top - 0.34, top, M['frame'], 0.006))          # cinta
-        P.append(box(x0, x1, y0, y1, 0.0, 0.42, M['plinth'], 0.006))              # rodapé
+        if is_front:
+            # base contínua abaixo do piso (0..0,24) + rodapé acima do piso recortado no vão da porta (x_b = -door_x ± 0,50)
+            P.append(box(x0, x1, y0, y1, 0.0, 0.24, M['plinth'], 0.006))
+            dl, dr = -door_x - 0.50, -door_x + 0.50
+            if dl - x0 > 0.02:
+                P.append(box(x0, dl, y0, y1, 0.24, 0.42, M['plinth'], 0.006))
+            if x1 - dr > 0.02:
+                P.append(box(dr, x1, y0, y1, 0.24, 0.42, M['plinth'], 0.006))
+        else:
+            P.append(box(x0, x1, y0, y1, 0.0, 0.42, M['plinth'], 0.006))          # rodapé
     # laje com pingadeira, platibanda e rufo
     o = 0.16
     P.append(box(-W / 2 - o, W / 2 + o, -D / 2 - o, D / 2 + o, top, top + 0.12, M['frame'], 0.01))
@@ -1255,9 +1281,9 @@ def build_station2(d):
     st2_mats()
     for k in ("BTSCabinet", "SignHighVoltage", "SignRestricted", "SignRF", "SignStation"):
         for o in d.pop(k, []): bpy.data.objects.remove(o, do_unlink=True)
-    # -------- Shelter_6x5 (casa de equipamentos) e Shelter_Booth (guarita 2,6×2,4)
-    d['Shelter_6x5'] = shelter(6.0, 5.0, 3.0, M['shelterwall'], "MFC-01")
-    d['Shelter_Booth'] = shelter(2.6, 2.4, 2.5, M['whitewash2'], None, roof_spout=False)
+    # -------- Shelter_6x5 (casa de equipamentos) e Shelter_Booth (guarita 2,6×2,4, porta em x = -0,45)
+    d['Shelter_6x5'] = shelter(6.0, 5.0, 3.0, M['shelterwall'], "MFC-01", door_x=0.0)
+    d['Shelter_Booth'] = shelter(2.6, 2.4, 2.5, M['whitewash2'], None, roof_spout=False, door_x=-0.45)
     # -------- SteelDoor: folha de aço (origem na dobradiça, x 0→0,96) com almofadas estampadas, veneziana, barra, PERIGO apagado
     S = [box(0.0, 0.96, -0.025, 0.025, 0.0, 2.08, M['steeldoor'], 0.008)]
     for (z0, z1) in ((0.12, 0.95), (1.15, 1.95)):
@@ -1504,15 +1530,15 @@ def build_village2():
     def R(a, b): return rnd.uniform(a, b)
     M['vplank'] = K.material("VlPlankGrey", lin((0.42, 0.37, 0.30)), rough=0.9, wood=True, dirt=0.55, color_var=0.3, ground_dirt=0.5)
     M['vplank2'] = K.material("VlPlankDark", lin((0.30, 0.24, 0.17)), rough=0.9, wood=True, dirt=0.55, color_var=0.3, ground_dirt=0.5)
-    M['vpost'] = K.material("VlPostBark", lin((0.33, 0.28, 0.22)), rough=0.95, color_var=0.25, bump=0.6, bump_scale=60.0, dirt=0.4, ground_dirt=0.6)
-    M['vtin'] = K.material("VlTinRusty", lin((0.45, 0.45, 0.43)), rough=0.55, metal=0.7, rust=0.65, dirt=0.5, streaks=0.6, seams=('X', 0.076), color_var=0.15)
-    M['vclay'] = K.material("VlClayOven", lin((0.55, 0.36, 0.24)), rough=0.95, dirt=0.5, ground_dirt=0.5, color_var=0.2, bump=0.5, bump_scale=40.0, streaks=0.4)
-    M['vplaster'] = K.material("VlPlasterOld", lin((0.70, 0.67, 0.60)), rough=0.95, dirt=0.6, ground_dirt=0.8, streaks=0.6, color_var=0.15, bump=0.4, bump_scale=60.0)
+    M['vpost'] = K.material("VlPostBark", lin((0.29, 0.24, 0.18)), rough=0.95, color_var=0.25, bump=0.6, bump_scale=60.0, dirt=0.55, ground_dirt=0.72)
+    M['vtin'] = K.material("VlTinRusty", lin((0.44, 0.43, 0.40)), rough=0.58, metal=0.65, rust=0.72, dirt=0.58, streaks=0.65, seams=('X', 0.076), color_var=0.18)
+    M['vclay'] = K.material("VlClayOven", lin((0.52, 0.34, 0.22)), rough=0.95, dirt=0.55, ground_dirt=0.60, color_var=0.22, bump=0.5, bump_scale=40.0, streaks=0.45)
+    M['vplaster'] = K.material("VlPlasterOld", lin((0.64, 0.61, 0.54)), rough=0.95, dirt=0.65, ground_dirt=0.85, streaks=0.65, color_var=0.18, bump=0.45, bump_scale=60.0)
     M['vwire'] = K.material("VlWire", lin((0.35, 0.33, 0.30)), rough=0.6, metal=0.8, rust=0.5)
-    M['vmattress'] = K.material("VlMattress", lin((0.55, 0.50, 0.38)), rough=0.95, dirt=0.7, color_var=0.3, bump=0.3, bump_scale=30.0)
-    M['vrope'] = K.material("VlRope", lin((0.55, 0.47, 0.33)), rough=0.95)
-    M['vblue'] = K.material("VlShutterBlue", lin((0.16, 0.30, 0.40)), rough=0.8, wood=True, dirt=0.5, wear=0.55, wear_color=lin((0.40, 0.35, 0.28)), color_var=0.2)
-    M['vgreen'] = K.material("VlShutterGreen", lin((0.18, 0.33, 0.22)), rough=0.8, wood=True, dirt=0.5, wear=0.55, wear_color=lin((0.40, 0.35, 0.28)), color_var=0.2)
+    M['vmattress'] = K.material("VlMattress", lin((0.52, 0.47, 0.36)), rough=0.95, dirt=0.75, color_var=0.3, bump=0.35, bump_scale=30.0)
+    M['vrope'] = K.material("VlRope", lin((0.52, 0.44, 0.31)), rough=0.95, dirt=0.48)
+    M['vblue'] = K.material("VlShutterBlue", lin((0.15, 0.28, 0.37)), rough=0.82, wood=True, dirt=0.60, streaks=0.50, wear=0.65, wear_color=lin((0.38, 0.33, 0.26)), color_var=0.22)
+    M['vgreen'] = K.material("VlShutterGreen", lin((0.17, 0.30, 0.20)), rough=0.82, wood=True, dirt=0.60, streaks=0.50, wear=0.65, wear_color=lin((0.38, 0.33, 0.26)), color_var=0.22)
     d = {}
     def board(x0, x1, y0, y1, z0, z1, m=None): return box(x0, x1, y0, y1, z0, z1, m or (M['vplank'] if R(0, 1) < 0.6 else M['vplank2']), 0.004)
     def stake(x, y, h, r=0.05, lean=(0.0, 0.0)):
@@ -1748,17 +1774,17 @@ def build_village4():
     st2_mats()
     rnd = random.Random(404)
     def R(a, b): return rnd.uniform(a, b)
-    M['vplaster'] = K.material("VlPlasterOld", lin((0.70, 0.67, 0.60)), rough=0.95, dirt=0.6, ground_dirt=0.8, streaks=0.6, color_var=0.15, bump=0.4, bump_scale=60.0)
-    M['vblock'] = K.material("VlConcreteBlock", lin((0.52, 0.51, 0.48)), rough=0.95, dirt=0.55, ground_dirt=0.7, color_var=0.18, bump=0.5, bump_scale=40.0, seams=('Z', 0.2))
-    M['vplank2'] = K.material("VlPlankDark", lin((0.30, 0.24, 0.17)), rough=0.9, wood=True, dirt=0.55, color_var=0.3, ground_dirt=0.5)
-    M['vpost'] = K.material("VlPostBark", lin((0.33, 0.28, 0.22)), rough=0.95, color_var=0.25, bump=0.6, bump_scale=60.0, dirt=0.4, ground_dirt=0.6)
-    M['tankblue'] = K.material("VlWaterTankBlue", lin((0.10, 0.27, 0.52)), rough=0.45, dirt=0.55, streaks=0.6, color_var=0.08, ground_dirt=0.3)
-    M['signwood'] = K.material("VlSignBoard", lin((0.62, 0.55, 0.42)), rough=0.9, wood=True, dirt=0.6, streaks=0.6, color_var=0.25)
+    M['vplaster'] = K.material("VlPlasterOld", lin((0.64, 0.61, 0.54)), rough=0.95, dirt=0.65, ground_dirt=0.85, streaks=0.65, color_var=0.18, bump=0.45, bump_scale=60.0)
+    M['vblock'] = K.material("VlConcreteBlock", lin((0.48, 0.47, 0.44)), rough=0.95, dirt=0.62, ground_dirt=0.78, color_var=0.20, bump=0.55, bump_scale=40.0, seams=('Z', 0.2))
+    M['vplank2'] = K.material("VlPlankDark", lin((0.28, 0.22, 0.16)), rough=0.9, wood=True, dirt=0.58, color_var=0.3, ground_dirt=0.55)
+    M['vpost'] = K.material("VlPostBark", lin((0.29, 0.24, 0.18)), rough=0.95, color_var=0.25, bump=0.6, bump_scale=60.0, dirt=0.55, ground_dirt=0.72)
+    M['tankblue'] = K.material("VlWaterTankBlue", lin((0.14, 0.25, 0.38)), rough=0.54, dirt=0.68, streaks=0.78, wear=0.25, wear_color=lin((0.36, 0.42, 0.46)), color_var=0.12, ground_dirt=0.45)
+    M['signwood'] = K.material("VlSignBoard", lin((0.58, 0.51, 0.38)), rough=0.9, wood=True, dirt=0.65, streaks=0.65, color_var=0.28)
     M['cable'] = K.material("StCableBlack", lin((0.03, 0.03, 0.035)), rough=0.55)
-    M['inkred'] = K.material("VlInkRedFaded", lin((0.42, 0.12, 0.08)), rough=0.85, dirt=0.55, wear=0.6, wear_color=lin((0.62, 0.55, 0.42)), streaks=0.55, color_var=0.35)
+    M['inkred'] = K.material("VlInkRedFaded", lin((0.46, 0.11, 0.08)), rough=0.85, dirt=0.55, wear=0.55, wear_color=lin((0.58, 0.51, 0.38)), streaks=0.55, color_var=0.35)
     d = {}
     # -------- muro baixo 3 m (em X, centro): bloco aparecendo onde o reboco caiu, capa de cimento, pé sujo
-    M['vwallold'] = K.material("VlLowWallOld", lin((0.46, 0.43, 0.37)), rough=0.97, dirt=0.75, ground_dirt=0.95, streaks=0.85, color_var=0.25, bump=0.5, bump_scale=60.0)
+    M['vwallold'] = K.material("VlLowWallOld", lin((0.44, 0.41, 0.36)), rough=0.97, dirt=0.80, ground_dirt=0.95, streaks=0.88, color_var=0.28, bump=0.55, bump_scale=60.0)
     Wl = [box(-1.5, 1.5, -0.075, 0.075, 0.0, 0.85, M['vwallold'], 0.01)]
     Wl.append(box(-1.53, 1.53, -0.1, 0.1, 0.85, 0.92, M['concrete'], 0.01))
     for k in range(3):
@@ -1848,7 +1874,7 @@ for o in list(bpy.data.objects):
     if o not in ALL: bpy.data.objects.remove(o)
 K.unwrap(ALL, margin=0.003)
 bpy.context.scene.cycles.samples = 16
-K.bake_all(ALL, TEX_DIR, size=4096 if GROUP in ("signs", "station2") else 2048)
+K.bake_all(ALL, TEX_DIR, size=4096 if GROUP in ("arch", "signs", "station2", "village2", "village4", "life") else 2048)
 K.collapse_materials(ALL, GROUP + "Baked")
 K.export_fbx(OUT_FBX)
 print(f"[build_condo_detail] OK {GROUP}:", OUT_FBX, [(o.name, len(o.data.polygons)) for o in ALL])

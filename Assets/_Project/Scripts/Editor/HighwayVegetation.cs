@@ -73,12 +73,30 @@ namespace TheDelivery.EditorTools
             var tocus = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.Find("Tocus_Salon") != null);
             if (tocus == null) { log.AppendLine("CARRO? sem Tocus_Salon"); return; }
             Renderer Part(string n) => tocus.Find("Tocus_" + n).GetComponent<Renderer>();
-            foreach (string old in new[] { "Left Hand", "Right Hand", "Luz do painel" })
-            { var t = root.Find(old); if (t != null) Object.DestroyImmediate(t.gameObject); }
+            foreach (string old in new[] { "Left Hand", "Right Hand", "Luz do painel", "Eixo da porta do motorista", "Suporte do montante", "Pino fixo", "Foley" })
+            {
+                Transform t;
+                while ((t = root.Find(old)) != null) Object.DestroyImmediate(t.gameObject);
+            }
             var so = new SerializedObject(car);
             var seat = (Transform)so.FindProperty("seat").objectReferenceValue;
+            seat.localRotation = Quaternion.Euler(15f, 0f, 0f);
             so.FindProperty("cabin").objectReferenceValue = Part("Salon").GetComponent<MeshFilter>();
             so.FindProperty("steeringFinish").objectReferenceValue = Asset<Material>("Materials/DockCar/Wheel.mat");
+            // porta animada + cinto de segurança (mesma coreografia do fim do Ato 5, sem ligação direta)
+            so.FindProperty("hinge").objectReferenceValue = ShipDockSetup.BuildDriverDoorHinge(root);
+            so.FindProperty("doorLeaf").objectReferenceValue = Part("Door_Left_Front").transform;
+            so.FindProperty("doorGlass").objectReferenceValue = Part("Win_Door_Left_Front").transform;
+            so.FindProperty("windshield").objectReferenceValue = Part("Win_Front");
+            so.FindProperty("beltModel").objectReferenceValue = Asset<GameObject>("Models/Clear/DriverSeatBelt.fbx");
+            so.FindProperty("beltDraw").objectReferenceValue = Asset<AudioClip>("SoundEffects/DockBeltDraw.wav");
+            so.FindProperty("beltLatch").objectReferenceValue = Asset<AudioClip>("SoundEffects/DockBeltLatch.wav");
+            so.FindProperty("unlatch").objectReferenceValue = Asset<AudioClip>("SoundEffects/DockCarDoorOpen.wav");
+            so.FindProperty("shut").objectReferenceValue = Asset<AudioClip>("SoundEffects/DockCarDoorShut.wav");
+            so.FindProperty("rustle").objectReferenceValue = Asset<AudioClip>("SoundEffects/ClearClothRustle_02.wav");
+            var foleyGo = new GameObject("Foley"); foleyGo.transform.SetParent(root, false);
+            var foley = foleyGo.AddComponent<AudioSource>(); foley.playOnAwake = false; foley.spatialBlend = 0.15f;
+            so.FindProperty("foley").objectReferenceValue = foley;
             foreach (string side in new[] { "Left", "Right" })
             {
                 var hand = new GameObject(side + " Hand").transform; hand.SetParent(root, false);
@@ -179,10 +197,9 @@ namespace TheDelivery.EditorTools
             var result = new Dictionary<string, GameObject>();
             Material[] Mats(string obj, Mesh mesh)
             {
-                // o FBX só cria submalha para material usado: casca e/ou folhas, na ordem dos slots do Blender
-                var mr = model.transform.Find(obj)?.GetComponent<MeshRenderer>();
-                if (mr != null && mr.sharedMaterials.Length == mesh.subMeshCount && mr.sharedMaterials.All(x => x != null))
-                    return mr.sharedMaterials.Select(x => x.name.StartsWith("Bark") ? bark : leaf).ToArray();
+                // o FBX importa com MaterialImportMode.None (os slots vêm como Lit/Default-Material, nunca "Bark"),
+                // então a convenção fixa de build_vegetation.py (BARK = 0, LEAF = 1) define o mapeamento:
+                // 2 submalhas = [tronco, folhagem]; 1 submalha = só folhagem (arbustos, bananeira, capim, samambaia).
                 return mesh.subMeshCount == 2 ? new[] { bark, leaf } : new[] { leaf };
             }
             GameObject Part(Transform parent, string obj, bool shadows)

@@ -32,11 +32,32 @@ namespace TheDelivery.Act6
 
         private ParticleSystem ps;
         private Transform follow;
+        private float runtimeMult = 1f;
 
         private void Awake()
         {
             ps = GetComponent<ParticleSystem>();
             Apply();
+        }
+
+        /// <summary>Engrossa ou afina a névoa em tempo de execução sem reiniciar nem apagar as nuvens já visíveis.</summary>
+        public void SetRuntimeMultiplier(float mult)
+        {
+            mult = Mathf.Clamp(mult, 0f, 2.5f);
+            if (Mathf.Abs(mult - runtimeMult) < 0.02f) return;
+            runtimeMult = mult;
+            if (ps == null) ps = GetComponent<ParticleSystem>();
+            if (ps == null) return;
+            var em = ps.emission;
+            float target = count * Mathf.Max(0f, intensity * runtimeMult);
+            em.rateOverTime = target / Mathf.Max(0.1f, lifetime);
+            em.rateOverDistance = target / Mathf.Max(1f, radius * 2f);
+            var col = ps.colorOverLifetime;
+            float a = Mathf.Clamp01(peakAlpha * Mathf.Max(0f, intensity * runtimeMult));
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(tint, 0f), new GradientColorKey(tint, 1f) },
+                      new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(a, 0.3f), new GradientAlphaKey(a, 0.7f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
         }
 
         private void LateUpdate()

@@ -82,6 +82,16 @@ namespace TheDelivery.Core
         // SAVE: o que fazer quando a cena da transição em curso terminar de abrir.
         private bool autosaveOnArrival;  // chegou num ato novo -> salvar
         private bool restoreOnArrival;   // veio do "Carregar Jogo" -> aplicar o save pendente
+        // BEAT INICIAL (Seleção de Atos -> trecho específico, ex.: Beat Vila do Ato 6). 0 = padrão do diretor.
+        private int pendingStartBeat;
+
+        /// <summary>Consome o beat inicial pedido pela Seleção de Atos (0 se nenhum).</summary>
+        public int ConsumePendingStartBeat()
+        {
+            int beat = pendingStartBeat;
+            pendingStartBeat = 0;
+            return beat;
+        }
 
         private void Awake()
         {
@@ -293,6 +303,7 @@ namespace TheDelivery.Core
 
             // Estado de sessão limpo: quem guarda algo entre cenas se reseta aqui.
             Time.timeScale = 1f;
+            pendingStartBeat = 0;
             SaveManager.ResetSession();
             NewGameStarted?.Invoke();
 
@@ -331,6 +342,7 @@ namespace TheDelivery.Core
             }
 
             Time.timeScale = 1f;
+            pendingStartBeat = 0;
             NewGameStarted?.Invoke();          // estado de sessão limpo (estamina etc.)...
             SaveManager.BeginRestore(data);    // ...e o do save por cima (flags agora; resto no load)
             restoreOnArrival = true;
@@ -351,6 +363,7 @@ namespace TheDelivery.Core
             if (transitionRunning)
                 return false;
             Time.timeScale = 1f;
+            pendingStartBeat = 0;
             CurrentAct = GameAct.None;
             StartCoroutine(TransitionToScene(GameScene.MainMenu));
             return true;
@@ -389,7 +402,7 @@ namespace TheDelivery.Core
         /// revisitar não apaga o "Carregar Jogo" — o slot só é sobrescrito quando a história
         /// avançar de novo.
         /// </summary>
-        public bool StartAtAct(GameAct act)
+        public bool StartAtAct(GameAct act, int startBeat = 0)
         {
             if (transitionRunning)
                 return false;
@@ -403,7 +416,8 @@ namespace TheDelivery.Core
             SaveManager.ResetSession();
             NewGameStarted?.Invoke();
             CurrentAct = act;
-            Debug.Log($"[GameManager] Seleção de Atos: {info.Number} — {info.Title} ({act}) em \"{info.Scene}\".", this);
+            pendingStartBeat = startBeat;
+            Debug.Log($"[GameManager] Seleção de Atos: {info.Number} — {info.Title} ({act}, beat={startBeat}) em \"{info.Scene}\".", this);
             StartCoroutine(TransitionToScene(info.Scene));
             return true;
         }
@@ -437,6 +451,7 @@ namespace TheDelivery.Core
             }
 
             GameAct previous = CurrentAct;
+            pendingStartBeat = 0;
             CurrentAct = act;
             Debug.Log($"[GameManager] {previous} -> {act}; carregando \"{scene}\".", this);
             // FIM DE ATO: sair de um ato para o próximo conclui o ato que ficou para trás e grava

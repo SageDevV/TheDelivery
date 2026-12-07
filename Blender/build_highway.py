@@ -84,15 +84,15 @@ def mats():
     M['ink'] = K.material("Ink", lin((0.05, 0.05, 0.06)), rough=0.6)
     M['redink'] = K.material("RedInk", lin((0.60, 0.05, 0.04)), rough=0.6)
     M['red'] = K.material("RedPaint", lin((0.62, 0.08, 0.06)), rough=0.5, dirt=0.3, wear=0.0)
-    M['towerred'] = K.material("TowerRed", lin((0.66, 0.12, 0.07)), rough=0.55, metal=0.4, dirt=0.3, rust=0.4)
-    M['towerwhite'] = K.material("TowerWhite", lin((0.80, 0.79, 0.75)), rough=0.55, metal=0.4, dirt=0.35, rust=0.4)
-    M['wood'] = K.material("WoodWeathered", lin((0.40, 0.33, 0.25)), rough=0.85, wood=True, dirt=0.35, ground_dirt=0.3, color_var=0.15)
-    M['darkwood'] = K.material("WoodDark", lin((0.22, 0.14, 0.09)), rough=0.7, wood=True, dirt=0.3, color_var=0.1)
-    M['rotwood'] = K.material("WoodRotten", lin((0.25, 0.22, 0.17)), rough=0.95, wood=True, dirt=0.5, ground_dirt=0.6, color_var=0.2, bump=0.3, bump_scale=90.0)
-    M['brass'] = K.material("Brass", lin((0.72, 0.56, 0.28)), rough=0.35, metal=1.0, dirt=0.3)
-    M['net'] = K.material("NetNylon", lin((0.20, 0.32, 0.30)), rough=0.85, color_var=0.15, dirt=0.3)
-    M['orange'] = K.material("FloatOrange", lin((0.85, 0.35, 0.06)), rough=0.5, dirt=0.4)
-    M['whitefloat'] = K.material("FloatWhite", lin((0.85, 0.84, 0.80)), rough=0.5, dirt=0.4)
+    M['towerred'] = K.material("TowerRed", lin((0.58, 0.12, 0.08)), rough=0.58, metal=0.4, dirt=0.45, rust=0.55, streaks=0.55, wear=0.30, wear_color=lin((0.32, 0.22, 0.16)), color_var=0.10)
+    M['towerwhite'] = K.material("TowerWhite", lin((0.74, 0.73, 0.68)), rough=0.58, metal=0.4, dirt=0.48, rust=0.50, streaks=0.55, wear=0.28, wear_color=lin((0.34, 0.24, 0.18)), color_var=0.10)
+    M['wood'] = K.material("WoodWeathered", lin((0.38, 0.31, 0.23)), rough=0.86, wood=True, dirt=0.48, ground_dirt=0.45, streaks=0.35, color_var=0.18)
+    M['darkwood'] = K.material("WoodDark", lin((0.23, 0.15, 0.10)), rough=0.74, wood=True, dirt=0.48, ground_dirt=0.30, streaks=0.30, wear=0.25, wear_color=lin((0.36, 0.27, 0.19)), color_var=0.15)
+    M['rotwood'] = K.material("WoodRotten", lin((0.25, 0.22, 0.17)), rough=0.95, wood=True, dirt=0.58, ground_dirt=0.65, streaks=0.45, color_var=0.22, bump=0.35, bump_scale=90.0)
+    M['brass'] = K.material("Brass", lin((0.68, 0.52, 0.25)), rough=0.40, metal=0.92, dirt=0.45, rust=0.22)
+    M['net'] = K.material("NetNylon", lin((0.17, 0.26, 0.23)), rough=0.90, color_var=0.18, dirt=0.62, ground_dirt=0.45, streaks=0.40)
+    M['orange'] = K.material("FloatOrange", lin((0.58, 0.25, 0.10)), rough=0.62, dirt=0.68, ground_dirt=0.60, streaks=0.45, wear=0.35, wear_color=lin((0.62, 0.52, 0.42)), color_var=0.14)
+    M['whitefloat'] = K.material("FloatWhite", lin((0.66, 0.63, 0.54)), rough=0.64, dirt=0.68, ground_dirt=0.60, streaks=0.45, color_var=0.14)
     M['glass'] = K.material("LampGlass", lin((0.55, 0.52, 0.45)), rough=0.1, dirt=0.4)
     M['led_g'] = K.material("LedGreen", lin((0.1, 0.8, 0.2)), rough=0.3, emission=lin((0.1, 1.0, 0.2)), emission_strength=1.0)
     M['led_r'] = K.material("LedRed", lin((0.9, 0.1, 0.05)), rough=0.3, emission=lin((1.0, 0.1, 0.05)), emission_strength=1.0)
@@ -308,7 +308,7 @@ def build_tower():
 def build_extra():
     """Galão, tomada + carregador, bilhete da estação, entulho/abandono da vila e mobiliário do condomínio."""
     d = {}
-    jr = K.material("JerrycanRed", lin((0.62, 0.07, 0.05)), rough=0.55, dirt=0.45, ground_dirt=0.5, color_var=0.06)
+    jr = K.material("JerrycanRed", lin((0.54, 0.08, 0.05)), rough=0.58, dirt=0.62, ground_dirt=0.55, streaks=0.50, wear=0.35, wear_color=lin((0.30, 0.28, 0.26)), color_var=0.12)
     blue = K.material("TankBlue", lin((0.10, 0.25, 0.55)), rough=0.5, dirt=0.4, streaks=0.4)
     green = K.material("BinGreen", lin((0.12, 0.35, 0.18)), rough=0.55, dirt=0.4)
     # galão de 20 L (35 x 17 x 45 cm), alça tripla, bico com tampa
@@ -413,7 +413,7 @@ for o in list(bpy.data.objects):
     if o not in ALL: bpy.data.objects.remove(o)
 K.unwrap(ALL, margin=0.003)
 bpy.context.scene.cycles.samples = 16
-K.bake_all(ALL, TEX_DIR, size=1024 if GROUP == "tower" else 2048)
+K.bake_all(ALL, TEX_DIR, size=4096 if GROUP == "station" else 2048)
 K.collapse_materials(ALL, GROUP + "Baked")
 K.export_fbx(OUT_FBX)
 print(f"[build_highway] OK {GROUP}:", OUT_FBX, [(o.name, len(o.data.polygons)) for o in ALL])

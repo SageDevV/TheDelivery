@@ -76,7 +76,7 @@ def pickup():
         cab_bottom=[(x0 + 1.15, 1.015), (x0 + 2.45, 1.015)],
         cab_top=[(x0 + 1.70, 1.60), (x0 + 2.40, 1.60)],
         tumble=0.16, doors=[(x0 + 1.19, x0 + 2.40)], strip_z=0.66,
-        paint=dict(base=(0.28, 0.45, 0.60), rough=0.55, wear=0.55, rust=0.35, dirt=0.5),
+        paint=dict(base=(0.15, 0.25, 0.36), rough=0.62, wear=0.68, rust=0.52, dirt=0.68),
         bumper="chrome", lamp=("round", 0.58, 0.72, 0.085, 0.085), grille=0.40,
         tail=("v", 0.72, 0.74, 0.07, 0.11), plate="KTR-0958", badge="D-20",
         seats=(x0 + 2.00, None), mirror_x=x0 + 1.25, bed=(x0 + 2.55, x1 - 0.07, 0.66))
@@ -90,8 +90,8 @@ E = 0.004
 
 # ------------------------------------------------------------------------------------ materiais
 p = S["paint"]
-paint = K.material("Paint", p["base"], p["rough"], dirt=p["dirt"], ground_dirt=0.55, wear=p["wear"],
-                   wear_color=(0.42, 0.42, 0.40), rust=p["rust"], color_var=0.035, rough_var=0.10, streaks=0.08)
+paint = K.material("Paint", p["base"], p["rough"], dirt=p["dirt"], ground_dirt=0.65, wear=p["wear"],
+                   wear_color=(0.36, 0.36, 0.34), rust=p["rust"], color_var=0.08, rough_var=0.22, streaks=0.38 if KIND == "pickup" else 0.12)
 chrome = K.material("Chrome", (0.80, 0.80, 0.80), 0.16, 1.0, dirt=0.35, rust=0.08, rough_var=0.08)
 plastic = K.material("BlackPlastic", (0.035, 0.035, 0.037), 0.62, dirt=0.3, ground_dirt=0.4, bump=0.05, bump_scale=80)
 rubber = K.material("Rubber", (0.025, 0.025, 0.025), 0.82, dirt=0.3, bump=0.1, bump_scale=90)

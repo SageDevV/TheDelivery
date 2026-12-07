@@ -195,8 +195,8 @@ namespace TheDelivery.EditorTools
                     float h = Natural(wx, wz);
                     if (roadD[z, x] < float.MaxValue)
                     {
-                        float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(6.5f, 22f, roadD[z, x]));
-                        h = Mathf.Lerp(roadH[z, x] - 0.12f, h, k);
+                        float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(8.0f, 24f, roadD[z, x]));
+                        h = Mathf.Lerp(roadH[z, x] - 0.04f, h, k);
                     }
                     heights[z, x] = Mathf.Clamp01((h - TerrainOrigin.y) / TerrainHeight);
                 }
@@ -268,6 +268,40 @@ namespace TheDelivery.EditorTools
                     return go;
                 }
                 MeshObj("Asfalto", Strip(0f, 7.6f, false), Mat("AsphaltWet", new Color(0.055f, 0.055f, 0.06f), 0.55f), true);
+                // (2026-12-05) taludes/saias laterais colando as bordas do asfalto no terreno (fora da ponte do rio):
+                // impede qualquer fresta visual sob a pista ao atravessar a estrada a pé (ex.: trilha Condomínio → Torre)
+                {
+                    Vector2 raS = new Vector2(900f, 1700f), rbS = new Vector2(1500f, 1250f);
+                    var sv = new List<Vector3>(); var stri = new List<int>(); var suv = new List<Vector2>();
+                    foreach (float sd in new[] { -1f, 1f })
+                    {
+                        float acc = 0f; int segStart = -1;
+                        for (int i = 0; i < road.Length; i++)
+                        {
+                            bool onBridge = DistSeg(new Vector2(road[i].x, road[i].z), raS, rbS) < 31f;
+                            if (onBridge) { segStart = -1; continue; }
+                            Vector3 f = (road[Mathf.Min(i + 1, road.Length - 1)] - road[Mathf.Max(i - 1, 0)]); f.y = 0f; f.Normalize();
+                            Vector3 r = new Vector3(f.z, 0f, -f.x);
+                            if (i > 0) acc += Vector3.Distance(road[i], road[i - 1]);
+                            Vector3 inner = road[i] + r * sd * 3.78f + Vector3.up * 0.012f;
+                            Vector3 outer = road[i] + r * sd * 5.25f;
+                            outer.y = Mathf.Min(inner.y - 0.25f, Ground(outer.x, outer.z) - 0.45f);
+                            int b0 = sv.Count;
+                            sv.Add(inner); sv.Add(outer);
+                            suv.Add(new Vector2(0f, acc / 4f)); suv.Add(new Vector2(1f, acc / 4f));
+                            if (segStart >= 0)
+                            {
+                                int p = b0 - 2;
+                                if (sd > 0f) stri.AddRange(new[] { p, b0, p + 1, p + 1, b0, b0 + 1 });
+                                else stri.AddRange(new[] { p, p + 1, b0, p + 1, b0 + 1, b0 });
+                            }
+                            else segStart = b0;
+                        }
+                    }
+                    var sm = new Mesh { name = "Acostamento", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                    sm.SetVertices(sv); sm.SetUVs(0, suv); sm.SetTriangles(stri, 0); sm.RecalculateNormals(); sm.RecalculateBounds();
+                    MeshObj("Acostamento", sm, Mat("RoadShoulder", new Color(0.11f, 0.10f, 0.085f), 0.12f), false);
+                }
                 var lineMat = Mat("RoadLineYellow", new Color(0.75f, 0.6f, 0.2f), 0.4f, new Color(0.04f, 0.03f, 0.01f));
                 var edgeMat = Mat("RoadLineWhite", new Color(0.7f, 0.7f, 0.7f), 0.4f, new Color(0.03f, 0.03f, 0.03f));
                 MeshObj("FaixaCentral", Strip(0f, 0.13f, true), lineMat, false);

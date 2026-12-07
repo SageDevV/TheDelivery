@@ -39,8 +39,13 @@ namespace TheDelivery.Act6
         [SerializeField] private float fuelSeconds = 240f;
         [SerializeField] private float sputterSeconds = 15f;
         [Header("Som")]
-        [SerializeField] private AudioSource engine;
+        [SerializeField] private AudioSource engine, foley;
         [SerializeField] private AudioClip engineLoop, starter;
+        [Header("Entrada no carro (coreografia do fim do Ato 5, sem ligação direta)")]
+        [SerializeField] private Renderer windshield;
+        [SerializeField] private Transform doorLeaf, doorGlass, hinge;
+        [SerializeField] private GameObject beltModel;
+        [SerializeField] private AudioClip beltDraw, beltLatch, unlatch, shut, rustle;
         [Header("Olhar (mouse)")]
         [SerializeField] private float lookSensitivity = 0.09f;
         [SerializeField] private Vector2 yawLimit = new Vector2(-110f, 110f);
@@ -68,6 +73,13 @@ namespace TheDelivery.Act6
         private SkinnedMeshRenderer leftSkin, rightSkin; private DrivingArm leftArm, rightArm;
         private Quaternion steering = Quaternion.identity;
         private float poseTime, lastForward, accelSmoothed, leanForward;   // vidros do modelo: opacos por dentro (o Tocus é low-poly) — somem com ela ao volante
+        private DriverSeatBelt belt;
+        private AudioSource starterSrc;
+        private bool boarding;
+        private bool parked;
+        private static readonly Vector3 DoorPull = new Vector3(.15f, .013f, -.46f);
+        private Vector3 Lap(bool left) => seat.localPosition + new Vector3(left ? -.12f : .14f, -.65f, .17f);
+        private static float Ease(float t) => Mathf.SmoothStep(0f, 1f, t);
 
         /// <summary>Entrada externa (demos/roteiro): x = esterço −1..1, y = acelerador −1..1. Null = teclado/controle.</summary>
         public Vector2? ScriptedInput { get; set; }
@@ -103,6 +115,15 @@ namespace TheDelivery.Act6
                 rightArm = new DrivingArm(rightSkin.transform);
                 leftHand.gameObject.SetActive(false); rightHand.gameObject.SetActive(false);
             }
+            if (foley == null)
+            {
+                var fgo = new GameObject("Foley"); fgo.transform.SetParent(transform, false);
+                foley = fgo.AddComponent<AudioSource>(); foley.playOnAwake = false; foley.spatialBlend = 0.15f;
+            }
+            var sgo = new GameObject("StarterAudio"); sgo.transform.SetParent(transform, false);
+            starterSrc = sgo.AddComponent<AudioSource>(); starterSrc.playOnAwake = false; starterSrc.spatialBlend = 0.2f; starterSrc.loop = false;
+            if (beltModel != null)
+                belt = new DriverSeatBelt(beltModel, transform, foley, beltDraw, beltLatch);
         }
 
         private void OnDestroy()
@@ -113,10 +134,105 @@ namespace TheDelivery.Act6
 
         private bool HasHands => leftSkin != null && rightSkin != null && steeringPivot != null;
 
+        /// <summary>Teleporta o carro com segurança (compatível com Rigidbody Interpolate + autoSyncTransforms=false),
+        /// assenta sobre o asfalto, acende os faróis e aciona o freio de mão para nunca deslizar nem sumir.</summary>
+        public void TeleportAndPark(Vector3 position, Quaternion rotation)
+        {
+            if (rb == null) rb = GetComponent<Rigidbody>();
+            Vector3 flatFwd = Vector3.ProjectOnPlane(rotation * Vector3.forward, Vector3.up);
+            if (flatFwd.sqrMagnitude < 0.001f) flatFwd = Vector3.forward;
+            flatFwd.Normalize();
+
+            Vector3 targetPos = position;
+            Quaternion targetRot = Quaternion.LookRotation(flatFwd, Vector3.up);
+
+            // Encontra o asfalto/chão logo abaixo (ignorando os próprios colisores do carro)
+            var hits = Physics.RaycastAll(position + Vector3.up * 4f, Vector3.down, 14f, ~0, QueryTriggerInteraction.Ignore);
+            float bestY = float.NegativeInfinity;
+            Vector3 bestNormal = Vector3.up;
+            foreach (var h in hits)
+            {
+                if (h.collider == null || h.collider.transform.IsChildOf(transform)) continue;
+                if (h.point.y > bestY) { bestY = h.point.y; bestNormal = h.normal; }
+            }
+            if (bestY > float.NegativeInfinity)
+            {
+                // Altura exata de equilíbrio da suspensão (~1 cm acima do asfalto: pneus encostados no chão sem pular ao soltar o freio)
+                targetPos = new Vector3(position.x, bestY + 0.01f, position.z);
+                Vector3 fwdOnRoad = Vector3.ProjectOnPlane(flatFwd, bestNormal);
+                if (fwdOnRoad.sqrMagnitude > 0.001f)
+                    targetRot = Quaternion.LookRotation(fwdOnRoad.normalized, bestNormal);
+            }
+
+            engineOn = false;
+            OutOfFuel = true;
+            steerSmoothed = 0f;
+            for (int i = 0; i < 4; i++) lastComp[i] = 0f;
+
+            if (rb != null)
+            {
+                rb.interpolation = RigidbodyInterpolation.None;
+                if (!rb.isKinematic)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
+                rb.isKinematic = true;
+                rb.position = targetPos;
+                rb.rotation = targetRot;
+            }
+            transform.SetPositionAndRotation(targetPos, targetRot);
+            Physics.SyncTransforms();
+            parked = true;
+            SwitchOnHeadlights();
+        }
+
+        /// <summary>Solta o freio de mão (volta o Rigidbody dinâmico para dirigir).</summary>
+        public void ReleaseParkingBrake()
+        {
+            if (rb == null) rb = GetComponent<Rigidbody>();
+            parked = false;
+            float eqComp = Mathf.Clamp((mass * 9.81f * 0.25f) / Mathf.Max(1f, spring), 0f, suspensionLength * 0.5f);
+            for (int i = 0; i < 4; i++) lastComp[i] = eqComp;
+            if (rb != null)
+            {
+                if (rb.isKinematic)
+                {
+                    rb.position = transform.position;
+                    rb.rotation = transform.rotation;
+                    rb.isKinematic = false;
+                }
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+                rb.interpolation = RigidbodyInterpolation.Interpolate;
+                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                Physics.SyncTransforms();
+            }
+        }
+
+        /// <summary>Engata o freio de mão com o carro parado e sem motorista (impede o carro de rolar ladeira abaixo).</summary>
+        private void EngageParkingBrake()
+        {
+            if (rb == null) rb = GetComponent<Rigidbody>();
+            parked = true;
+            if (rb != null)
+            {
+                if (!rb.isKinematic)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                    rb.isKinematic = true;
+                }
+                rb.interpolation = RigidbodyInterpolation.None;
+                Physics.SyncTransforms();
+            }
+        }
+
         // ------------------------------------------------------------------ motorista
         /// <summary>Senta a Clear no banco (sem animação: o Ato 6 começa com ela já dirigindo).</summary>
         public void SeatDriver(PlayerController pc)
         {
+            ReleaseParkingBrake();
             driver = pc;
             var cc = pc.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false;
             pc.CanMove = false; pc.CanLookOverride = false;
@@ -164,6 +280,7 @@ namespace TheDelivery.Act6
                 yield return null;
             }
             if (HasHands) { leftHand.gameObject.SetActive(false); rightHand.gameObject.SetActive(false); }
+            belt?.UnseatDriver();
             pc.transform.SetParent(null, true);
             pc.transform.SetPositionAndRotation(outside, Quaternion.LookRotation(Vector3.ProjectOnPlane(transform.forward, Vector3.up)));
             head.localPosition = new Vector3(0f, pc.StandEyeHeight, 0f); head.localRotation = Quaternion.identity;
@@ -173,11 +290,258 @@ namespace TheDelivery.Act6
             pc.CanMove = true;
             if (glass != null) foreach (var g in glass) if (g != null) g.enabled = true;
             if (seatCam != null && prevNear > 0f) seatCam.nearClipPlane = prevNear;   // a pé, o plano de corte volta ao normal
+            if (!engineOn && Speed < 0.5f) EngageParkingBrake();
+        }
+
+        /// <summary>(2026-12-05) Entrada animada na fuga do Ato 6: mesma coreografia do fim do Ato 5 (abrir porta, sentar,
+        /// fechar porta, colocar o cinto UMA vez e levar as mãos ao volante), SEM a ligação direta, seguida de 1 único giro
+        /// limpo do arranque (sem cliques repetidos) e devolução imediata do controle de direção.</summary>
+        public IEnumerator BoardForEscape(PlayerController pc, PhoneFlashlight phone, System.Action onDoorShut = null)
+        {
+            if (pc == null || boarding) yield break;
+            if (hinge == null || doorLeaf == null || !HasHands)
+            {
+                // fallback seguro caso algum campo de animação não esteja montado
+                if (phone != null) { phone.On = false; phone.gameObject.SetActive(false); }
+                SeatDriver(pc);
+                onDoorShut?.Invoke();
+                yield return PlayCleanStarterOnce(1.3f);
+                AddFuel(180f);
+                StartEngine();
+                yield break;
+            }
+            boarding = true;
+            EngageParkingBrake();
+            steering = Quaternion.identity;
+            steerSmoothed = 0f;
+            if (steeringPivot != null) steeringPivot.localRotation = Quaternion.identity;
+            leftArm?.ResetToBind();
+            rightArm?.ResetToBind();
+            belt?.UnseatDriver();
+            foreach (var cue in new[] { unlatch, shut, rustle, beltDraw, beltLatch, starter, engineLoop })
+                if (cue != null) cue.LoadAudioData();
+
+            var head = pc.CameraHolder;
+            var cc = pc.GetComponent<CharacterController>(); if (cc != null) cc.enabled = false;
+            pc.CanMove = false; pc.CanLookOverride = false;
+            var body = pc.GetComponentInChildren<FirstPersonBody>(true); if (body != null) body.gameObject.SetActive(false);
+
+            var formerEye = head.position;
+            var formerLook = head.rotation;
+            pc.transform.SetParent(transform, true);
+            pc.transform.SetPositionAndRotation(seat.position - transform.up * pc.EyeHeight, transform.rotation);
+            head.SetPositionAndRotation(formerEye, formerLook);
+
+            doorLeaf.SetParent(hinge, true);
+            if (doorGlass != null) doorGlass.SetParent(hinge, true);
+
+            Vector3 start = transform.InverseTransformPoint(formerEye);
+            Vector3 outside = new Vector3(-1.72f, 1.48f, -.34f);
+            Vector3 doorway = new Vector3(-.92f, 1.25f, -.31f);
+            Vector3 seated = transform.InverseTransformPoint(seat.position);
+            Vector3 doorFocus = new Vector3(-.04f, .27f, -.36f);
+            Vector3 latchPoint = hinge.TransformPoint(doorFocus);
+            Quaternion latchLook = Quaternion.LookRotation(latchPoint - formerEye);
+
+            // 1. Olha para a maçaneta e guarda o celular
+            const float reachLatch = .65f;
+            for (float t = 0f; t < reachLatch; t += Time.deltaTime)
+            {
+                float u = Ease(t / reachLatch);
+                head.rotation = Quaternion.Slerp(formerLook, latchLook, u);
+                if (phone != null) phone.Raise = 1f - u;
+                yield return null;
+            }
+            if (unlatch != null) foley.PlayOneShot(unlatch, .85f);
+
+            // 2. Abre a porta (60°)
+            const float openTime = 1.65f;
+            for (float t = 0f; t < openTime; t += Time.deltaTime)
+            {
+                float u = Ease(t / openTime);
+                hinge.localRotation = Quaternion.Euler(0f, 60f * u, 0f);
+                var eye = transform.TransformPoint(Vector3.Lerp(start, outside, u));
+                head.SetPositionAndRotation(eye, Quaternion.LookRotation(hinge.TransformPoint(doorFocus) - eye));
+                yield return null;
+            }
+            hinge.localRotation = Quaternion.Euler(0f, 60f, 0f);
+            if (phone != null) { phone.On = false; phone.gameObject.SetActive(false); }
+
+            var entryLook = head.rotation;
+            var cam = head.GetComponentInChildren<Camera>();
+            if (cam != null) { prevNear = cam.nearClipPlane; seatCam = cam; cam.nearClipPlane = Mathf.Min(prevNear, .03f); }
+            if (windshield != null) windshield.enabled = false;
+            yield return new WaitForSeconds(.28f);
+
+            // 3. Entra no banco abaixando a cabeça
+            const float sitTime = 2.05f;
+            bool brushedSeat = false;
+            for (float t = 0f; t < sitTime; t += Time.deltaTime)
+            {
+                float u = Ease(t / sitTime);
+                Vector3 eye = Vector3.Lerp(Vector3.Lerp(outside, doorway, u), Vector3.Lerp(doorway, seated, u), u);
+                float duck = Mathf.Sin(Mathf.PI * u);
+                eye += new Vector3(0f, -.19f, .046f) * duck;
+                if (!brushedSeat && u >= .54f)
+                {
+                    if (rustle != null) foley.PlayOneShot(rustle, .5f);
+                    brushedSeat = true;
+                }
+                head.SetPositionAndRotation(transform.TransformPoint(eye),
+                    Quaternion.Slerp(entryLook, seat.rotation, u) * Quaternion.Euler(3f * duck, 0f, 3.4f * duck));
+                yield return null;
+            }
+            head.SetPositionAndRotation(seat.position, seat.rotation);
+            belt?.SeatDriver();
+
+            // Luz de cortesia durante o fechamento da porta e colocação do cinto
+            Light cabinLight = null;
+            const float domeIntensity = .18f;
+            if (dashLight != null)
+            {
+                cabinLight = Instantiate(dashLight, transform);
+                cabinLight.name = "Luz de cortesia";
+                cabinLight.transform.localPosition = new Vector3(-.17f, 1.285f, .24f);
+                cabinLight.range = 1.15f;
+                cabinLight.intensity = domeIntensity;
+                cabinLight.enabled = true;
+            }
+
+            // 4. Inclina e puxa a porta para fechar (mão esquerda)
+            leftSkin.SetBlendShapeWeight(EscapeCar.WheelGripShape, 0f);
+            rightSkin.SetBlendShapeWeight(EscapeCar.WheelGripShape, 0f);
+            Vector3 lean = new Vector3(-.117f, -.064f, .064f);
+            const float lookBack = .7f;
+            for (float t = 0f; t < lookBack; t += Time.deltaTime)
+            {
+                float u = t / lookBack;
+                PoseDoorPull(head, lean * Ease(u), Ease((u - .12f) / .88f), Ease(u / .8f));
+                yield return null;
+            }
+            const float pullTime = .82f;
+            for (float t = 0f; t < pullTime; t += Time.deltaTime)
+            {
+                float u = t / pullTime;
+                hinge.localRotation = Quaternion.Euler(0f, 60f * (1f - u * u), 0f);
+                PoseDoorPull(head, lean * (1f - .74f * Ease(u)), 1f, 1f);
+                yield return null;
+            }
+            hinge.localRotation = Quaternion.identity;
+            if (shut != null) foley.PlayOneShot(shut, .88f);
+            onDoorShut?.Invoke();
+            for (float t = 0f; t < .7f; t += Time.deltaTime)
+            {
+                float u = Ease(t / .7f);
+                PoseDoorPull(head, lean * (.26f * (1f - u)), 1f - u, 1f);
+                yield return null;
+            }
+            PoseDoorPull(head, Vector3.zero, 0f, 1f);
+
+            // 5. Coloca o cinto de segurança UMA única vez (igual ao fim do Ato 5)
+            if (belt != null)
+                yield return belt.Fasten(head, seat, rightHand, leftHand, rightSkin, leftSkin, EscapeCar.WireReleaseShape, Lap(false));
+
+            // 6. SEM ligação direta: leva as duas mãos diretamente para o volante (às 9 e às 3) e acende o painel
+            Vector3 drivingEye = seat.position - transform.forward * .045f;
+            Quaternion drivingLook = transform.rotation * Quaternion.Euler(9f, 0f, 0f);
+            Vector3 fromEye = head.position;
+            Quaternion fromHeadRot = head.rotation;
+            Vector3 fromLeft = leftHand.localPosition;
+            Vector3 fromRight = rightHand.localPosition;
+            Quaternion fromLeftRot = leftHand.localRotation;
+            Quaternion fromRightRot = rightHand.localRotation;
+            float panelTarget = dashLight != null ? dashLight.intensity : 0f;
+            if (dashLight != null) { dashLight.intensity = 0f; dashLight.enabled = true; }
+            leftHand.gameObject.SetActive(true);
+            rightHand.gameObject.SetActive(true);
+
+            const float handsToWheel = 1.65f;
+            for (float t = 0f; t < handsToWheel; t += Time.deltaTime)
+            {
+                float progress = t / handsToWheel;
+                float u = Ease(progress);
+                ReachForWheel(leftHand, leftSkin, fromLeft, fromLeftRot, EscapeCar.LeftGrip, true, Ease(progress / .78f));
+                ReachForWheel(rightHand, rightSkin, fromRight, fromRightRot, EscapeCar.RightGrip, false, Ease((progress - .18f) / .82f));
+                Vector3 lift = transform.up * (.016f * Mathf.Sin(Mathf.PI * u));
+                head.SetPositionAndRotation(Vector3.Lerp(fromEye, drivingEye, u) + lift,
+                    Quaternion.Slerp(fromHeadRot, drivingLook, Ease(progress / .85f)));
+                if (cabinLight != null) cabinLight.intensity = domeIntensity * (1f - u);
+                if (dashLight != null) dashLight.intensity = panelTarget * u;
+                yield return null;
+            }
+            ReachForWheel(leftHand, leftSkin, fromLeft, fromLeftRot, EscapeCar.LeftGrip, true, 1f);
+            ReachForWheel(rightHand, rightSkin, fromRight, fromRightRot, EscapeCar.RightGrip, false, 1f);
+            head.SetPositionAndRotation(drivingEye, drivingLook);
+            if (dashLight != null) dashLight.intensity = panelTarget;
+            if (cabinLight != null) Destroy(cabinLight.gameObject);
+
+            // Esconde os vidros opacos do Tocus para visão limpa ao dirigir
+            glass = System.Array.FindAll(GetComponentsInChildren<Renderer>(true), r => r.name.Contains("Win_"));
+            foreach (var g in glass) g.enabled = false;
+
+            // 7. Um único giro limpo do motor de partida (corta antes dos cliques repetidos do clipe) + motor liga!
+            yield return PlayCleanStarterOnce(1.35f);
+            AddFuel(180f);
+            StartEngine();
+
+            // Entrega o controle completo de direção para o jogador
+            ReleaseParkingBrake();
+            lookYaw = 0f; lookPitch = 0f;
+            lastForward = ForwardSpeed; accelSmoothed = 0f; leanForward = 0f;
+            driver = pc;
+            boarding = false;
+        }
+
+        private IEnumerator PlayCleanStarterOnce(float duration)
+        {
+            if (starterSrc == null || starter == null) yield break;
+            starterSrc.clip = starter;
+            starterSrc.time = 0f;
+            starterSrc.volume = 0.85f;
+            starterSrc.Play();
+            float playDur = Mathf.Min(duration, starter.length);
+            yield return new WaitForSeconds(Mathf.Max(0.1f, playDur - 0.12f));
+            for (float t = 0f; t < 0.12f; t += Time.deltaTime)
+            {
+                starterSrc.volume = Mathf.Lerp(0.85f, 0f, t / 0.12f);
+                yield return null;
+            }
+            starterSrc.Stop();
+        }
+
+        private void PoseDoorPull(Transform head, Vector3 lean, float reach, float look)
+        {
+            var pull = transform.InverseTransformPoint(hinge.TransformPoint(DoorPull));
+            var eye = seat.localPosition + lean;
+            var gaze = transform.rotation * Quaternion.LookRotation(pull + Vector3.up * .12f - eye);
+            head.SetPositionAndRotation(transform.TransformPoint(eye), Quaternion.Slerp(seat.rotation, gaze, look));
+            leftHand.gameObject.SetActive(true);
+            leftHand.localPosition = Vector3.Lerp(Lap(true), pull, reach)
+                + Vector3.up * (.047f * Mathf.Sin(reach * Mathf.PI));
+            Vector3 elbow = seat.localPosition + lean + new Vector3(-.09f, -.33f, -.16f);
+            leftHand.localRotation = Quaternion.LookRotation(leftHand.localPosition - elbow, Vector3.up)
+                * Quaternion.Euler(0f, 0f, -19f * reach);
+            leftSkin.SetBlendShapeWeight(EscapeCar.WireReleaseShape, Mathf.Lerp(74f, 12f, Ease((reach - .55f) / .45f)));
+        }
+
+        private static void ReachForWheel(Transform hand, SkinnedMeshRenderer skin, Vector3 from, Quaternion rotation,
+            Vector3 grip, bool left, float t)
+        {
+            float side = left ? -1f : 1f;
+            Vector3 withdraw = from + new Vector3(side * .042f, -.012f, -.14f);
+            Vector3 besideRim = grip + new Vector3(side * .085f, -.084f, -.12f);
+            float v = 1f - t;
+            hand.localPosition = v * v * v * from + 3f * v * v * t * withdraw + 3f * v * t * t * besideRim + t * t * t * grip;
+            float closeFingers = Ease((t - .55f) / .45f);
+            skin.SetBlendShapeWeight(EscapeCar.WireReleaseShape, 86f * (1f - closeFingers));
+            skin.SetBlendShapeWeight(EscapeCar.WheelGripShape, 100f * closeFingers);
+            hand.localRotation = Quaternion.Slerp(rotation, EscapeCar.WheelRotation(side), t);
         }
 
         // ------------------------------------------------------------------ motor
         public void StartEngine(bool withStarter = false)
         {
+            if (!boarding) ReleaseParkingBrake();
             engineOn = true; OutOfFuel = false;
             if (engine != null)
             {
@@ -231,6 +595,18 @@ namespace TheDelivery.Act6
 
         private void FixedUpdate()
         {
+            if (parked || (rb != null && rb.isKinematic)) return;
+
+            // Sem motorista e sem motor: freio de mão automático assim que parar (evita rolar ladeira abaixo durante o condomínio/vila)
+            if (driver == null && !engineOn && !boarding && rb != null && !rb.isKinematic)
+            {
+                if (rb.linearVelocity.sqrMagnitude < 0.09f)
+                {
+                    EngageParkingBrake();
+                    return;
+                }
+            }
+
             Vector2 input = ReadInput();
             float throttle = input.y, steerIn = input.x;
             float dt = Time.fixedDeltaTime;

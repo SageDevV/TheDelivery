@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using TheDelivery.Act6;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -25,14 +26,15 @@ namespace TheDelivery.EditorTools
             if (EditorApplication.timeSinceStartup < next) return; next = EditorApplication.timeSinceStartup + 1.0;
             if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || !File.Exists("Temp/HwyShots.pending")) return;
             var lines = File.ReadAllLines("Temp/HwyShots.pending"); File.Delete("Temp/HwyShots.pending");
-            Run(lines);
-            File.WriteAllText("Temp/HwyShots.done", "ok");
+            var log = new System.Text.StringBuilder();
+            Run(lines, log);
+            File.WriteAllText("Temp/HwyShots.done", log.Length > 0 ? log.ToString() : "ok");
         };
 
         private static Vector3 V(string s) { var p = s.Split(','); return new Vector3(F(p[0]), F(p[1]), F(p[2])); }
         private static float F(string s) => float.Parse(s.Trim(), CultureInfo.InvariantCulture);
 
-        private static void Run(string[] lines)
+        private static void Run(string[] lines, System.Text.StringBuilder log = null)
         {
             Scene scene = SceneManager.GetSceneByPath(ScenePath);
             bool opened = !(scene.IsValid() && scene.isLoaded);
@@ -52,6 +54,33 @@ namespace TheDelivery.EditorTools
                     var site = all.FirstOrDefault(t => t.name == sname);
                     if (site != null && a[0].Contains("#")) site = site.GetChild(int.Parse(a[0].Split('#')[1]));
                     if (site == null) { Debug.LogWarning("[HwyShots] sem " + a[0]); continue; }
+                    // Campo opcional 7 (ex.: "Idle", "Walking", "Running"): avalia o estado do Animator + pose de duas mãos
+                    if (a.Length > 6 && !string.IsNullOrWhiteSpace(a[6]))
+                    {
+                        string st = a[6].Trim();
+                        var an = site.GetComponentInChildren<Animator>(true);
+                        var saw = site.GetComponentInChildren<Act6LeninChainsaw>(true);
+                        if (an != null)
+                        {
+                            an.Rebind();
+                            an.SetFloat("Speed", st == "Idle" ? 0f : (st == "Running" ? 3.5f : 2.0f));
+                            an.SetBool("IsChasing", st == "Running");
+                            an.Play(st, 0, 0.35f);
+                            an.Update(0f);
+                        }
+                        if (saw != null)
+                        {
+                            float walkW = st == "Walking" ? 1f : 0f;
+                            float runW = st == "Running" ? 1f : 0f;
+                            saw.ApplyPoseForPreview(walkW, runW, 0.4f);
+                        }
+                        var sack = site.GetComponentInChildren<Act6LeninHeadSack>(true);
+                        if (sack != null) sack.SyncToHead();
+                        // Força o SkinnedMeshRenderer a recalcular as matrizes de skinning na GPU antes de cam.Render()
+                        // (evita renderizar pose do shot anterior quando múltiplos estados são capturados no mesmo frame!)
+                        foreach (var smr in site.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                            smr.forceMatrixRecalculationPerRender = true;
+                    }
                     var go = new GameObject("InspectCam"); SceneManager.MoveGameObjectToScene(go, scene);
                     var cam = go.AddComponent<Camera>();
                     cam.transform.position = site.TransformPoint(V(a[2]));
@@ -71,6 +100,11 @@ namespace TheDelivery.EditorTools
                     File.WriteAllBytes(a[1], tex.EncodeToJPG(88));
                     RenderTexture.active = null; cam.targetTexture = null; Object.DestroyImmediate(rt); Object.DestroyImmediate(go); Object.DestroyImmediate(tex);
                     if (lg != null) Object.DestroyImmediate(lg);
+                    if (a.Length > 6 && !string.IsNullOrWhiteSpace(a[6]))
+                    {
+                        var anReset = site.GetComponentInChildren<Animator>(true);
+                        if (anReset != null) { anReset.Rebind(); anReset.Update(0f); }
+                    }
                 }
             }
             finally

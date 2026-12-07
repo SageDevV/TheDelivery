@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TheDelivery.Core;
+using TheDelivery.Narrative;
 using TheDelivery.Persistence;
 using TMPro;
 using UnityEngine;
@@ -37,13 +38,18 @@ namespace TheDelivery.UI
         [Tooltip("Caixa do item bloqueado (cadeado de máquina de escrever).")]
         [SerializeField] private string lockedBox = "[#]";
 
-        /// <summary>O jogador escolheu um ato liberado.</summary>
+        /// <summary>O jogador escolheu um ato liberado (do início).</summary>
         public event Action<GameAct> ActChosen;
+        /// <summary>O jogador escolheu iniciar um ato liberado a partir de um beat específico.</summary>
+        public event Action<GameAct, int> ActBeatChosen;
         /// <summary>"Voltar" (botão, Esc ou B do controle).</summary>
         public event Action BackRequested;
 
         private readonly List<(GameAct act, Button button, TMP_Text box, TMP_Text tag, MenuItemStyle style)> items =
             new List<(GameAct, Button, TMP_Text, TMP_Text, MenuItemStyle)>();
+        private RectTransform actsColumn;
+        private RectTransform act6BeatsColumn;
+        private Button act6FirstBeatButton;
         private Button backButton;
         private MenuTheme theme;
         private bool built;
@@ -53,6 +59,7 @@ namespace TheDelivery.UI
         {
             if (!built) Build();
             gameObject.SetActive(true);
+            ShowActsList();
             Refresh();
 
             // Foco no ato liberado mais avançado (o "próximo" a jogar); senão, em Voltar.
@@ -63,7 +70,11 @@ namespace TheDelivery.UI
                 EventSystem.current.SetSelectedGameObject(focus.gameObject);
         }
 
-        public void Close() => gameObject.SetActive(false);
+        public void Close()
+        {
+            ShowActsList();
+            gameObject.SetActive(false);
+        }
 
         /// <summary>Relê o SaveManager e aplica o estado visual/funcional de cada ato.</summary>
         public void Refresh()
@@ -85,7 +96,12 @@ namespace TheDelivery.UI
             // Voltar por Esc (teclado) ou B/Círculo (controle).
             bool back = (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ||
                         (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
-            if (back)
+            if (!back)
+                return;
+
+            if (act6BeatsColumn != null && act6BeatsColumn.gameObject.activeSelf)
+                CloseAct6BeatSelect();
+            else
                 BackRequested?.Invoke();
         }
 
@@ -104,22 +120,11 @@ namespace TheDelivery.UI
             int count = GameActCatalog.Story.Count;
             float itemH = theme.itemHeight * 0.72f; // lista longa: linhas um pouco mais baixas que as do menu
 
-            var column = new GameObject("Column", typeof(RectTransform), typeof(VerticalLayoutGroup)).GetComponent<RectTransform>();
-            column.SetParent(transform, false);
-            column.anchorMin = column.anchorMax = new Vector2(0f, 0.5f);
-            column.pivot = new Vector2(0f, 0.5f);
-            column.anchoredPosition = new Vector2(theme.leftMargin, 0f);
-            column.sizeDelta = new Vector2(theme.itemWidth + 220f, theme.itemHeight + theme.subtitleHeight + itemH * (count + 1) + theme.spacing * 0.6f * (count + 2));
-            var layout = column.GetComponent<VerticalLayoutGroup>();
-            layout.spacing = theme.spacing * 0.6f;
-            layout.childAlignment = TextAnchor.MiddleLeft;
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
+            var column = CreateColumn("Column", count + 1, itemH);
+            actsColumn = column;
 
-            CreateStamp(column);
-            CreateSubtitle(column);
+            CreateStamp(column, titleText);
+            CreateSubtitle(column, SaveManager.DevUnlockAll ? devSubtitleText : subtitleText);
 
             foreach (GameActCatalog.ActInfo info in GameActCatalog.Story)
             {
@@ -132,18 +137,114 @@ namespace TheDelivery.UI
             backButton = CreateItem("BackButton", column, backText, itemH, () => BackRequested?.Invoke(),
                                     out _, out TMP_Text backTag, out _);
             backTag.gameObject.SetActive(false);
+
+            BuildAct6BeatSelect(itemH);
+            ShowActsList();
+        }
+
+        private RectTransform CreateColumn(string name, int rowCount, float itemH)
+        {
+            var column = new GameObject(name, typeof(RectTransform), typeof(VerticalLayoutGroup)).GetComponent<RectTransform>();
+            column.SetParent(transform, false);
+            column.anchorMin = column.anchorMax = new Vector2(0f, 0.5f);
+            column.pivot = new Vector2(0f, 0.5f);
+            column.anchoredPosition = new Vector2(theme.leftMargin, 0f);
+            column.sizeDelta = new Vector2(theme.itemWidth + 260f, theme.itemHeight + theme.subtitleHeight + itemH * rowCount + theme.spacing * 0.6f * (rowCount + 1));
+            var layout = column.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = theme.spacing * 0.6f;
+            layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            return column;
+        }
+
+        /// <summary>Submenu do Ato 6: permite começar do início ou pular direto para um trecho (ex.: Beat Vila).</summary>
+        private void BuildAct6BeatSelect(float itemH)
+        {
+            var beats = new (string label, Act6Beat beat)[]
+            {
+                ("Do Início — A Estrada", Act6Beat.Drive),
+                ("Condomínio — Residencial Mirante", Act6Beat.Condo),
+                ("Estação — Morro do Facho", Act6Beat.Station),
+                ("Vila — Vila Velha de São Bento", Act6Beat.Village),
+                ("Fuga — De Volta ao Carro", Act6Beat.Escape),
+            };
+
+            act6BeatsColumn = CreateColumn("Act6BeatsColumn", beats.Length + 1, itemH);
+            CreateStamp(act6BeatsColumn, "ATO 6");
+            CreateSubtitle(act6BeatsColumn, "A ESTRADA — <color=#{ink}>ESCOLHA O BEAT PARA INICIAR</color>");
+
+            for (int i = 0; i < beats.Length; i++)
+            {
+                Act6Beat beat = beats[i].beat;
+                Button b = CreateItem($"Act6Beat_{beat}", act6BeatsColumn, beats[i].label, itemH, () => ChooseAct6Beat(beat),
+                                      out _, out TMP_Text tag, out _, reserveTagSpace: false);
+                tag.gameObject.SetActive(false);
+                if (i == 0) act6FirstBeatButton = b;
+            }
+
+            CreateItem("Act6BeatsBack", act6BeatsColumn, backText, itemH, CloseAct6BeatSelect,
+                       out _, out TMP_Text bTag, out _, reserveTagSpace: false);
+            bTag.gameObject.SetActive(false);
+        }
+
+        private void ShowActsList()
+        {
+            if (actsColumn != null) actsColumn.gameObject.SetActive(true);
+            if (act6BeatsColumn != null) act6BeatsColumn.gameObject.SetActive(false);
+        }
+
+        private void OpenAct6BeatSelect()
+        {
+            if (actsColumn != null) actsColumn.gameObject.SetActive(false);
+            if (act6BeatsColumn != null) act6BeatsColumn.gameObject.SetActive(true);
+            if (act6FirstBeatButton != null && EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(act6FirstBeatButton.gameObject);
+        }
+
+        private void CloseAct6BeatSelect()
+        {
+            ShowActsList();
+            if (EventSystem.current == null) return;
+            foreach (var it in items)
+            {
+                if (it.act == GameAct.ActHighway && it.button.interactable)
+                {
+                    EventSystem.current.SetSelectedGameObject(it.button.gameObject);
+                    return;
+                }
+            }
+            if (backButton != null)
+                EventSystem.current.SetSelectedGameObject(backButton.gameObject);
         }
 
         private void Choose(GameAct act)
         {
             if (!SaveManager.IsActUnlocked(act))
                 return; // defesa: um clique não pode furar o cadeado
+            if (act == GameAct.ActHighway && act6BeatsColumn != null)
+            {
+                OpenAct6BeatSelect();
+                return;
+            }
             ActChosen?.Invoke(act);
         }
 
-        private void CreateStamp(Transform parent)
+        private void ChooseAct6Beat(Act6Beat beat)
         {
-            TextMeshProUGUI title = CreateText("Title", parent, titleText, theme.stampFont, theme.ink);
+            if (!SaveManager.IsActUnlocked(GameAct.ActHighway))
+                return;
+            if (ActBeatChosen != null)
+                ActBeatChosen.Invoke(GameAct.ActHighway, (int)beat);
+            else
+                ActChosen?.Invoke(GameAct.ActHighway);
+        }
+
+        private void CreateStamp(Transform parent, string textContent)
+        {
+            TextMeshProUGUI title = CreateText("Title", parent, textContent, theme.stampFont, theme.ink);
             title.enableAutoSizing = true;
             title.fontSizeMin = 8f;
             title.fontSizeMax = 200f;
@@ -172,9 +273,8 @@ namespace TheDelivery.UI
             fr.offsetMax = new Vector2(4f, 4f);
         }
 
-        private void CreateSubtitle(Transform parent)
+        private void CreateSubtitle(Transform parent, string text)
         {
-            string text = SaveManager.DevUnlockAll ? devSubtitleText : subtitleText;
             TextMeshProUGUI sub = CreateText("Subtitle", parent, text.Replace("{ink}", theme.inkHex), theme.typewriterFont, theme.faint);
             sub.fontSize = 17f;
             sub.characterSpacing = 2f;
@@ -185,7 +285,7 @@ namespace TheDelivery.UI
 
         /// <summary>Linha de formulário "[ ] TEXTO" + marca "BLOQUEADO" à direita (escondida se liberado).</summary>
         private Button CreateItem(string name, Transform parent, string label, float height, UnityEngine.Events.UnityAction onClick,
-                                  out TMP_Text box, out TMP_Text tag, out MenuItemStyle style)
+                                  out TMP_Text box, out TMP_Text tag, out MenuItemStyle style, bool reserveTagSpace = true)
         {
             var hitGo = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             hitGo.transform.SetParent(parent, false);
@@ -201,6 +301,7 @@ namespace TheDelivery.UI
             button.onClick.AddListener(onClick);
 
             float fontSize = 28f;
+            float rightPad = reserveTagSpace ? -200f : -12f;
             var boxText = CreateText("Box", hitGo.transform, "[ ]", theme.typewriterFont, theme.typewriter);
             boxText.fontSize = fontSize;
             boxText.alignment = TextAlignmentOptions.MidlineLeft;
@@ -221,7 +322,7 @@ namespace TheDelivery.UI
             lr.anchorMin = Vector2.zero;
             lr.anchorMax = Vector2.one;
             lr.offsetMin = new Vector2(theme.boxWidth + 6f, 0f);
-            lr.offsetMax = new Vector2(-200f, 0f);
+            lr.offsetMax = new Vector2(rightPad, 0f);
 
             var tagText = CreateText("Locked", hitGo.transform, lockedTag, theme.typewriterFont, theme.ink);
             tagText.fontSize = 18f;
@@ -245,7 +346,7 @@ namespace TheDelivery.UI
             ur.anchorMax = new Vector2(1f, 0f);
             ur.pivot = new Vector2(0f, 0.5f);
             ur.offsetMin = new Vector2(theme.boxWidth + 6f, 8f);
-            ur.offsetMax = new Vector2(-200f, 10f);
+            ur.offsetMax = new Vector2(rightPad, 10f);
             ur.localScale = new Vector3(0f, 1f, 1f);
 
             style = hitGo.AddComponent<MenuItemStyle>();

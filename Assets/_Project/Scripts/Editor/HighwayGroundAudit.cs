@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using TheDelivery.AI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -34,7 +35,7 @@ namespace TheDelivery.EditorTools
             var log = new StringBuilder();
             try
             {
-                int n = mode == "air" ? Air(scene, log) : Run(scene, fix, log);
+                int n = mode == "air" ? Air(scene, log) : mode == "hides" ? AuditHides(scene, log) : Run(scene, fix, log);
                 if (fix && n > 0) { EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene); log.AppendLine("cena salva"); }
             }
             finally { if (opened) EditorSceneManager.CloseScene(scene, true); File.WriteAllText("Temp/GroundAudit.txt", log.ToString()); }
@@ -50,8 +51,8 @@ namespace TheDelivery.EditorTools
             if (terrain == null) { log.AppendLine("sem terreno"); return 0; }
             var tcol = terrain.GetComponent<TerrainCollider>();
             float G(float x, float z) => terrain.SampleHeight(new Vector3(x, 0, z)) + terrain.transform.position.y;
-            // fora: o próprio terreno, céu/cidade, estrada, água, partículas, a torre, a câmera do jogador
-            string[] skipNames = { "LuzesDaCidade", "Rio", "ChaoDistante", "Estrada", "Road", "Player", "Torre", "TorreEscalavel", "Lua", "GalaoNoCarro", "CamioneteDoLenin", "PosteDeMadeira" };   // (veículos e postes ficam como o montador pôs)   // (o galão do carro vai com o carro: assentado no jogo)
+            // fora: o próprio terreno, céu/cidade, estrada, água, partículas, a torre, o carro, o Lenin e a câmera do jogador
+            string[] skipNames = { "LuzesDaCidade", "Rio", "ChaoDistante", "Estrada", "Road", "Player", "Torre", "TorreEscalavel", "Lua", "Carro", "Lenin", "LeninChainsaw", "GalaoNoCarro", "CamioneteDoLenin", "PosteDeMadeira", "Praca_Chao", "PocaDagua", "PocaEstacao", "PocaCondo", "BritaDoPortao", "AventalCondo", "Viela_Fundos" };   // (veículos, personagens, postes e malhas de chão ficam como o montador pôs)
             var targets = new Dictionary<Transform, Bounds>();
             foreach (var r in roots.SelectMany(g => g.GetComponentsInChildren<MeshRenderer>(false)))
             {
@@ -95,7 +96,7 @@ namespace TheDelivery.EditorTools
                         if (ob.max.y < b.min.y - 0.12f || ob.max.y > b.min.y + 0.3f || ob.min.y > b.min.y - 0.02f) continue;
                         if (ob.max.x < b.center.x - b.extents.x * 0.5f || ob.min.x > b.center.x + b.extents.x * 0.5f) continue;
                         if (ob.max.z < b.center.z - b.extents.z * 0.5f || ob.min.z > b.center.z + b.extents.z * 0.5f) continue;
-                        if (ob.size.y > 40f || ob.size.x > 10f || ob.size.z > 10f || ot.name.StartsWith("Rua_") || ot.name.StartsWith("Trilha") || ot.name == "ChaoSujo" || ot.name.StartsWith("Patio") || ot.name.StartsWith("Brita") || ot.name.StartsWith("Acesso") || ot.name.StartsWith("Beco")) continue;   // malhas de chão não seguram nada
+                        if (ob.size.y > 40f || ob.size.x > 10f || ob.size.z > 10f || ot.name.StartsWith("Rua_") || ot.name.StartsWith("Trilha") || ot.name == "ChaoSujo" || ot.name.StartsWith("Patio") || ot.name.StartsWith("Brita") || ot.name.StartsWith("Acesso") || ot.name.StartsWith("Beco") || ot.name.StartsWith("Praca_") || ot.name.StartsWith("Poca") || ot.name.StartsWith("Viela")) continue;   // malhas de chão não seguram nada
                         supported = true; break;
                     }
                 if (supported) continue;
@@ -150,6 +151,10 @@ namespace TheDelivery.EditorTools
             foreach (var site in sites)
                 foreach (var r in site.GetComponentsInChildren<MeshRenderer>(false))
                 {
+                    bool skipAir = false;
+                    for (var p = r.transform; p != null; p = p.parent)
+                        if (p.name == "Lenin" || p.name == "LeninChainsaw") { skipAir = true; break; }
+                    if (skipAir) continue;
                     var b = r.bounds; float g = G(b.center.x, b.center.z);
                     if (b.min.y - g < 0.3f || b.min.y - g > 6f || b.size.y > 4f) continue;
                     var e = new Bounds(b.center, b.size + Vector3.one * 0.16f);
@@ -159,6 +164,58 @@ namespace TheDelivery.EditorTools
                     n++; log.AppendLine($"NO AR {b.min.y - g:0.00} m  {Path(r.transform)}");
                 }
             log.AppendLine($"pendurados no ar: {n}");
+            return 0;
+        }
+
+        /// <summary>Auditoria de esconderijos (HideSpots): detecta qualquer malha que penetra no corpo do armário
+        /// ou bloqueia a zona de abertura das portas/entrada à frente dele.</summary>
+        private static int AuditHides(Scene scene, StringBuilder log)
+        {
+            Physics.SyncTransforms();
+            var roots = scene.GetRootGameObjects();
+            var spots = roots.SelectMany(g => g.GetComponentsInChildren<HideSpot>(true)).ToList();
+            var allR = roots.SelectMany(g => g.GetComponentsInChildren<MeshRenderer>(false)).Where(r => r.enabled).ToList();
+            int totalIssues = 0;
+            foreach (var spot in spots)
+            {
+                var w = spot.transform.parent != null ? spot.transform.parent : spot.transform;
+                var col = spot.GetComponent<BoxCollider>();
+                Vector3 sz = col != null ? new Vector3(col.size.x + 0.08f, col.size.y + 0.2f, col.size.z) : new Vector3(1.1f, 2.0f, 0.7f);
+                // volume do corpo do armário (encolhido 2 cm para não acusar encosto rente no piso/parede)
+                var bodyLocal = new Bounds(new Vector3(0f, sz.y * 0.5f, 0f), new Vector3(sz.x - 0.04f, sz.y - 0.04f, sz.z - 0.04f));
+                // zona frontal de abertura da porta e entrada da Clear (+Z local)
+                var frontLocal = new Bounds(new Vector3(0f, sz.y * 0.5f, sz.z * 0.5f + 0.42f), new Vector3(sz.x + 0.16f, sz.y - 0.12f, 0.80f));
+                var hits = new List<string>();
+                foreach (var mr in allR)
+                {
+                    if (mr.transform.IsChildOf(w)) continue;
+                    // filtro rápido em world space
+                    var wb = mr.bounds;
+                    if (Vector3.Distance(wb.center, w.position + Vector3.up * (sz.y * 0.5f)) > Mathf.Max(wb.extents.magnitude, 2f) + 3.5f) continue;
+                    // projeta os 8 cantos da malha para o espaço local do armário
+                    Vector3 min = Vector3.one * float.MaxValue, max = Vector3.one * float.MinValue;
+                    for (int ix = 0; ix < 2; ix++)
+                        for (int iy = 0; iy < 2; iy++)
+                            for (int iz = 0; iz < 2; iz++)
+                            {
+                                Vector3 c = new Vector3(ix == 0 ? wb.min.x : wb.max.x, iy == 0 ? wb.min.y : wb.max.y, iz == 0 ? wb.min.z : wb.max.z);
+                                Vector3 lc = w.InverseTransformPoint(c);
+                                min = Vector3.Min(min, lc); max = Vector3.Max(max, lc);
+                            }
+                    var lb = new Bounds((min + max) * 0.5f, max - min);
+                    bool clip = lb.Intersects(bodyLocal);
+                    bool front = lb.Intersects(frontLocal);
+                    if (!clip && !front) continue;
+                    // ignora malhas gigantes de chão/rua que não sobem acima da base
+                    if (lb.max.y < 0.03f) continue;
+                    string tag = clip && front ? "CLIP+FRONT" : clip ? "CLIP" : "FRONT";
+                    hits.Add($"  [{tag}] {Path(mr.transform)}  localY=[{lb.min.y:0.00}..{lb.max.y:0.00}] localX=[{lb.min.x:0.00}..{lb.max.x:0.00}] localZ=[{lb.min.z:0.00}..{lb.max.z:0.00}]");
+                }
+                log.AppendLine($"HIDE {Path(w)} (localPos={w.localPosition}, size={sz.x:0.00}x{sz.y:0.00}x{sz.z:0.00}): {hits.Count} conflitos");
+                foreach (var h in hits) log.AppendLine(h);
+                totalIssues += hits.Count;
+            }
+            log.AppendLine($"Total HideSpots: {spots.Count}, conflitos: {totalIssues}");
             return 0;
         }
 

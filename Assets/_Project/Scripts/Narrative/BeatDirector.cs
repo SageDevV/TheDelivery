@@ -100,7 +100,15 @@ namespace TheDelivery.Narrative
             {
                 resumeChecked = true;
                 if (SaveManager.TryConsumeResumeBeat(DirectorId, out int saved) && Enum.IsDefined(typeof(TBeat), saved))
+                {
                     beat = (TBeat)Enum.ToObject(typeof(TBeat), saved);
+                }
+                else if (TheDelivery.Core.GameManager.Instance != null)
+                {
+                    int requested = TheDelivery.Core.GameManager.Instance.ConsumePendingStartBeat();
+                    if (requested != 0 && Enum.IsDefined(typeof(TBeat), requested))
+                        beat = (TBeat)Enum.ToObject(typeof(TBeat), requested);
+                }
 
                 // Começo do ato pedido com None (ex.: startBeat deixado em None no Inspector e o
                 // ato aberto direto pela Seleção de Atos / Carregar): None não é beat e deixaria o

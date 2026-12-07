@@ -179,8 +179,10 @@ namespace TheDelivery.UI
             if (starting || actSelect == null)
                 return;
             actSelect.ActChosen -= OnActChosen;
+            actSelect.ActBeatChosen -= OnActBeatChosen;
             actSelect.BackRequested -= OnActSelectBack;
             actSelect.ActChosen += OnActChosen;
+            actSelect.ActBeatChosen += OnActBeatChosen;
             actSelect.BackRequested += OnActSelectBack;
 
             if (mainColumn != null) mainColumn.SetActive(false);
@@ -200,7 +202,10 @@ namespace TheDelivery.UI
         }
 
         /// <summary>Ato liberado escolhido: começa nele (estado de sessão novo) pelo GameManager.</summary>
-        private void OnActChosen(GameAct act)
+        private void OnActChosen(GameAct act) => OnActBeatChosen(act, 0);
+
+        /// <summary>Ato liberado escolhido com beat inicial opcional (ex.: Beat Vila do Ato 6).</summary>
+        private void OnActBeatChosen(GameAct act, int startBeat)
         {
             if (starting)
                 return;
@@ -213,7 +218,7 @@ namespace TheDelivery.UI
 
             starting = true;
             SetButtonsInteractable(false);
-            if (!GameManager.Instance.StartAtAct(act))
+            if (!GameManager.Instance.StartAtAct(act, startBeat))
             {
                 starting = false;
                 SetButtonsInteractable(true);
