@@ -934,10 +934,16 @@ namespace TheDelivery.Narrative
             yield return Act6Subtitles.FadeBlack(1f, 2.5f);
             if (playerController != null) playerController.CanMove = false;
             if (car != null) car.ScriptedInput = Vector2.zero;
-            yield return Act6Subtitles.Card("<size=70%>Próximo:</size>\nAto 7 — A Delegacia\n\n<size=60%>Continua...</size>", 3.5f);
-            if (GameManager.Instance != null) SaveManager.CompleteAct(GameAct.ActHighway);
-            ReleaseBeatRoutine();
-            if (GameManager.Instance != null) GameManager.Instance.ReturnToMainMenu();
+            if (GameManager.Instance != null)
+            {
+                SaveManager.CompleteAct(GameAct.ActHighway);
+                ReleaseBeatRoutine();
+                GameManager.Instance.GoToAct(GameAct.ActFinal, GameScene.Finale);
+            }
+            else
+            {
+                ReleaseBeatRoutine();
+            }
         }
 
         private void OnFuelCap(Act6Usable u)

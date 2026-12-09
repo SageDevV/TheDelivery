@@ -32,7 +32,7 @@ namespace TheDelivery.FX
         private float level, kick, nextRefresh;
 
         /// <summary>Atos em que o granulado acompanha o batimento.</summary>
-        public static bool IsGrainAct(GameAct act) => act == GameAct.Act4 || act == GameAct.ActEscape || act == GameAct.ActHighway;
+        public static bool IsGrainAct(GameAct act) => act == GameAct.Act4 || act == GameAct.ActEscape || act == GameAct.ActHighway || act == GameAct.ActFinal;
 
         /// <summary>Editor/testes: força o medo (0..1) ignorando ato e distância; negativo desliga.</summary>
         public static float DebugForce = -1f;

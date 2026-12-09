@@ -15,53 +15,83 @@ MonoBehaviour:
   entries:
   - id: nightmare.despertador
     act: 6
-    title: "Post-it da prova"
-    body: "Sexta, prova. S\u00e1bado, revisar com a Marina. Pus esse lembrete na porta de casa. Quem colou outro igual no elevador?"
+    title: Post-it da prova
+    body: "Sexta, prova. S\xE1bado, revisar com a Marina. Pus esse lembrete na porta
+      de casa. Quem colou outro igual no elevador?"
   - id: nightmare.cartaz
     act: 6
-    title: "Escrito na margem do cartaz"
-    body: "Levei uma c\u00f3pia para cada andar. Acabei de passar pelo terceiro de novo. Nesta foto ela est\u00e1 olhando para o outro lado."
+    title: Escrito na margem do cartaz
+    body: "Levei uma c\xF3pia para cada andar. Acabei de passar pelo terceiro de
+      novo. Nesta foto ela est\xE1 olhando para o outro lado."
   - id: cafeteria.caderno
     act: 1
-    title: "Caderno da Clear"
-    body: "S\u00e1bado, mesa do fundo. Marina desenha a \u00e1rvore, eu sigo as chamadas. Se der duas respostas diferentes, a gente confere no verso do recibo. Da \u00faltima vez o gar\u00e7om levou a resposta junto com as x\u00edcaras."
+    title: Caderno da Clear
+    body: "S\xE1bado, mesa do fundo. Marina desenha a \xE1rvore, eu sigo as chamadas.
+      Se der duas respostas diferentes, a gente confere no verso do recibo. Da \xFAltima
+      vez o gar\xE7om levou a resposta junto com as x\xEDcaras."
   - id: cafeteria.jornal
     act: 1
-    title: "Di\u00e1rio do Porto"
-    body: "Helena M. ainda n\u00e3o voltou para o Porto Sereno. Na banca, a irm\u00e3 pediu que guardassem um exemplar de hoje. Foi ela quem escolheu a foto. Disse que nos documentos Helena nunca sa\u00eda sorrindo."
+    title: "Di\xE1rio do Porto"
+    body: "Helena M. ainda n\xE3o voltou para o Porto Sereno. Na banca, a irm\xE3
+      pediu que guardassem um exemplar de hoje. Foi ela quem escolheu a foto. Disse
+      que nos documentos Helena nunca sa\xEDa sorrindo."
   - id: road.banca
     act: 5
-    title: "Bilhete do jornaleiro"
-    body: "Separei os jornais que voc\u00ea pediu. Os de cima molharam quando puxei o toldo. As fotos secas est\u00e3o no pacote de baixo. Pode levar tudo. Amanh\u00e3 a gente acerta."
+    title: Bilhete do jornaleiro
+    body: "Separei os jornais que voc\xEA pediu. Os de cima molharam quando puxei
+      o toldo. As fotos secas est\xE3o no pacote de baixo. Pode levar tudo. Amanh\xE3
+      a gente acerta."
   - id: road.cartaz
     act: 5
-    title: "No cartaz da Rua das Mar\u00e9s"
-    body: "Helena pegava o \u00faltimo \u00f4nibus comigo. Na quinta desci duas paradas antes por causa da chuva. J\u00e1 contei isso tr\u00eas vezes e s\u00f3 agora lembrei do guarda-chuva dela debaixo do meu banco. Deixei na portaria."
+    title: "No cartaz da Rua das Mar\xE9s"
+    body: "Helena pegava o \xFAltimo \xF4nibus comigo. Na quinta desci duas paradas
+      antes por causa da chuva. J\xE1 contei isso tr\xEAs vezes e s\xF3 agora lembrei
+      do guarda-chuva dela debaixo do meu banco. Deixei na portaria."
   - id: reception.recado405
     act: 2
-    title: "Recado do 405"
-    body: "Jorge, obrigada por guardar o guarda-chuva. \u00c9 o dela. Tem um ponto de linha verde no punho, onde eu costurei a al\u00e7a. Pode deixar atr\u00e1s do balc\u00e3o at\u00e9 eu passar. \u2014 L\u00facia"
+    title: Recado do 405
+    body: "Jorge, obrigada por guardar o guarda-chuva. \xC9 o dela. Tem um ponto
+      de linha verde no punho, onde eu costurei a al\xE7a. Pode deixar atr\xE1s do
+      balc\xE3o at\xE9 eu passar. \u2014 L\xFAcia"
   - id: reception.ocorrencias
     act: 2
-    title: "Livro de visitas"
-    body: "24/11. 19h40, entrega para o 503. 20h05, Marta, 201. Na \u00faltima linha s\u00f3 coube \u201cJ.\u201d e o come\u00e7o da hora, \u201c23:\u201d. A ponta da caneta furou a folha. A marca atravessou at\u00e9 a p\u00e1gina de amanh\u00e3."
+    title: Livro de visitas
+    body: "24/11. 19h40, entrega para o 503. 20h05, Marta, 201. Na \xFAltima linha
+      s\xF3 coube \u201CJ.\u201D e o come\xE7o da hora, \u201C23:\u201D. A ponta
+      da caneta furou a folha. A marca atravessou at\xE9 a p\xE1gina de amanh\xE3."
   - id: apartment.lista
     act: 3
-    title: "Lista de s\u00e1bado"
-    body: "Caf\u00e9, p\u00e3o, pilhas para o r\u00e1dio. Comprar s\u00f3 depois da prova. Marina ainda me deve um almo\u00e7o. Se eu pedir pelo aplicativo outra vez, ela vai dizer que estou pagando para comer na minha pr\u00f3pria mesa."
+    title: "Lista de s\xE1bado"
+    body: "Caf\xE9, p\xE3o, pilhas para o r\xE1dio. Comprar s\xF3 depois da prova.
+      Marina ainda me deve um almo\xE7o. Se eu pedir pelo aplicativo outra vez, ela
+      vai dizer que estou pagando para comer na minha pr\xF3pria mesa."
   - id: apartment.recadomarina
     act: 3
-    title: "Para quando chover"
-    body: "Clear, se o \u00f4nibus atrasar, me liga do fixo quando chegar. A janela do meu quarto d\u00e1 para o ponto e eu sempre acabo olhando para ver se voc\u00ea desceu. O n\u00famero continua o mesmo. \u2014 Marina"
+    title: Para quando chover
+    body: "Clear, se o \xF4nibus atrasar, me liga do fixo quando chegar. A janela
+      do meu quarto d\xE1 para o ponto e eu sempre acabo olhando para ver se voc\xEA
+      desceu. O n\xFAmero continua o mesmo. \u2014 Marina"
   - id: apartment.canhoto
     act: 4
-    title: "Via do entregador"
-    body: "PORTO SERENO \u00b7 302. No campo de quem recebeu, o papel ficou em branco. Logo abaixo, a mesma letra mi\u00fada ocupa duas linhas. \u201cA campainha se ouve da cozinha. Do quarto, s\u00f3 quando a casa est\u00e1 quieta.\u201d"
+    title: Via do entregador
+    body: "PORTO SERENO \xB7 302. No campo de quem recebeu, o papel ficou em branco.
+      Logo abaixo, a mesma letra mi\xFAda ocupa duas linhas. \u201CA campainha se
+      ouve da cozinha. Do quarto, s\xF3 quando a casa est\xE1 quieta.\u201D"
   - id: escape.maquinas
     act: 7
-    title: "Livro de m\u00e1quinas"
-    body: "Turno da noite. A \u00e1gua j\u00e1 cobre o primeiro degrau do por\u00e3o. Risquei o n\u00edvel no batente antes de subir. Se a marca sumir at\u00e9 a troca de turno, tragam as botas altas. As minhas ficaram l\u00e1 embaixo."
+    title: "Livro de m\xE1quinas"
+    body: "Turno da noite. A \xE1gua j\xE1 cobre o primeiro degrau do por\xE3o. Risquei
+      o n\xEDvel no batente antes de subir. Se a marca sumir at\xE9 a troca de turno,
+      tragam as botas altas. As minhas ficaram l\xE1 embaixo."
   - id: escape.marco
     act: 7
-    title: "Mar\u00e7o, no alojamento"
-    body: "Tinha um c\u00edrculo em volta da sexta. Ia descer no Porto, cortar o cabelo e buscar minha menina na escola. Quando a \u00e1gua chegou aos arm\u00e1rios, passei o c\u00edrculo para a sexta seguinte. O papel rasgou bem em cima do dia."
+    title: "Mar\xE7o, no alojamento"
+    body: "Tinha um c\xEDrculo em volta da sexta. Ia descer no Porto, cortar o cabelo
+      e buscar minha menina na escola. Quando a \xE1gua chegou aos arm\xE1rios, passei
+      o c\xEDrculo para a sexta seguinte. O papel rasgou bem em cima do dia."
+  - id: act7.pedido0413
+    act: 9
+    title: "Comprovante \u2014 Lote 04"
+    body: "PEDIDO N\xBA 0413 \u2014 ENTREGA FINAL\nVE\xCDCULO: KTR-0958 \xB7 DESTINO:
+      4\xBA DP\nC\xD3DIGO DO PORT\xC3O NORTE: 0413\n\nH\xE1 manchas frescas de sangue
+      na margem do papel.\n\u201CN\xC3O ABRA PARA ESTRANHOS.\u201D"

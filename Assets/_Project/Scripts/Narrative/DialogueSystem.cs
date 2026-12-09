@@ -94,14 +94,34 @@ namespace TheDelivery.Narrative
 
             if (runner != null)
                 StopCoroutine(runner);
-            runner = StartCoroutine(RunDialogue(dialogue));
+            runner = StartCoroutine(RunDialogue(dialogue.Lines));
+        }
+
+        /// <summary>Mesma exibição do <see cref="Show(DialogueData)"/>, para falas montadas por código
+        /// (cutscenes que intercalam falas com eventos). Aguarde <see cref="IsShowing"/> ficar false.</summary>
+        public void ShowLines(params DialogueData.Line[] lines)
+        {
+            if (lines == null || lines.Length == 0)
+                return;
+            if (ThoughtSystem.Instance != null)
+                ThoughtSystem.Instance.Interrupt();
+            if (runner != null)
+                StopCoroutine(runner);
+            runner = StartCoroutine(RunDialogue(lines));
+        }
+
+        /// <summary>Corta a fala atual (fade rápido). Usado quando um evento interrompe quem está falando.</summary>
+        public void CutOff()
+        {
+            if (runner != null) { StopCoroutine(runner); runner = null; }
+            if (subtitleGroup != null) StartCoroutine(Fade(subtitleGroup, 0f, 0.12f));
         }
 
         // --- Loop de exibição ---------------------------------------------
 
-        private IEnumerator RunDialogue(DialogueData dialogue)
+        private IEnumerator RunDialogue(DialogueData.Line[] lines)
         {
-            foreach (var line in dialogue.Lines)
+            foreach (var line in lines)
             {
                 // Monta "Nome: fala" (ou só a fala se sem nome).
                 string display = string.IsNullOrEmpty(line.speaker)

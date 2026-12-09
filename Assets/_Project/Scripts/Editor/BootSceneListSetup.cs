@@ -42,7 +42,8 @@ namespace TheDelivery.EditorTools
             GameScene.Reception,   // Act2
             GameScene.Apartment,   // Act3 e Act4
             GameScene.Escape,      // ActEscape
-            GameScene.Highway      // ActHighway (Ato 6)
+            GameScene.Highway,     // ActHighway (Ato 6)
+            GameScene.Finale       // ActFinal (Ato 7)
         };
 
         /// <summary>Sem janela (scripts de montagem não podem travar o editor num diálogo).</summary>

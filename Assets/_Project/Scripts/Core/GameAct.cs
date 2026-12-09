@@ -21,6 +21,7 @@ namespace TheDelivery.Core
         Act3 = 3,         // o apartamento: a escalada
         Act4 = 4,         // o apartamento: a caçada
         ActEscape = 7,    // a fuga, depois do sequestro
-        ActHighway = 8    // Ato 6: a estrada — o carro, a pane e a travessia a pé até a cidade
+        ActHighway = 8,   // Ato 6: a estrada — o carro, a pane e a travessia a pé até a cidade
+        ActFinal = 9      // Ato 7 (Ato Final): direção noturna, colisão na esquina, despertar e carro em chamas
     }
 }

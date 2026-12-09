@@ -43,6 +43,8 @@ namespace TheDelivery.Act5
         private float bob;
         /// <summary>0 = o celular caído na mão junto ao chão (ela deitada); 1 = erguido na posição de sempre.</summary>
         public float Raise { get; set; } = 1f;
+        /// <summary>Ato 7 (revólver na mão direita): espelha a pose do celular para a mão esquerda.</summary>
+        public bool LeftHand { get; set; }
         private static readonly Vector3 LowPosition = new Vector3(0.22f, -0.42f, 0.30f);
         private static readonly Vector3 LowEuler = new Vector3(55f, -25f, 30f);
         private Quaternion beamRot;
@@ -269,9 +271,11 @@ namespace TheDelivery.Act5
             float amp = moving ? 0.008f : 0.002f;
             float r = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Raise));
             float ins = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Inspect));
-            Vector3 target = Vector3.Lerp(Vector3.Lerp(LowPosition, holdPosition, r), InspectPosition, ins) + new Vector3(Mathf.Sin(bob) * amp, Mathf.Abs(Mathf.Cos(bob)) * amp, 0f) * r * (1f - ins);
+            Vector3 hp = holdPosition, he = holdEuler;
+            if (LeftHand) { hp = new Vector3(-0.17f, -0.17f, 0.36f); he = new Vector3(-12f, 10f, -4f); }
+            Vector3 target = Vector3.Lerp(Vector3.Lerp(LowPosition, hp, r), InspectPosition, ins) + new Vector3(Mathf.Sin(bob) * amp, Mathf.Abs(Mathf.Cos(bob)) * amp, 0f) * r * (1f - ins);
             root.localPosition = Vector3.Lerp(root.localPosition, target, 1f - Mathf.Exp(-12f * Time.deltaTime));
-            root.localRotation = Quaternion.Slerp(root.localRotation, Quaternion.Slerp(Quaternion.Slerp(Quaternion.Euler(LowEuler), Quaternion.Euler(holdEuler), r), Quaternion.Euler(InspectEuler), ins), 1f - Mathf.Exp(-12f * Time.deltaTime));
+            root.localRotation = Quaternion.Slerp(root.localRotation, Quaternion.Slerp(Quaternion.Slerp(Quaternion.Euler(LowEuler), Quaternion.Euler(he), r), Quaternion.Euler(InspectEuler), ins), 1f - Mathf.Exp(-12f * Time.deltaTime));
             // o feixe segue o olhar com um leve atraso (a mão não é uma câmera)
             beamRot = Quaternion.Slerp(beamRot, cam.rotation, 1f - Mathf.Exp(-lag * Time.deltaTime));
             beamPivot.position = root.TransformPoint(new Vector3(0f, phoneLength * 0.45f, 0.01f));

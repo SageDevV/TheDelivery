@@ -169,3 +169,6 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+
+# Malha juntada do preenchimento urbano do Ato 7 (~1 GB em YAML): fora do limite de 100 MB do GitHub
+Assets/_Project/Meshes/Act7/Act7Infill.asset lfs

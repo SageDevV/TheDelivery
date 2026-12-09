@@ -50,6 +50,8 @@ namespace TheDelivery.UI
         private RectTransform actsColumn;
         private RectTransform act6BeatsColumn;
         private Button act6FirstBeatButton;
+        private RectTransform act7BeatsColumn;
+        private Button act7FirstBeatButton;
         private Button backButton;
         private MenuTheme theme;
         private bool built;
@@ -101,6 +103,8 @@ namespace TheDelivery.UI
 
             if (act6BeatsColumn != null && act6BeatsColumn.gameObject.activeSelf)
                 CloseAct6BeatSelect();
+            else if (act7BeatsColumn != null && act7BeatsColumn.gameObject.activeSelf)
+                CloseAct7BeatSelect();
             else
                 BackRequested?.Invoke();
         }
@@ -139,6 +143,7 @@ namespace TheDelivery.UI
             backTag.gameObject.SetActive(false);
 
             BuildAct6BeatSelect(itemH);
+            BuildAct7BeatSelect(itemH);
             ShowActsList();
         }
 
@@ -190,16 +195,51 @@ namespace TheDelivery.UI
             bTag.gameObject.SetActive(false);
         }
 
+        /// <summary>Submenu do Ato 7: permite iniciar na direção noturna ou pular direto para o impacto, despertar ou zonas da periferia até a delegacia.</summary>
+        private void BuildAct7BeatSelect(float itemH)
+        {
+            var beats = new (string label, Act7Beat beat)[]
+            {
+                ("Do Início — Direção Noturna", Act7Beat.NightDriveCutscene),
+                ("O Impacto — Emboscada na Esquina", Act7Beat.SideImpact),
+                ("Despertar — Carro em Chamas", Act7Beat.PostCrashWake),
+                ("Pós-Colisão — Interseção", Act7Beat.AftermathHook),
+                ("Zona 1 — Viela Alagada", Act7Beat.SlumAlleyPower),
+                ("Zona 2 — Cortiço e Bar", Act7Beat.SlumCourtyardStalk),
+                ("Zona 3 — Depósito / Portão 0413", Act7Beat.ScrapyardGateEscape),
+                ("Chegada — Delegacia (4º DP)", Act7Beat.PrecinctArrival),
+            };
+
+            act7BeatsColumn = CreateColumn("Act7BeatsColumn", beats.Length + 1, itemH);
+            CreateStamp(act7BeatsColumn, "ATO 7");
+            CreateSubtitle(act7BeatsColumn, "O IMPACTO — <color=#{ink}>ESCOLHA O BEAT PARA INICIAR</color>");
+
+            for (int i = 0; i < beats.Length; i++)
+            {
+                Act7Beat beat = beats[i].beat;
+                Button b = CreateItem($"Act7Beat_{beat}", act7BeatsColumn, beats[i].label, itemH, () => ChooseAct7Beat(beat),
+                                      out _, out TMP_Text tag, out _, reserveTagSpace: false);
+                tag.gameObject.SetActive(false);
+                if (i == 0) act7FirstBeatButton = b;
+            }
+
+            CreateItem("Act7BeatsBack", act7BeatsColumn, backText, itemH, CloseAct7BeatSelect,
+                       out _, out TMP_Text bTag, out _, reserveTagSpace: false);
+            bTag.gameObject.SetActive(false);
+        }
+
         private void ShowActsList()
         {
             if (actsColumn != null) actsColumn.gameObject.SetActive(true);
             if (act6BeatsColumn != null) act6BeatsColumn.gameObject.SetActive(false);
+            if (act7BeatsColumn != null) act7BeatsColumn.gameObject.SetActive(false);
         }
 
         private void OpenAct6BeatSelect()
         {
             if (actsColumn != null) actsColumn.gameObject.SetActive(false);
             if (act6BeatsColumn != null) act6BeatsColumn.gameObject.SetActive(true);
+            if (act7BeatsColumn != null) act7BeatsColumn.gameObject.SetActive(false);
             if (act6FirstBeatButton != null && EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(act6FirstBeatButton.gameObject);
         }
@@ -207,10 +247,30 @@ namespace TheDelivery.UI
         private void CloseAct6BeatSelect()
         {
             ShowActsList();
+            FocusActButton(GameAct.ActHighway);
+        }
+
+        private void OpenAct7BeatSelect()
+        {
+            if (actsColumn != null) actsColumn.gameObject.SetActive(false);
+            if (act6BeatsColumn != null) act6BeatsColumn.gameObject.SetActive(false);
+            if (act7BeatsColumn != null) act7BeatsColumn.gameObject.SetActive(true);
+            if (act7FirstBeatButton != null && EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(act7FirstBeatButton.gameObject);
+        }
+
+        private void CloseAct7BeatSelect()
+        {
+            ShowActsList();
+            FocusActButton(GameAct.ActFinal);
+        }
+
+        private void FocusActButton(GameAct act)
+        {
             if (EventSystem.current == null) return;
             foreach (var it in items)
             {
-                if (it.act == GameAct.ActHighway && it.button.interactable)
+                if (it.act == act && it.button.interactable)
                 {
                     EventSystem.current.SetSelectedGameObject(it.button.gameObject);
                     return;
@@ -229,6 +289,11 @@ namespace TheDelivery.UI
                 OpenAct6BeatSelect();
                 return;
             }
+            if (act == GameAct.ActFinal && act7BeatsColumn != null)
+            {
+                OpenAct7BeatSelect();
+                return;
+            }
             ActChosen?.Invoke(act);
         }
 
@@ -240,6 +305,16 @@ namespace TheDelivery.UI
                 ActBeatChosen.Invoke(GameAct.ActHighway, (int)beat);
             else
                 ActChosen?.Invoke(GameAct.ActHighway);
+        }
+
+        private void ChooseAct7Beat(Act7Beat beat)
+        {
+            if (!SaveManager.IsActUnlocked(GameAct.ActFinal))
+                return;
+            if (ActBeatChosen != null)
+                ActBeatChosen.Invoke(GameAct.ActFinal, (int)beat);
+            else
+                ActChosen?.Invoke(GameAct.ActFinal);
         }
 
         private void CreateStamp(Transform parent, string textContent)

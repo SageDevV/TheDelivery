@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 994c00bf646980c48b69cae92731b231, type: 3}
+  m_Name: Item_FusivelIndustrial
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Items.ItemData
+  displayName: "Fus\xEDvel Industrial"
+  description: "Fus\xEDvel de cartucho 60A \u2014 restaura a energia do port\xE3o
+    el\xE9trico do dep\xF3sito."
+  icon: {fileID: 0}
+  heldPrefab: {fileID: 0}

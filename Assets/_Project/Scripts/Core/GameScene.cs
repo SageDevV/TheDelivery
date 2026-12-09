@@ -21,7 +21,8 @@ namespace TheDelivery.Core
         Apartment = 3, // Act3 e Act4
         Escape = 6,    // ActEscape
         MainMenu = 7,  // tela de início: a Boot abre aqui; "Novo Jogo" segue para o Nightmare
-        Highway = 8    // ActHighway (Ato 6: a estrada costeira, o condomínio, a vila e a estação)
+        Highway = 8,   // ActHighway (Ato 6: a estrada costeira, o condomínio, a vila e a estação)
+        Finale = 9     // ActFinal (Ato 7: rua noturna urbana, colisão na esquina e despertar pós-impacto)
     }
 
     /// <summary>

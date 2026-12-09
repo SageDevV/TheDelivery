@@ -152,6 +152,51 @@ namespace TheDelivery.AI
             patrolRoutine = StartCoroutine(PatrolLoop());
         }
 
+        /// <summary>
+        /// Substitui a rota de patrulha em runtime (ex.: transição do Lenin entre zonas no Ato 7)
+        /// e reinicia do ponto mais próximo ou do índice 0.
+        /// </summary>
+        public void SetPatrolPoints(Transform[] points, float newPatrolSpeed = -1f, bool restartFromStart = true)
+        {
+            bool wasPatrolling = IsPatrolling;
+            if (wasPatrolling)
+                PausePatrol();
+
+            patrolPoints = points;
+            if (newPatrolSpeed > 0f)
+                patrolSpeed = newPatrolSpeed;
+
+            if (patrolPoints != null && patrolPoints.Length > 0)
+            {
+                if (restartFromStart)
+                {
+                    CurrentPatrolIndex = 0;
+                }
+                else
+                {
+                    int best = 0;
+                    float bestSq = float.MaxValue;
+                    for (int i = 0; i < patrolPoints.Length; i++)
+                    {
+                        if (patrolPoints[i] == null) continue;
+                        float sq = (patrolPoints[i].position - transform.position).sqrMagnitude;
+                        if (sq < bestSq) { bestSq = sq; best = i; }
+                    }
+                    CurrentPatrolIndex = best;
+                }
+            }
+            else
+            {
+                CurrentPatrolIndex = 0;
+            }
+
+            if (agent != null && agent.isOnNavMesh && newPatrolSpeed > 0f)
+                agent.speed = patrolSpeed;
+
+            if (wasPatrolling && patrolPoints != null && patrolPoints.Length > 0)
+                ResumePatrol();
+        }
+
         private void OnDrawGizmos()
         {
             if (!showDebugGizmos || patrolPoints == null || patrolPoints.Length == 0)

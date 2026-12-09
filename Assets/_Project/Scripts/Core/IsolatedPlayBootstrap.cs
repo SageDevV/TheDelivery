@@ -83,6 +83,7 @@ namespace TheDelivery.Core
                 GameAct.Act2 => "Act2Director",
                 GameAct.Act3 => "Act3Director",
                 GameAct.Act4 => "Act4Director",
+                GameAct.ActFinal => "Act7Director",
                 _ => null,
             };
             if (type == null) return false;
