@@ -39,6 +39,11 @@ namespace TheDelivery.EditorTools
         private const string CopFbx = CopDir + "/PrecinctCop.fbx";
         private const string CopAnimFbx = CopDir + "/PrecinctCop_Anims.fbx";
         private const string CopController = "Assets/_Project/Animation/Controllers/PrecinctCop.controller";
+        // 2026-12-12: o agente da sala do Delegado (Meshy, de pé) — aparece depois da decapitação, atira e morre
+        private const string Cop2Dir = "Assets/_Project/Models/Act7/PrecinctCop2";
+        private const string Cop2Fbx = Cop2Dir + "/PrecinctCop2.fbx";
+        private const string Cop2AnimFbx = Cop2Dir + "/PrecinctCop2_Anims.fbx";
+        private const string Cop2Controller = "Assets/_Project/Animation/Controllers/PrecinctCop2.controller";
         private const string Photo = "Assets/_Project/Materials/Highway/Photo";
 
         private static Material wallUpper, wallBand, ceilingMat, floorMat, tubeMat, emergencyMat, lintelMat;
@@ -110,6 +115,14 @@ namespace TheDelivery.EditorTools
             copRoot.SetPositionAndRotation(new Vector3(50f, F, 419.30f), Quaternion.Euler(0f, 180f, 0f));
             copAnim = BuildCop(copRoot, log);
             if (copAnim != null) copHead = copAnim.GetBoneTransform(HumanBodyBones.Head);
+
+            // ---- agente da sala do Delegado (2026-12-12): escondido até a cutscene; sem colisor (o corpo não trava a caçada)
+            var cop2Root = Act7SceneSetup.Group(props, "AgenteDelegado");
+            cop2Root.SetPositionAndRotation(new Vector3(58.7f, F, 417.0f), Quaternion.Euler(0f, -90f, 0f));
+            var cop2Anim = BuildCop2(cop2Root, log);
+            var cop2Gun = Act7BakedKit.PlaceLocal(cop2Root, "PI_Revolver", Vector3.zero, Quaternion.identity, 1f, collider: false, batchStatic: false, customName: "RevolverAgente");
+            if (cop2Gun != null) cop2Gun.SetActive(false);
+            cop2Root.gameObject.SetActive(false);
 
             // ---- revólver na prateleira do armário de armas do arsenal
             var gunPoint = Act7SceneSetup.Group(points, "Revolver_Pickup");
@@ -243,7 +256,24 @@ namespace TheDelivery.EditorTools
             aso.FindProperty("clearBreath").objectReferenceValue = C("HidingPanting.wav");
             SetArr(aso.FindProperty("bloodDrips"), Cs("ShipDripWater_01.wav", "ShipDripWater_02.wav"));
             aso.FindProperty("dustMat").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Highway/HwySmokeParticle.mat");
+            // segundo policial: tiros, a bala na criatura, zumbido, a queda dele; o Lenin corre (clipe da caçada) e leva o tranco
+            aso.FindProperty("cop2Root").objectReferenceValue = cop2Root;
+            aso.FindProperty("cop2Animator").objectReferenceValue = cop2Anim;
+            aso.FindProperty("cop2Gun").objectReferenceValue = cop2Gun;
+            aso.FindProperty("revolverShot").objectReferenceValue = C("Act7/Act7_Precinct_RevolverShot.mp3");
+            aso.FindProperty("revolverHandling").objectReferenceValue = C("Act7/Act7_Precinct_RevolverHandling.mp3");
+            aso.FindProperty("creatureHit").objectReferenceValue = C("Act7/Act7_Precinct_CreatureHit.mp3");
+            aso.FindProperty("tinnitus").objectReferenceValue = C("Act7/Act7_Tinnitus_EarRing.mp3");
+            aso.FindProperty("bodyFall").objectReferenceValue = C("Act4BodyFall.wav");
+            aso.FindProperty("flashlightClick").objectReferenceValue = C("LightSwitchClick_02.wav");
+            SetArr(aso.FindProperty("cop2Radio"), Cs("Act7/Act7_Precinct_RadioBurst_02.wav", "Act7/Act7_Precinct_RadioBurst_03.wav"));
+            leninClips.TryGetValue("LeninHit", out var lhit);
+            aso.FindProperty("leninHit").objectReferenceValue = lhit;
+            var run = AssetDatabase.LoadAllAssetsAtPath("Assets/_Project/Animation/Running.fbx").OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+            if (run == null) log.AppendLine("  ! clipe ausente: Running.fbx");
+            aso.FindProperty("leninRun").objectReferenceValue = run;
             aso.ApplyModifiedPropertiesWithoutUndo();
+            log.AppendLine($"[Delegacia interior] agente do Delegado: corpo {(cop2Anim != null ? "OK" : "AUSENTE")}, revólver {(cop2Gun != null ? "OK" : "AUSENTE")}, corrida {(run != null ? run.name : "-")}, tranco {(lhit != null ? lhit.name : "-")}");
 
             var scape = root.gameObject.AddComponent<Act7PrecinctSoundscape>();
             var sso = new SerializedObject(scape);
@@ -701,6 +731,7 @@ namespace TheDelivery.EditorTools
                 ("CorredorO", new Vector3(36.5f, 3.0f, 422f), 90f),
                 ("CorredorL", new Vector3(63.5f, 3.0f, 422f), -90f),
                 ("Arquivo", new Vector3(47.7f, 3.0f, 423.1f), 0f),
+                ("Delegado", new Vector3(55.85f, 3.0f, 417.0f), -90f),   // 2026-12-12: sobre a porta do Delegado (o agente sai por ela)
             })
             {
                 var g = Act7SceneSetup.Group(lights, "Emergencia_" + n);
@@ -983,6 +1014,141 @@ namespace TheDelivery.EditorTools
                 if (hh > 0.05f) body.transform.localScale *= 1.66f / hh;   // 1,78 m em pé
             }
             return anim;
+        }
+
+        private static Animator BuildCop2(Transform root, StringBuilder log)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Cop2Fbx);
+            if (prefab == null) { log.AppendLine("[Delegacia interior] agente: FBX ausente"); return null; }
+            EnsureCop2Import(log);
+            var ctrl = EnsureCop2Controller(log);
+            var body = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.gameObject.scene);
+            body.name = "AgenteBody";
+            body.transform.SetParent(root, false);
+            body.transform.localPosition = Vector3.zero; body.transform.localRotation = Quaternion.identity; body.transform.localScale = Vector3.one;
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(Cop2Dir + "/PrecinctCop2.mat");
+            foreach (var r in body.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name.ToLowerInvariant().Contains("icosphere")) { r.gameObject.SetActive(false); continue; }
+                r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.On;
+                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;   // cai de costas para fora dos bounds
+            }
+            foreach (var c in body.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            var anim = body.GetComponent<Animator>() ?? body.AddComponent<Animator>();
+            anim.runtimeAnimatorController = ctrl;
+            anim.avatar = AssetDatabase.LoadAllAssetsAtPath(Cop2Fbx).OfType<Avatar>().FirstOrDefault();
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            anim.Rebind();
+            var head = anim.GetBoneTransform(HumanBodyBones.Head);
+            if (head != null)
+            {
+                float hh = head.position.y - root.position.y;
+                if (hh > 0.05f) body.transform.localScale *= 1.53f / hh;   // ~1,78 m em pé
+                log.AppendLine($"[Delegacia interior] agente: cabeça a {hh:0.00} m no FBX → escala {body.transform.localScale.x:0.000}");
+            }
+            return anim;
+        }
+
+        private static void EnsureCop2Import(StringBuilder log)
+        {
+            var imp = (ModelImporter)AssetImporter.GetAtPath(Cop2Fbx);
+            if (imp.animationType != ModelImporterAnimationType.Human || imp.materialImportMode != ModelImporterMaterialImportMode.None || imp.importAnimation)
+            {
+                imp.animationType = ModelImporterAnimationType.Human;
+                imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                imp.importAnimation = false;
+                imp.materialImportMode = ModelImporterMaterialImportMode.None;
+                imp.SaveAndReimport();
+            }
+            foreach (var (name, normal, srgb) in new[] { ("base_color", false, true), ("normal", true, false), ("MetallicSmoothness", false, false) })
+            {
+                string p = $"{Cop2Dir}/PrecinctCop2_{name}.png";
+                if (!(AssetImporter.GetAtPath(p) is TextureImporter ti)) continue;
+                bool ch = false;
+                if (normal && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; ch = true; }
+                if (!normal && ti.sRGBTexture != srgb) { ti.sRGBTexture = srgb; ch = true; }
+                if (ti.anisoLevel != 4) { ti.anisoLevel = 4; ch = true; }
+                if (ch) ti.SaveAndReimport();
+            }
+            string matPath = Cop2Dir + "/PrecinctCop2.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null) { mat = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(mat, matPath); }
+            mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{Cop2Dir}/PrecinctCop2_base_color.png"));
+            mat.SetColor("_BaseColor", new Color(0.92f, 0.90f, 0.88f));
+            mat.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{Cop2Dir}/PrecinctCop2_normal.png"));
+            mat.SetFloat("_BumpScale", 1.0f); mat.EnableKeyword("_NORMALMAP");
+            mat.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{Cop2Dir}/PrecinctCop2_MetallicSmoothness.png"));
+            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+            mat.SetFloat("_Smoothness", 0.55f);
+            EditorUtility.SetDirty(mat);
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(Cop2Fbx).OfType<Avatar>().FirstOrDefault();
+            log.AppendLine($"[Delegacia interior] agente: avatar {(avatar != null && avatar.isValid && avatar.isHuman ? "humanoide OK" : "INVÁLIDO")}");
+        }
+
+        /// <summary>Clipes do FBX da Meshy (ações 156, 236, 233, 183) → Cop2Dodge, Cop2Draw (espelhado: saca com a direita,
+        /// do lado do coldre), Cop2AimBack (anda para trás atirando, no lugar: o script move a raiz), Cop2Fall.</summary>
+        private static Dictionary<string, AnimationClip> EnsureCop2Clips(StringBuilder log)
+        {
+            var result = new Dictionary<string, AnimationClip>();
+            var imp = AssetImporter.GetAtPath(Cop2AnimFbx) as ModelImporter;
+            if (imp == null) { log.AppendLine("[Delegacia interior] agente: FBX de animações ausente"); return result; }
+            var srcAvatar = AssetDatabase.LoadAllAssetsAtPath(Cop2Fbx).OfType<Avatar>().FirstOrDefault();
+            bool changed = false;
+            if (imp.animationType != ModelImporterAnimationType.Human) { imp.animationType = ModelImporterAnimationType.Human; changed = true; }
+            if (srcAvatar != null && (imp.avatarSetup != ModelImporterAvatarSetup.CopyFromOther || imp.sourceAvatar != srcAvatar))
+            { imp.avatarSetup = ModelImporterAvatarSetup.CopyFromOther; imp.sourceAvatar = srcAvatar; changed = true; }
+            if (imp.materialImportMode != ModelImporterMaterialImportMode.None) { imp.materialImportMode = ModelImporterMaterialImportMode.None; changed = true; }
+            if (!imp.importAnimation) { imp.importAnimation = true; changed = true; }
+            if (changed) imp.SaveAndReimport();
+
+            var defs = imp.defaultClipAnimations;
+            // (take, nome, loop, espelhado, deslocamento XZ no corpo)
+            var want = new[] { ("Stand_Dodge", "Cop2Dodge", false, false, true), ("Draw_and_Shoot", "Cop2Draw", false, true, true),
+                               ("Walk_Backward", "Cop2AimBack", true, false, false), ("Fall_Backward", "Cop2Fall", false, false, true) };
+            var outClips = new List<ModelImporterClipAnimation>();
+            foreach (var (take, name, loop, mirror, bakeXZ) in want)
+            {
+                var src = defs.FirstOrDefault(d => d.takeName.Contains(take) || d.name.Contains(take));
+                if (src == null) continue;
+                src.name = name;
+                src.loopTime = loop;
+                src.mirror = mirror;
+                src.lockRootRotation = true; src.keepOriginalOrientation = true;
+                src.lockRootHeightY = true; src.keepOriginalPositionY = true;
+                src.lockRootPositionXZ = bakeXZ; src.keepOriginalPositionXZ = true;
+                outClips.Add(src);
+            }
+            var cur = imp.clipAnimations;
+            bool differs = cur.Length != outClips.Count ||
+                           cur.Zip(outClips, (a, b) => a.name != b.name || a.takeName != b.takeName || a.loopTime != b.loopTime ||
+                                                       a.mirror != b.mirror || a.lockRootPositionXZ != b.lockRootPositionXZ).Any(x => x);
+            if (differs) { imp.clipAnimations = outClips.ToArray(); imp.SaveAndReimport(); }
+            foreach (var c in AssetDatabase.LoadAllAssetsAtPath(Cop2AnimFbx).OfType<AnimationClip>().Where(a => !a.name.StartsWith("__preview__")))
+                result[c.name] = c;
+            log.AppendLine($"[Delegacia interior] agente: clipes {string.Join(", ", result.Select(kv => $"{kv.Key} {kv.Value.length:0.0}s"))} | takes: {string.Join(" / ", defs.Select(d => d.takeName))}");
+            return result;
+        }
+
+        private static RuntimeAnimatorController EnsureCop2Controller(StringBuilder log)
+        {
+            var clips = EnsureCop2Clips(log);
+            var walk = AssetDatabase.LoadAllAssetsAtPath("Assets/_Project/Animation/Walking.fbx").OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+            if (walk == null) log.AppendLine("  ! clipe ausente: Walking.fbx");
+            Directory.CreateDirectory(Path.GetDirectoryName(Cop2Controller));
+            AssetDatabase.DeleteAsset(Cop2Controller);
+            var ac = AnimatorController.CreateAnimatorControllerAtPath(Cop2Controller);
+            var sm = ac.layers[0].stateMachine;
+            foreach (var (state, clip, speed) in new[] { ("Walk", "", 1.25f), ("Dodge", "Cop2Dodge", 1f), ("Draw", "Cop2Draw", 1f), ("AimBack", "Cop2AimBack", 1f), ("Fall", "Cop2Fall", 1f) })
+            {
+                var s = sm.AddState(state);
+                if (state == "Walk") s.motion = walk;
+                else if (clips.TryGetValue(clip, out var c)) s.motion = c;
+                s.speed = speed;
+                if (state == "Walk") sm.defaultState = s;
+            }
+            EditorUtility.SetDirty(ac);
+            return ac;
         }
 
         private static void EnsureCopImport(StringBuilder log)

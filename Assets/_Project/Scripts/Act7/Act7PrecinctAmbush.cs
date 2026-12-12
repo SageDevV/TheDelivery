@@ -64,6 +64,20 @@ namespace TheDelivery.Act7
         [SerializeField] private Material bloodPoolMat;
         [SerializeField] private Material stumpMat;
 
+        [Header("Segundo policial (2026-12-12): sai da sala do Delegado, saca, atira e morre")]
+        [SerializeField] private Transform cop2Root;
+        [SerializeField] private Animator cop2Animator;
+        [SerializeField] private GameObject cop2Gun;
+        [SerializeField] private AudioClip revolverShot;
+        [SerializeField] private AudioClip revolverHandling;
+        [SerializeField] private AudioClip creatureHit;
+        [SerializeField] private AudioClip tinnitus;
+        [SerializeField] private AudioClip bodyFall;
+        [SerializeField] private AudioClip flashlightClick;
+        [SerializeField] private AudioClip[] cop2Radio;
+        [SerializeField] private AnimationClip leninHit;
+        [SerializeField] private AnimationClip leninRun;
+
         public bool Playing { get; private set; }
         /// <summary>A cutscene devolveu o andar para a Clear fechar a porta de aço (o policial pediu).</summary>
         public bool WaitingForDoor { get; private set; }
@@ -299,6 +313,9 @@ namespace TheDelivery.Act7
             if (muffledScream != null) foleySrc.PlayOneShot(muffledScream, 0.6f);
             yield return Hold(0.6f, LeninHead);
 
+            // 9) o agente da sala do Delegado aparece na porta da direita, saca, atira — e morre (2026-12-12)
+            yield return SecondCop(lenin, la, talkPos + Vector3.back * back);
+
             // devolve o controle olhando para ele
             StartCoroutine(RevealDrone(false, 4f));
             if (stalker != null) stalker.SetCutsceneSilence(false);
@@ -311,6 +328,356 @@ namespace TheDelivery.Act7
             pc.SyncCameraState(pitch, pc.StandEyeHeight);
             pc.CanMove = true;
             Playing = false;
+        }
+
+        // ------------------------------------------------------------------ 9) o segundo policial (2026-12-12)
+
+        private PlayableGraph g2;
+        private AnimationMixerPlayable mix2;
+        private AnimationClipPlayable hitP2, slashP2;
+        private AnimatorControllerPlayable ctrlP2;
+        private readonly float[] lw = new float[4], lwT = new float[4];
+        private float lwFade = 0.2f;
+        private Light muzzleLight;
+        private Transform muzzleFx;
+        private Act7HeldGun held;
+        private const int LIdle = 0, LHit = 1, LRun = 2, LSlash = 3;
+
+        private static float YawTo(Vector3 from, Vector3 to) => Mathf.Atan2(to.x - from.x, to.z - from.z) * Mathf.Rad2Deg;
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+        private static AudioClip Pick(AudioClip[] a) => a != null && a.Length > 0 ? a[Random.Range(0, a.Length)] : null;
+
+        private void LeninTo(int idx, float fade)
+        {
+            for (int i = 0; i < lwT.Length; i++) lwT[i] = i == idx ? 1f : 0f;
+            lwFade = Mathf.Max(0.01f, fade);
+        }
+
+        private void TickLenin()
+        {
+            if (!mix2.IsValid()) return;
+            float sum = 0f;
+            for (int i = 0; i < lw.Length; i++) { lw[i] = Mathf.MoveTowards(lw[i], lwT[i], Time.deltaTime / lwFade); sum += lw[i]; }
+            for (int i = 0; i < lw.Length; i++) mix2.SetInputWeight(i, sum > 0.0001f ? lw[i] / sum : (i == LIdle ? 1f : 0f));
+        }
+
+        private void LeninSteps(bool on) { if (ctrlP2.IsValid()) ctrlP2.SetFloat("Speed", on ? 0.6f : 0f); }
+
+        /// <summary>Depois da decapitação: o agente da sala do Delegado (a porta da direita) sai com a lanterna de peito,
+        /// vê o corpo sem cabeça e o Lenin, se apavora, saca o revólver e recua para a porta atirando. As balas sacodem a
+        /// criatura mas não a param: ela atravessa o saguão e o abate. Silêncio, zumbido no ouvido — e ela se vira para a Clear.
+        /// Só legendas (sem vozes).</summary>
+        private IEnumerator SecondCop(Transform lenin, Animator la, Vector3 clearFrom)
+        {
+            if (cop2Root == null || cop2Animator == null || lenin == null) yield break;
+            var dlg = DialogueSystem.Instance;
+            float F = interior.CopRoot.position.y;
+            Vector3 start = new Vector3(58.7f, F, 417.0f), stop = new Vector3(55.35f, F, 417.0f);
+            // a Clear recua na diagonal, para longe da criatura: dali os dois cabem no quadro
+            Vector3 clearTo = new Vector3(47.6f, clearFrom.y, 415.7f);
+
+            cop2Root.SetPositionAndRotation(start, Quaternion.Euler(0f, -90f, 0f));
+            cop2Root.gameObject.SetActive(true);
+            if (cop2Gun != null) cop2Gun.SetActive(false);
+            cop2Animator.speed = 1f;
+            cop2Animator.Play("Walk", 0, 0.2f);
+            held = cop2Root.GetComponent<Act7HeldGun>();
+            if (held == null) held = cop2Root.gameObject.AddComponent<Act7HeldGun>();
+            held.Setup(cop2Animator, cop2Gun != null ? cop2Gun.transform : null);
+
+            // grafo do Lenin: 0 controlador (parado/passos), 1 tranco da bala, 2 corrida, 3 golpe
+            if (la != null && la.runtimeAnimatorController != null)
+            {
+                g2 = PlayableGraph.Create("LeninAgente");
+                g2.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+                var o = AnimationPlayableOutput.Create(g2, "LeninAgente", la);
+                mix2 = AnimationMixerPlayable.Create(g2, 4);
+                ctrlP2 = AnimatorControllerPlayable.Create(g2, la.runtimeAnimatorController);
+                g2.Connect(ctrlP2, 0, mix2, LIdle);
+                Playable P(AnimationClip c) => c != null ? (Playable)AnimationClipPlayable.Create(g2, c) : AnimatorControllerPlayable.Create(g2, la.runtimeAnimatorController);
+                var hp = P(leninHit); var rp = P(leninRun); var sp = P(leninSlash);
+                g2.Connect(hp, 0, mix2, LHit); g2.Connect(rp, 0, mix2, LRun); g2.Connect(sp, 0, mix2, LSlash);
+                if (leninHit != null) hitP2 = (AnimationClipPlayable)hp;
+                if (leninSlash != null) slashP2 = (AnimationClipPlayable)sp;
+                for (int i = 0; i < 4; i++) { lw[i] = lwT[i] = i == LIdle ? 1f : 0f; mix2.SetInputWeight(i, lw[i]); }
+                o.SetSourcePlayable(mix2);
+                g2.Play();
+            }
+
+            Transform c2Head = cop2Animator.GetBoneTransform(HumanBodyBones.Head);
+            Transform c2Hips = cop2Animator.GetBoneTransform(HumanBodyBones.Hips);
+            Transform c2Chest = cop2Animator.GetBoneTransform(HumanBodyBones.Chest) ?? cop2Animator.GetBoneTransform(HumanBodyBones.Spine);
+            Vector3 C2Head() => c2Head != null ? c2Head.position : cop2Root.position + Vector3.up * 1.62f;
+            Vector3 C2Body() => c2Hips != null ? c2Hips.position : cop2Root.position + Vector3.up * 0.9f;
+            Vector3 LHead() => lenin.position + Vector3.up * 1.55f;
+            Vector3 LChest() => lenin.position + Vector3.up * 1.22f;
+            Vector3 Doorway() => new Vector3(56f, F + 1.5f, 417f);
+            // enquadra os dois na altura do peito (com a cabeça no centro sobrava teto)
+            Vector3 Both(float k) => Vector3.Lerp(lenin.position + Vector3.up * 1.3f, C2Head() + Vector3.down * 0.3f, k);
+
+            // A) passos apressados na sala do Delegado, o clique da lanterna, o rádio dele — o facho entra antes dele
+            Sfx(flashlightClick, start + Vector3.up * 1.3f, 0.5f, 0f, 1f, 1f, 1.5f, 16f);
+            StartCoroutine(After(0.3f, () => Sfx(Pick(cop2Radio), C2Head() + Vector3.down * 0.2f, 0.5f, 0f, 1f, 1f, 1.5f, 18f)));
+            StartCoroutine(After(0.25f, () => dlg?.ShowLines(L("Agente", "Moura?! Que gritaria foi essa?"))));
+            const float walkV = 1.55f;
+            float walkT = Vector3.Distance(start, stop) / walkV;
+            float yawScene = YawTo(stop, interior.CopRoot.position);
+            float stepIn = 0.12f;
+            tension = 0.85f;
+            for (float t = 0f; t < walkT; t += Time.deltaTime)
+            {
+                cop2Root.position = Vector3.MoveTowards(start, stop, walkV * t);
+                float turn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(walkT - 0.9f, walkT, t));
+                cop2Root.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(-90f, yawScene, turn), 0f);
+                if ((stepIn -= Time.deltaTime) <= 0f)
+                {
+                    stepIn = 0.4f;
+                    Sfx(Pick(outsideSteps), cop2Root.position + Vector3.up * 0.05f, 0.5f, 0f, Random.Range(0.95f, 1.06f), 1f, 1.5f, 18f);
+                }
+                MoveBody(Vector3.Lerp(clearFrom, clearTo, Mathf.SmoothStep(0f, 1f, t / walkT)));
+                TickLenin();
+                Vector3 look = t < 0.35f ? LHead()
+                    : t < 1.25f ? Vector3.Lerp(LHead(), Doorway(), Mathf.SmoothStep(0f, 1f, (t - 0.35f) / 0.9f))
+                    : Vector3.Lerp(Doorway(), Both(0.62f), Mathf.SmoothStep(0f, 1f, (t - 1.25f) / 0.7f));
+                Apply(look, 7f);
+                yield return null;
+            }
+            cop2Root.position = stop;
+            MoveBody(clearTo);
+
+            // B) ele trava — o facho no corpo sem cabeça, na criatura — e recua num tranco; o Lenin se vira para ele
+            CrossFade(cop2Animator, "Dodge", 0.12f);
+            dlg?.ShowLines(L("Agente", "Moura...? ...Meu Deus. MEU DEUS!"));
+            StartCoroutine(Breath(0.42f, 0.6f));
+            float ly0 = lenin.eulerAngles.y, ly1 = YawTo(lenin.position, stop);
+            for (float t = 0f; t < 1.45f; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 1.25f, t));
+                LeninSteps(k > 0.02f && k < 0.98f);
+                lenin.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(ly0, ly1, k), 0f);
+                TickLenin();
+                Apply(Both(Mathf.Lerp(0.62f, 0.5f, t / 1.45f)), 6f);
+                yield return null;
+            }
+            LeninSteps(false);
+
+            // C) "tenta sacar": a mão no coldre, o revólver sai, o cão engatilha
+            CrossFade(cop2Animator, "Draw", 0.18f);
+            dlg?.ShowLines(L("Agente", "PARADO! PARADO, PORRA!"));
+            var hs = Sfx(revolverHandling, C2Body(), 0.95f, 0f, 1.05f, 1f, 1.5f, 16f);
+            if (hs != null) hs.time = Mathf.Min(0.38f, revolverHandling.length * 0.5f);
+            bool shown = false;
+            for (float t = 0f; t < 0.95f; t += Time.deltaTime)
+            {
+                if (!shown && t >= 0.3f) { shown = true; if (cop2Gun != null) cop2Gun.SetActive(true); }
+                cop2Root.rotation = Quaternion.RotateTowards(cop2Root.rotation, Quaternion.Euler(0f, YawTo(cop2Root.position, lenin.position), 0f), 160f * Time.deltaTime);
+                TickLenin();
+                Apply(Both(0.52f), 6f);
+                yield return null;
+            }
+            if (cop2Gun != null) cop2Gun.SetActive(true);
+
+            // D) recua para a porta atirando: cada bala sacode a criatura, nenhuma a para — ela atravessa o saguão
+            CrossFade(cop2Animator, "AimBack", 0.25f);
+            cop2Animator.speed = 0.65f;
+            const float backV = 0.81f * 0.65f;   // passo do take (0,81 m/s) na velocidade reduzida
+            float[] shotT = { 0.32f, 0.86f, 1.42f, 1.95f, 2.5f };   // 5 tiros aqui + 1 no golpe = o tambor inteiro
+            int fired = 0; bool charging = false; float runV = 0f; int wp = 0;
+            Vector3[] path = { new Vector3(52.45f, F, 419.55f), new Vector3(54.1f, F, 417.3f) };
+            tension = 1f;
+            for (float t = 0f; t < 6f; t += Time.deltaTime)
+            {
+                held.AimWeight = Mathf.Clamp01(t / 0.3f);
+                held.AimTarget = LChest();
+                if (cop2Root.position.x < 56.75f) cop2Root.position += Vector3.right * backV * Time.deltaTime;
+                cop2Root.rotation = Quaternion.RotateTowards(cop2Root.rotation, Quaternion.Euler(0f, YawTo(cop2Root.position, lenin.position), 0f), 220f * Time.deltaTime);
+
+                if (fired < shotT.Length && t >= shotT[fired])
+                {
+                    Vector3 hitPt = LChest() + Random.insideUnitSphere * 0.12f;
+                    Vector3 dir = (hitPt - held.Muzzle).normalized;
+                    Fire(held.Muzzle, dir, fired == 0);
+                    Sfx(creatureHit, hitPt, charging ? 0.4f : 0.52f, 9000f, Random.Range(0.9f, 1.06f), 1f, 2f, 24f);
+                    HitBurst(hitPt, dir);
+                    Vector3 push = Flat(dir).normalized;
+                    if (!charging)
+                    {
+                        LeninTo(LHit, 0.06f);
+                        if (hitP2.IsValid()) { hitP2.SetTime(fired == 0 ? 0.0 : 0.12); hitP2.Play(); }
+                        lenin.position += push * 0.08f;
+                    }
+                    else { lenin.position += push * 0.14f; runV *= 0.4f; }
+                    fired++;
+                }
+                if (!charging && t >= 1.18f) { charging = true; LeninTo(LRun, 0.22f); }
+                if (charging)
+                {
+                    runV = Mathf.MoveTowards(runV, 4.1f, 11f * Time.deltaTime);
+                    Vector3 target = wp < path.Length ? path[wp] : cop2Root.position + Vector3.left * 1.0f;
+                    Vector3 d = Flat(target - lenin.position);
+                    if (d.sqrMagnitude > 0.0004f) lenin.rotation = Quaternion.RotateTowards(lenin.rotation, Quaternion.LookRotation(d), 520f * Time.deltaTime);
+                    lenin.position = Vector3.MoveTowards(lenin.position, new Vector3(target.x, lenin.position.y, target.z), runV * Time.deltaTime);
+                    if (wp < path.Length && d.magnitude < 0.3f) wp++;
+                    if (wp >= path.Length && Vector3.Distance(Flat(lenin.position), Flat(cop2Root.position)) < 1.2f) break;
+                }
+                TickLenin();
+                Apply(charging ? Both(0.48f) : Both(fired <= 1 ? 0.55f : 0.45f), 6f);
+                yield return null;
+            }
+
+            // E) o golpe na porta; o dedo dele ainda aperta o gatilho uma última vez, para o alto
+            LeninTo(LSlash, 0.1f);
+            const float slashFrom = 0.18f;
+            if (slashP2.IsValid()) { slashP2.SetTime(slashFrom); slashP2.Play(); }
+            float sLen = leninSlash != null ? leninSlash.length : 1.5f;
+            float impactT = Mathf.Max(0.08f, sLen * slashImpact01 - slashFrom);
+            Vector3 l0 = lenin.position;
+            bool struck = false, reflex = false;
+            for (float t = 0f; t < sLen - slashFrom + 0.5f; t += Time.deltaTime)
+            {
+                Vector3 toCop = Flat(cop2Root.position - l0);
+                if (toCop.sqrMagnitude < 0.0001f) toCop = Vector3.right;
+                toCop.Normalize();
+                if (!struck)
+                {
+                    Vector3 hitPos = cop2Root.position - toCop * 0.62f; hitPos.y = l0.y;
+                    lenin.position = Vector3.Lerp(l0, hitPos, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / impactT)));
+                    held.AimTarget = LChest();
+                }
+                lenin.rotation = Quaternion.RotateTowards(lenin.rotation, Quaternion.LookRotation(toCop), 360f * Time.deltaTime);
+                if (!struck && t >= impactT) { struck = true; held.AimWeight = 0f; StrikeCop2(c2Chest, toCop); }
+                if (struck && !reflex && t >= impactT + 0.12f) { reflex = true; Fire(held.Muzzle, held.Barrel, false); }
+                if (t >= sLen - slashFrom - 0.1f) LeninTo(LIdle, 0.5f);
+                TickLenin();
+                Apply(struck ? Vector3.Lerp(Both(0.55f), C2Body(), Mathf.Clamp01((t - impactT) / 0.8f) * 0.5f) : Both(0.55f), 5f);
+                yield return null;
+            }
+
+            // F) silêncio — o zumbido, o facho do morto no teto; ela se vira para a Clear
+            float fy0 = lenin.eulerAngles.y, fy1 = YawTo(lenin.position, pc.transform.position);
+            for (float t = 0f; t < 3.4f; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.6f, 3.0f, t));
+                LeninSteps(k > 0.02f && k < 0.98f);
+                lenin.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(fy0, fy1, k), 0f);
+                TickLenin();
+                Apply(Vector3.Lerp(Vector3.Lerp(LHead(), C2Body(), 0.4f), LHead(), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.2f, 2.6f, t))), 4f);
+                yield return null;
+            }
+            LeninSteps(false);
+            if (g2.IsValid()) g2.Destroy();
+            tension = 0.6f;
+        }
+
+        private void Fire(Vector3 muzzle, Vector3 dir, bool first)
+        {
+            Sfx(revolverShot, muzzle, 0.62f, 0f, Random.Range(0.96f, 1.04f), 0.7f, 3f, 45f);
+            StartCoroutine(MuzzleFlash(muzzle, dir));
+            shakeAmp = Mathf.Max(shakeAmp, 0.024f);
+            if (first) StartCoroutine(Tinnitus());
+        }
+
+        private void StrikeCop2(Transform chest, Vector3 dir)
+        {
+            Vector3 c = chest != null ? chest.position : cop2Root.position + Vector3.up * 1.3f;
+            Sfx(decapitation, c, 1f, 0f, 0.94f, 1f, 2f, 28f);
+            shakeAmp = Mathf.Max(shakeAmp, 0.045f);
+            cop2Animator.speed = 1.15f;
+            CrossFade(cop2Animator, "Fall", 0.1f);
+            if (chest != null) SpawnBlood(chest, Vector3.up * 0.1f, 2.4f, 200f, 1.3f, dir + Vector3.up * 0.6f);
+            StartCoroutine(Breath(0.55f, 0.4f));
+            StartCoroutine(Cop2Down(dir));
+        }
+
+        private IEnumerator Cop2Down(Vector3 dir)
+        {
+            yield return new WaitForSeconds(2.25f);
+            Transform hips = cop2Animator.GetBoneTransform(HumanBodyBones.Hips);
+            Vector3 p = hips != null ? hips.position : cop2Root.position + dir * 1.1f;
+            Sfx(bodyFall, p, 1f, 0f, 0.95f, 1f, 2f, 24f);
+            shakeAmp = Mathf.Max(shakeAmp, 0.012f);
+            Pool(new Vector3(p.x, interior.CopRoot.position.y + 0.013f, p.z), 1.15f, 3.5f);
+        }
+
+        private IEnumerator MuzzleFlash(Vector3 pos, Vector3 dir)
+        {
+            if (muzzleLight == null)
+            {
+                var go = new GameObject("ClaraoAgente");
+                go.transform.SetParent(transform, false);
+                muzzleLight = go.AddComponent<Light>();
+                muzzleLight.type = LightType.Point; muzzleLight.color = new Color(1f, 0.78f, 0.45f);
+                muzzleLight.range = 9f; muzzleLight.shadows = LightShadows.None; muzzleLight.enabled = false;
+                var fx = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(fx.GetComponent<Collider>());
+                fx.name = "Chama";
+                fx.transform.SetParent(go.transform, false);
+                var sh = Shader.Find("Universal Render Pipeline/Unlit");
+                if (sh != null) { var m = new Material(sh); m.SetColor("_BaseColor", new Color(1f, 0.86f, 0.55f)); fx.GetComponent<Renderer>().sharedMaterial = m; }
+                fx.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                fx.SetActive(false);
+                muzzleFx = fx.transform;
+            }
+            if (dir.sqrMagnitude < 0.0001f) dir = Vector3.forward;
+            muzzleLight.transform.position = pos;
+            muzzleFx.SetPositionAndRotation(pos + dir * 0.07f, Quaternion.LookRotation(dir) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+            muzzleFx.localScale = new Vector3(0.06f, 0.06f, 0.17f) * Random.Range(0.85f, 1.2f);
+            muzzleLight.enabled = true; muzzleFx.gameObject.SetActive(true);
+            for (float t = 0f; t < 0.075f; t += Time.deltaTime)
+            {
+                muzzleLight.intensity = (1f - t / 0.075f) * 10f;
+                if (t > 0.035f) muzzleFx.gameObject.SetActive(false);
+                yield return null;
+            }
+            muzzleLight.enabled = false; muzzleFx.gameObject.SetActive(false);
+        }
+
+        /// <summary>Zumbido no ouvido depois do primeiro tiro na sala fechada (take ElevenLabs; o anel começa aos ~2,7 s).</summary>
+        private IEnumerator Tinnitus()
+        {
+            if (tinnitus == null) yield break;
+            var go = new GameObject("ZumbidoOuvido");
+            go.transform.SetParent(transform, false);
+            var s = go.AddComponent<AudioSource>();
+            s.clip = tinnitus; s.playOnAwake = false; s.spatialBlend = 0f; s.volume = 0f; s.priority = 50;
+            s.Play();
+            s.time = Mathf.Min(2.4f, tinnitus.length * 0.3f);
+            float total = Mathf.Min(8f, tinnitus.length - s.time - 0.1f);
+            for (float t = 0f; t < total && s != null; t += Time.deltaTime)
+            {
+                float k = t < 0.12f ? t / 0.12f : Mathf.Exp(-Mathf.Max(0f, t - 1.6f) / 2.4f);
+                s.volume = 0.36f * k;
+                yield return null;
+            }
+            if (go != null) Destroy(go);
+        }
+
+        /// <summary>A bala entrando na criatura: um jorro curto de sangue escuro, quase preto.</summary>
+        private void HitBurst(Vector3 pos, Vector3 dir)
+        {
+            var go = new GameObject("TiroNaCriatura");
+            go.transform.SetParent(transform, false);
+            go.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(Vector3.Lerp(dir, Vector3.up, 0.25f)));
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.duration = 0.1f; main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 3.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.04f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.22f, 0.03f, 0.02f), new Color(0.55f, 0.12f, 0.04f));
+            main.gravityModifier = 1.2f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 80;
+            var em = ps.emission; em.rateOverTime = 0f;
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)34) });
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 28f; sh.radius = 0.02f;
+            var col = ps.collision; col.enabled = true; col.type = ParticleSystemCollisionType.World; col.bounce = 0.02f; col.lifetimeLoss = 0.7f; col.dampen = 0.9f;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            if (bloodParticleMat != null) r.sharedMaterial = bloodParticleMat;
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.04f; r.lengthScale = 1.4f;
+            ps.Play();
+            Destroy(go, 1.6f);
         }
 
         // ------------------------------------------------------------------ "fecha essa porta aí"
@@ -501,12 +868,12 @@ namespace TheDelivery.Act7
             return m;
         }
 
-        private void SpawnBlood(Transform parent, Vector3 localOffset, float speed, float rate, float duration)
+        private void SpawnBlood(Transform parent, Vector3 localOffset, float speed, float rate, float duration, Vector3? dir = null)
         {
             var go = new GameObject("Sangue");
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localOffset;
-            go.transform.rotation = Quaternion.LookRotation(Vector3.up + Vector3.back * 0.35f);
+            go.transform.rotation = Quaternion.LookRotation(dir ?? (Vector3.up + Vector3.back * 0.35f));
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
@@ -853,5 +1220,84 @@ namespace TheDelivery.Act7
     {
         public Transform Target;
         private void LateUpdate() { if (Target != null) Target.localScale = Vector3.zero; }
+    }
+
+    /// <summary>O revólver do agente segue a mão direita (aponta pelo antebraço ou, mirando, para o alvo) e a lanterna de
+    /// peito acompanha o tronco — caído de costas, o facho fica no teto. Sem filho de osso: o corpo tem escala própria.</summary>
+    public sealed class Act7HeldGun : MonoBehaviour
+    {
+        public float AimWeight;
+        public Vector3 AimTarget;
+        public Vector3 Muzzle { get; private set; }
+        public Vector3 Barrel { get; private set; } = Vector3.forward;
+        private Transform gun, hand, fore, lArm, rArm, hips, neck;
+        private Light beam, bounce;
+        private float barrelEnd = 0.12f;
+
+        public void Setup(Animator a, Transform gunT)
+        {
+            gun = gunT;
+            hand = a.GetBoneTransform(HumanBodyBones.RightHand);
+            fore = a.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            lArm = a.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            rArm = a.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            hips = a.GetBoneTransform(HumanBodyBones.Hips);
+            neck = a.GetBoneTransform(HumanBodyBones.Neck) ?? a.GetBoneTransform(HumanBodyBones.Head);
+            if (gun != null)
+            {
+                var mf = gun.GetComponentInChildren<MeshFilter>(true);
+                if (mf != null && mf.sharedMesh != null) barrelEnd = mf.sharedMesh.bounds.max.z;
+            }
+            Muzzle = hand != null ? hand.position : transform.position + Vector3.up * 1.2f;
+            if (beam != null) return;
+            var go = new GameObject("LanternaPeito");
+            go.transform.SetParent(transform, false);
+            beam = go.AddComponent<Light>();
+            beam.type = LightType.Spot; beam.color = new Color(1f, 0.95f, 0.86f);
+            beam.intensity = 12f; beam.range = 18f; beam.spotAngle = 56f; beam.innerSpotAngle = 26f;
+            beam.shadows = LightShadows.Soft; beam.shadowStrength = 0.9f; beam.shadowNearPlane = 0.1f;
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(body.GetComponent<Collider>());
+            body.name = "Lanterna";
+            body.transform.SetParent(go.transform, false);
+            body.transform.localPosition = new Vector3(0f, 0f, -0.04f);
+            body.transform.localScale = new Vector3(0.045f, 0.045f, 0.07f);
+            var sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (sh != null) { var m = new Material(sh); m.SetColor("_BaseColor", new Color(0.92f, 0.9f, 0.82f)); body.GetComponent<Renderer>().sharedMaterial = m; }
+            body.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // o que o facho devolve do chão/parede na frente dele: sem isso ele some atrás da própria lanterna
+            var bo = new GameObject("RebateLanterna");
+            bo.transform.SetParent(transform, false);
+            bounce = bo.AddComponent<Light>();
+            bounce.type = LightType.Point; bounce.color = new Color(1f, 0.93f, 0.84f);
+            bounce.intensity = 0.45f; bounce.range = 2.4f; bounce.shadows = LightShadows.None;
+        }
+
+        private void LateUpdate()
+        {
+            if (gun != null && gun.gameObject.activeInHierarchy && hand != null && fore != null)
+            {
+                Vector3 arm = (hand.position - fore.position).normalized;
+                Vector3 grip = hand.position + arm * 0.07f;
+                Vector3 dir = AimWeight > 0.001f ? Vector3.Slerp(arm, (AimTarget - grip).normalized, AimWeight) : arm;
+                Vector3 up = Vector3.ProjectOnPlane(Vector3.up, dir);
+                if (up.sqrMagnitude < 0.0004f) up = Vector3.ProjectOnPlane(transform.forward, dir);
+                var rot = Quaternion.LookRotation(dir, up.normalized);
+                // origem do modelo no centro do tambor; o cabo fica ~5 cm abaixo e ~4,5 cm atrás
+                gun.SetPositionAndRotation(grip + rot * new Vector3(0f, 0.05f, 0.045f), rot);
+                Barrel = dir;
+                Muzzle = gun.position + rot * new Vector3(0f, 0.022f, barrelEnd + 0.02f);
+            }
+            if (beam != null && lArm != null && rArm != null && hips != null && neck != null)
+            {
+                Vector3 right = rArm.position - lArm.position, up = (neck.position - hips.position).normalized;
+                Vector3 fwd = Vector3.Cross(right, up);
+                fwd = fwd.sqrMagnitude > 0.0001f ? fwd.normalized : transform.forward;
+                Vector3 p = (lArm.position + rArm.position) * 0.5f - up * 0.16f + fwd * 0.15f - right.normalized * 0.07f;
+                Vector3 aim = (fwd - up * 0.06f).normalized;
+                beam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(aim, up));
+                if (bounce != null) bounce.transform.position = p + aim * 0.75f;
+            }
+        }
     }
 }
