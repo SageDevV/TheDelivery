@@ -95,6 +95,9 @@ namespace TheDelivery.FX
 
         public bool IsRaining { get; private set; }
 
+        /// <summary>Fonte do loop de chuva gravado (a Delegacia do Ato 7 põe um passa-baixa nela lá dentro).</summary>
+        public AudioSource ClipSource => clipSource;
+
         /// <summary>Multiplicador atual do ducking (1 = chuva cheia; duckLevel = abaixada).</summary>
         public float DuckFactor => duck;
 

@@ -31,7 +31,7 @@ namespace TheDelivery.Act7
         public void Toggle() => SetOn(!On, quiet: false);
 
         private Transform cam, root, flameRoot, outer, inner;
-        private Light flameLight, orientation, bodyFill;
+        private Light flameLight, orientation, bodyFill, regionLight;
         private PlayerController player;
         private PlayerInteraction interaction;
         private AudioSource sfx, loop;
@@ -39,6 +39,10 @@ namespace TheDelivery.Act7
         private Camera gameplayCamera;
         private bool lit, stowed, wasOn;
         private float ignitePending = -1f, bob, seed;
+        // 2026-12-11: quanto o espaço em volta é fechado (1 = aberto). A luz de região (feita para ler chão molhado a 3–5 m)
+        // estourava em espaço apertado (contêiner, banheiro): paredes a 1 m recebiam ~20x mais luz
+        private float openness = 1f, openTarget = 1f, openTimer;
+        private static readonly Vector3[] OpenDirs = BuildOpenDirs();
         private Material outerMat, innerMat;
 
         public static Act7Lighter Create(Camera camera, GameObject lighterTemplate, PlayerController pc, AudioClip ignite, AudioClip flameLoop, AudioClip off)
@@ -93,6 +97,15 @@ namespace TheDelivery.Act7
             flameLight.range = 5.0f; flameLight.intensity = 0f;
             flameLight.shadows = LightShadows.Soft; flameLight.shadowStrength = 0.85f; flameLight.shadowNearPlane = 0.12f;
             flameLight.renderMode = LightRenderMode.ForcePixel;
+
+            // 2026-12-10: "o isqueiro deve iluminar mais a região" — luz larga e suave (sem sombra) que abre o entorno:
+            // a chama sozinha só lia 1–2 m; esta alcança ~11 m e decai devagar, sem estourar o que está perto
+            var rg = new GameObject("LuzRegiao");
+            rg.transform.SetParent(flameRoot, false);
+            regionLight = rg.AddComponent<Light>();
+            regionLight.type = LightType.Point; regionLight.color = new Color(1f, 0.66f, 0.36f);
+            regionLight.range = 14f; regionLight.intensity = 0f; regionLight.shadows = LightShadows.None;
+            regionLight.renderMode = LightRenderMode.ForcePixel;
 
             // preenchimento fraquinho só para o corpo: a luz forte da chama fica à frente (não estoura o plástico vermelho)
             var bf = new GameObject("LuzCorpo");
@@ -188,6 +201,7 @@ namespace TheDelivery.Act7
             if (inner != null) inner.gameObject.SetActive(v);
             if (flameLight != null) flameLight.enabled = v;
             if (bodyFill != null) bodyFill.enabled = v;
+            if (regionLight != null) regionLight.enabled = v;
             if (loop != null)
             {
                 if (v && loop.clip != null && !loop.isPlaying) loop.Play();
@@ -239,13 +253,27 @@ namespace TheDelivery.Act7
                 float n = Mathf.PerlinNoise(seed + t * 9f, 0.4f);
                 float gust = Mathf.PerlinNoise(0.8f, seed + t * 2.2f);
                 float flick = 0.78f + 0.32f * n - (gust > 0.8f ? (gust - 0.8f) * 2.5f : 0f);
-                flameLight.intensity = 5.5f * flick;
-                flameLight.range = 6.0f + 0.8f * n;
+                // 2026-12-11: com o Lenin perto, a chama encolhe e engasga (quase apaga por instantes)
+                float dread = Act7KillerDread.Level;
+                if (dread > 0.01f)
+                {
+                    float choke = Mathf.PerlinNoise(seed * 0.37f + t * 5.5f, 2.1f);
+                    float gutter = choke > 0.7f ? Mathf.Lerp(1f, 0.18f, (choke - 0.7f) / 0.3f) : 1f;
+                    flick *= Mathf.Lerp(1f, 0.55f * gutter, dread);
+                }
+                openTimer -= Time.deltaTime;
+                if (openTimer <= 0f) { openTimer = 0.12f; openTarget = MeasureOpenness(); }
+                openness = Mathf.MoveTowards(openness, openTarget, Time.deltaTime * 2.5f);
+                float tight = Mathf.Lerp(0.2f, 1f, openness * openness);
+                flameLight.intensity = 7.0f * flick * Mathf.Lerp(0.55f, 1f, openness);
+                flameLight.range = 8.0f + 1.0f * n;
+                if (regionLight != null) regionLight.intensity = 22f * (0.85f + 0.15f * flick) * tight;   // chão molhado escuro (albedo ~0,1): precisa de força para ler a 3–5 m
                 if (bodyFill != null) bodyFill.intensity = 0.02f * flick;
                 float lean = moving ? (player.IsRunning ? 35f : 18f) : 0f;
                 flameRoot.rotation = Quaternion.Slerp(flameRoot.rotation,
                     Quaternion.AngleAxis(lean + (n - 0.5f) * 14f, cam.right) * Quaternion.AngleAxis((gust - 0.5f) * 18f, cam.forward), 1f - Mathf.Exp(-10f * Time.deltaTime));
-                outer.localScale = new Vector3(0.016f, 0.034f * (0.85f + 0.3f * n), 1f);
+                float shrink = Mathf.Lerp(1f, Mathf.Clamp(flick, 0.35f, 1f), Act7KillerDread.Level);
+                outer.localScale = new Vector3(0.016f * Mathf.Lerp(1f, shrink, 0.5f), 0.034f * (0.85f + 0.3f * n) * shrink, 1f);
                 // os sprites da chama sempre de frente para a câmera, mas com o "para cima" da chama (que se inclina)
                 Quaternion face = Quaternion.LookRotation(cam.forward, flameRoot.up);
                 outer.rotation = face; inner.rotation = face;
@@ -253,8 +281,40 @@ namespace TheDelivery.Act7
                 // o corpo recebe só o preenchimento fraco, do lado da câmera
                 flameLight.transform.position = flameRoot.position + cam.forward * 0.30f + Vector3.up * 0.05f;
                 if (bodyFill != null) bodyFill.transform.position = flameRoot.position - cam.forward * 0.09f + Vector3.up * 0.01f;
+                if (regionLight != null)
+                {
+                    // 1,4 m à frente e um pouco acima (o chão e as paredes em volta recebem luz por igual, sem estourar o que
+                    // está colado na mão); encostada numa parede, recua para não acender o outro lado (a luz não faz sombra)
+                    Vector3 o = flameRoot.position, fwd = cam.forward;
+                    float d = 1.4f;
+                    if (Physics.Raycast(o, fwd, out var hit, 1.7f, ~0, QueryTriggerInteraction.Ignore)) d = Mathf.Max(0.05f, hit.distance - 0.3f);
+                    Vector3 up = Vector3.up * 0.45f;
+                    if (Physics.Raycast(o + fwd * d, Vector3.up, out var hitUp, 0.6f, ~0, QueryTriggerInteraction.Ignore)) up = Vector3.up * Mathf.Max(0f, hitUp.distance - 0.15f);
+                    regionLight.transform.position = o + fwd * d + up;
+                }
                 if (loop.clip != null) loop.volume = Mathf.MoveTowards(loop.volume, 0.35f, Time.deltaTime * 2f);
             }
+        }
+
+        private static Vector3[] BuildOpenDirs()
+        {
+            var v = new Vector3[10];
+            for (int i = 0; i < 8; i++) { float a = i * Mathf.PI / 4f; v[i] = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); }
+            v[8] = Vector3.up; v[9] = new Vector3(0f, 0.6f, 0f);   // o último é trocado pelo olhar a cada medida
+            return v;
+        }
+
+        /// <summary>Distância média até as superfícies em volta da cabeça (8 horizontais + teto + para onde olha),
+        /// mapeada para 0 (cubículo, ~0,8 m) .. 1 (rua, 3,5 m ou mais).</summary>
+        private float MeasureOpenness()
+        {
+            const float Max = 5f;
+            Vector3 o = cam.position;
+            OpenDirs[9] = cam.forward;
+            float sum = 0f;
+            for (int i = 0; i < OpenDirs.Length; i++)
+                sum += Physics.Raycast(o, OpenDirs[i], out var h, Max, ~0, QueryTriggerInteraction.Ignore) ? h.distance : Max;
+            return Mathf.Clamp01((sum / OpenDirs.Length - 0.8f) / 2.7f);
         }
 
         private void OnDisable()

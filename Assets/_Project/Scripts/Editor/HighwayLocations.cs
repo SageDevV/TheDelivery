@@ -160,6 +160,18 @@ namespace TheDelivery.EditorTools
             Ref("musicLoop", A("HwyActMusicLoop"));          // drone: depois que a gasolina acaba
             Ref("driveMusicLoop", A("HwyDriveMusicLoop"));   // melódica: na estrada
             { var mv = so.FindProperty("musicVolume"); if (mv != null) mv.floatValue = 0.5f; }   // ~8 dB abaixo da mistura: presente, sem cobrir os efeitos
+            // (2026-12-10) música de perseguição na vila: o mesmo ChaseMusic dos Atos 4/5/7, BAIXA (motosserra é prioritária):
+            // volume 0,42 (≈ -6,6 dB abaixo do Ato 4), prioridade de voz 96 (a serra é 32), entrada 0,4 s
+            {
+                if (!director.TryGetComponent<TheDelivery.FX.ChaseMusic>(out var chase)) chase = director.gameObject.AddComponent<TheDelivery.FX.ChaseMusic>();
+                chase.Configure(vol: 0.42f, fadeInSec: 0.4f, holdSec: 2.5f, fadeOutSec: 3f, fadeHiddenSec: 0.9f, priority: 96);
+                var cso = new SerializedObject(chase);
+                cso.FindProperty("chaseLoop").objectReferenceValue = P("KillerChaseLoop.wav");
+                cso.FindProperty("chaseSting").objectReferenceValue = P("KillerChaseSting.wav");
+                cso.ApplyModifiedPropertiesWithoutUndo();
+                Ref("chaseMusic", chase);
+                log.AppendLine("Perseguição na vila: ChaseMusic (KillerChaseLoop/Sting) a 0,42, prioridade 96, abaixo da motosserra.");
+            }
             Ref("keysPickup", A("HwyKeysPickup"));
             Ref("phoneTap", P("PhoneTap_01.wav")); Ref("chargePlug", A("HwyPhoneChargePlug")); Ref("dialRing", P("PhoneDialRing.wav"));
             Ref("callStatic", A("HwyRadioStaticLoop")); Ref("callDrop", A("HwyCallDropped")); Ref("canPickup", A("HwyJerrycanPickup"));

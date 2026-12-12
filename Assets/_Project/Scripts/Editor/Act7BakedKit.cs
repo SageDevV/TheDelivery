@@ -18,6 +18,7 @@ namespace TheDelivery.EditorTools
     {
         private static readonly Dictionary<string, Mesh> Meshes = new Dictionary<string, Mesh>();
         public static bool IsKitMesh(Mesh m) => m != null && Meshes.ContainsValue(m);
+        public static IEnumerable<string> Names => Meshes.Keys;
         private static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
 
         public static void LoadAll(StringBuilder log)
@@ -37,6 +38,17 @@ namespace TheDelivery.EditorTools
             loaded += LoadPack("Assets/_Project/Models/Act7", "Act7PrecinctInterior", log);   // interior da delegacia (2026-12-08)
             loaded += LoadPack("Assets/_Project/Models/Act7", "Act7Lighter", log);            // isqueiro da Clear (o celular quebrou na batida)
             loaded += LoadPack("Assets/_Project/Models/Act7", "Act7FavelaParts", log);        // peças das casas do preenchimento urbano
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7BarFurniture", log);       // kit de boteco: mobiliário do bar (2026-12-10)
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7BarSmall", log);           // kit de boteco: garrafas, copos, placas, miúdos
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7DepotContainers", log);    // ferro-velho: contêineres e caçambas
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7DepotMachines", log);      // ferro-velho: prensados, empilhadeira, balança, guarita
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7DepotBays", log);          // ferro-velho: cargas e placas das baias, letreiro
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7DepotProps", log);          // ferro-velho: estantes, oficina, iluminação, placas
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7DepotHeap", log);
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7DepotRows1", log);
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7DepotRows2", log);
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7DepotYard", log);
+            loaded += LoadPack("Assets/_Project/Models/Act7", "Act7DepotExtras", log);         // ferro-velho nível 2: monte+guindaste, fileiras, contêineres/cercas, peças únicas
 
             // 2. Catálogo brasileiro Cycles PBR já assado no projeto (Highway + Street)
             string[] highwayPacks =

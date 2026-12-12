@@ -27,7 +27,32 @@ namespace TheDelivery.Act7
         [SerializeField] private AudioClip decapitation;
         [SerializeField] private AudioClip headBodyFall;
         [SerializeField] private AudioClip doorClose;
-        [SerializeField] private AudioClip jumpscareHit;
+        [SerializeField] private AudioClip jumpscareHit;   // 2026-12-11: não toca mais (aparição silenciosa)
+        [Tooltip("Drone grave da aparição atrás do policial (ElevenLabs, o mesmo da presença dele).")]
+        [SerializeField] private AudioClip revealDrone;
+        [SerializeField] private float revealDroneVolume = 0.9f;
+        [Tooltip("Grito do Lenin junto da animação de grito (agacha, inclina o tronco e grita) — 2026-12-12.")]
+        [SerializeField] private AudioClip leninRevealScream;
+        [SerializeField] private float leninRevealScreamVolume = 1f;
+        [Tooltip("Atraso do grito em relação ao início da animação (a boca abre um pouco depois).")]
+        [SerializeField] private float leninRevealScreamDelay = 0.12f;
+
+        [Header("Som da cena (takes ElevenLabs reaproveitados, 2026-12-12: mais realismo e tensão, sem vozes)")]
+        [SerializeField] private AudioClip handleRattle;      // maçaneta trancada testada do outro lado
+        [SerializeField] private AudioClip doorScrape;        // arrasto lento de metal na folha
+        [SerializeField] private AudioClip doorStrain;        // a porta de aço gemendo no batente
+        [SerializeField] private AudioClip glassDoorOutside;  // a porta de vidro da entrada abrindo/batendo
+        [SerializeField] private AudioClip[] outsideSteps;    // botas indo embora pela calçada
+        [SerializeField] private AudioClip distantSiren;      // sirene longe, passando (ninguém vem)
+        [SerializeField] private AudioClip distantDog;        // o cachorro dos fundos late e cala
+        [SerializeField] private AudioClip thunder;
+        [SerializeField] private AudioClip backDoorSlam;      // porta batendo nos fundos do prédio
+        [SerializeField] private AudioClip chairCreak;        // a cadeira do policial
+        [SerializeField] private AudioClip[] flickerBuzz;     // engasgo das fluorescentes
+        [SerializeField] private AudioClip emergencyThunk;    // relé da luz de emergência
+        [SerializeField] private AudioClip clearBreath;       // respiração contida da Clear (sem fala)
+        [SerializeField] private AudioClip[] bloodDrips;      // sangue pingando do balcão
+        [SerializeField] private Material dustMat;            // poeira do batente a cada soco
 
         [Header("Lenin")]
         [SerializeField] private AnimationClip leninScream;
@@ -40,6 +65,8 @@ namespace TheDelivery.Act7
         [SerializeField] private Material stumpMat;
 
         public bool Playing { get; private set; }
+        /// <summary>A cutscene devolveu o andar para a Clear fechar a porta de aço (o policial pediu).</summary>
+        public bool WaitingForDoor { get; private set; }
 
         private PlayerController pc;
         private float yaw, pitch;
@@ -61,7 +88,14 @@ namespace TheDelivery.Act7
             pitch = pc.Pitch;
             var dlg = DialogueSystem.Instance;
             var cop = interior.CopAnimator;
-            if (jumpscareHit != null) JumpscareAudio.Preload(jumpscareHit);
+            // sem filtro de ruído / vinheta / drone de proximidade durante toda a conversa e a aparição
+            if (stalker != null) stalker.SetCutsceneSilence(true);
+            // nem o "raio de terror" (batimento por proximidade + granulado FearGrain): o Lenin fica escondido a ~5 m,
+            // atrás da parede do corredor. Só volta quando a caçada começa (fim da cutscene).
+            ProximityHeartbeat.ScriptedSilence = true;
+            soundscape = interior.GetComponent<Act7PrecinctSoundscape>();
+            if (soundscape != null) soundscape.RadioIdle = false;   // o rádio da mesa fala quando o roteiro quer
+            tension = 0.12f; swayOn = true;
 
             // fontes: porta (3D na antessala) e foley do balcão
             doorSrc = MakeSource("PortaAcoAudio", new Vector3(50f, 1.6f, 414.6f), 1f, 2f, 28f);
@@ -75,49 +109,54 @@ namespace TheDelivery.Act7
             // 1) caminha até o balcão
             Vector3 talkPos = interior.CounterTalkPoint.position;
             yield return MoveTo(talkPos, Mathf.Clamp(Vector3.Distance(pc.transform.position, talkPos) / 1.25f, 0.4f, 4f), CopHead);
+            if (soundscape != null) soundscape.RadioBurst(0.9f);   // o rádio da mesa chia; ele nem olha
+            yield return Hold(0.5f, CopHead);
             CrossFade(cop, "Talk", 0.3f);
             dlg?.ShowLines(L("Policial", "Boa noite. Fecha essa porta aí, moça, que tá entrando chuva."));
             yield return Hold(3.2f, CopHead);
 
-            // ela vira e a porta de aço se fecha
-            yield return Look(() => new Vector3(50f, 1.55f, 415f), 0.7f);
-            for (float t = 0f; t < 0.9f; t += Time.deltaTime)
-            {
-                interior.SetSecurityDoorOpen01(1f - Mathf.SmoothStep(0f, 1f, t / 0.9f));
-                Apply();
-                yield return null;
-            }
-            interior.SetSecurityDoorOpen01(0f);
-            if (doorClose != null) doorSrc.PlayOneShot(doorClose, 1f);
-            yield return Hold(0.6f, () => new Vector3(50f, 1.55f, 415f));
-            yield return Look(CopHead, 0.7f);
+            // ela mesma vai até a porta de aço e fecha (o controle volta só para isso)
+            yield return PlayerClosesDoor(dlg);
+            yield return Hold(0.4f, DoorAim);
+            yield return MoveTo(talkPos, Mathf.Clamp(Vector3.Distance(pc.transform.position, talkPos) / 1.25f, 0.6f, 4f), CopHead);
+            yield return Look(CopHead, 0.5f);
 
             CrossFade(cop, "SitIdle", 0.4f);
+            tension = 0.25f;
             dlg?.ShowLines(
                 L("Clear", "Moço, por favor... tem um homem atrás de mim. Ele tá me seguindo desde a avenida."),
                 L("Policial", "Hum. Nome completo e RG. Foi furto ou roubo?", 0.2f));
+            // lá fora uma sirene passa longe e some — ninguém vem pra cá
+            StartCoroutine(SirenPass(new Vector3(-30f, 3f, 372f), new Vector3(130f, 3f, 372f), 0.42f));
+            StartCoroutine(After(4.2f, () => { if (soundscape != null) soundscape.RadioBurst(0.7f); }));
             yield return WaitDialogue(CopHead);
             dlg?.ShowLines(L("Clear", "Não roubaram nada! Ele é o assassino... o da camionete. Ele saiu do fogo!", 0.3f));
-            yield return Hold(2.4f, CopHead);
+            yield return Hold(2.0f, CopHead);
 
-            // 2) ela fala do assassino: o primeiro soco
-            Punch(new Vector2(0.52f, 1.35f), 0.055f, punchB, 1.0f);
+            // 2) do outro lado, a maçaneta da porta de aço gira devagar — trancada. Silêncio. E o primeiro soco.
+            if (handleRattle != null) doorSrc.PlayOneShot(handleRattle, 0.95f);
+            if (interior.SecurityDoor != null) interior.SecurityDoor.Jolt(-0.35f, 0.5f);
+            tension = 0.5f;
+            yield return Hold(0.5f, CopHead);
             dlg?.CutOff();
-            yield return Look(() => new Vector3(50f, 1.5f, 415f), 0.35f);
-            yield return Hold(0.7f, DoorAim);
-            if (muffledScream != null) doorSrc.PlayOneShot(muffledScream, 0.75f);
-            yield return Hold(0.9f, DoorAim);
+            yield return Look(DoorAim, 0.6f);
+            yield return Hold(1.5f, DoorAim);
+            Punch(new Vector2(0.52f, 1.35f), 0.055f, punchB, 1.0f);
+            tension = 0.75f;
+            yield return Hold(1.6f, DoorAim);   // 2026-12-11: sem o grito/risada abafado do outro lado
             var dents = new[] { new Vector2(0.38f, 1.55f), new Vector2(0.66f, 1.12f), new Vector2(0.45f, 1.0f), new Vector2(0.60f, 1.62f) };
             float[] gaps = { 0.85f, 0.6f, 1.1f, 0.5f };
             for (int i = 0; i < dents.Length; i++)
             {
                 Punch(dents[i], 0.04f + 0.012f * i, (i % 2 == 0) ? punchA : punchB, 0.9f + 0.05f * i);
+                if (i == 2) Sfx(doorStrain, doorSrc.transform.position, 0.32f, 2200f, 1.12f, 1f, 1.5f, 18f);   // o batente geme
                 yield return Hold(gaps[i], DoorAim);
             }
 
             // 3) o policial debocha
             yield return Look(CopHead, 0.6f);
             CrossFade(cop, "Mock", 0.4f);
+            Sfx(chairCreak, interior.CopRoot.position + Vector3.up * 0.5f, 0.42f, 0f, 0.88f, 1f, 1.2f, 12f);   // ele se recosta
             dlg?.ShowLines(L("Policial", "Ihhh... é o Zé do 102 de novo, bêbado. Relaxa, princesa: essa porta aí é blindada."));
             yield return Hold(1.4f, CopHead);
             Punch(new Vector2(0.50f, 1.30f), 0.08f, punchB, 1.0f);
@@ -126,31 +165,75 @@ namespace TheDelivery.Act7
             yield return Hold(0.6f, CopHead);
             Punch(new Vector2(0.42f, 1.45f), 0.07f, punchA, 1.0f);
             yield return WaitDialogue(CopHead);
-            CrossFade(cop, "Talk", 0.4f);
+            CrossFade(cop, "Wag", 0.4f);
             dlg?.ShowLines(L("Policial", "Assassino que saiu do fogo... tá vendo muito filme, hein? Senta lá e espera."));
+            StartCoroutine(After(1.6f, () => { if (soundscape != null) soundscape.RadioBurst(0.65f); }));
             yield return WaitDialogue(CopHead);
             CrossFade(cop, "SitIdle", 0.5f);
 
-            // 4) silêncio. Os socos pararam.
-            yield return Look(() => new Vector3(50f, 1.5f, 415f), 1.2f);
+            // 4) os socos param. Um arrasto lento de metal na folha; a porta de vidro lá fora; passos indo embora.
+            tension = 0.85f;
+            yield return Look(DoorAim, 1.2f);
+            Sfx(doorScrape, doorSrc.transform.position, 0.5f, 3600f, 0.8f, 1f, 1.5f, 20f);
+            yield return Hold(3.4f, DoorAim);
+            Sfx(glassDoorOutside, new Vector3(50f, 1.4f, 412.5f), 0.8f, 1100f, 1f, 1f, 2f, 24f);
+            yield return Hold(1.2f, DoorAim);
+            // os passos vão embora pela calçada — o olhar acompanha, rente à parede
+            StartCoroutine(StepsAway(new Vector3(50.6f, 0.6f, 411.6f), new Vector3(61.5f, 0.6f, 410.4f), 7, 0.62f, 1f, 950f));
+            System.Func<Vector3> stepsWall = () => new Vector3(51.4f, 1.35f, 415f);
+            yield return Look(stepsWall, 2.6f);
+            yield return Hold(0.8f, stepsWall);
+            StartCoroutine(Breath(0.2f, 3f));
+            yield return Look(DoorAim, 0.9f);
             dlg?.ShowLines(L("Clear", "...Parou?"));
-            yield return Hold(2.6f, DoorAim);
+            yield return Hold(1.6f, DoorAim);
+            // ele contorna o prédio: o cachorro dos fundos late... e cala de repente. Ela vira a cabeça.
+            Sfx(distantDog, new Vector3(76f, 1.5f, 436f), 0.6f, 1500f, 1f, 0.8f, 25f, 80f);
+            yield return Hold(0.5f, DoorAim);
+            System.Func<Vector3> dogSide = () => new Vector3(53.5f, 1.8f, 415.6f);
+            yield return Look(dogSide, 0.9f);
+            yield return Hold(2.0f, dogSide);
+            // o policial, atrás do balcão
+            CrossFade(cop, "Talk", 0.4f);
+            dlg?.ShowLines(L("Policial", "Viu? Cansou. Bêbado é assim mesmo... daqui a pouco tá dormindo na calçada."));
+            yield return Look(CopHead, 1.0f);
+            yield return WaitDialogue(CopHead);
+            CrossFade(cop, "SitIdle", 0.5f);
+            // trovão abafado; as fluorescentes engasgam e o rádio chia — ela olha para a lâmpada
+            Sfx(thunder, pc.transform.position + Vector3.up * 2f, 0.85f, 900f, 0.92f, 0f, 1f, 50f);
+            yield return Hold(1.1f, CopHead);
+            interior.Flicker(0.75f, 3);
+            FlickerBuzz(0.42f);
+            if (soundscape != null) soundscape.RadioBurst(1f);
+            Vector3 lamp = interior.NearestLamp(Vector3.Lerp(pc.transform.position, interior.CopRoot.position, 0.6f) + Vector3.up * 1.6f);
+            yield return Look(() => lamp, 0.6f);
+            yield return Hold(1.1f, () => lamp);
+            // lá no fundo, à esquerda (carceragem), uma porta bate. Ela vira de supetão — e prende a respiração.
+            Sfx(backDoorSlam, new Vector3(40.5f, 1.6f, 427.6f), 0.95f, 2000f, 0.95f, 1f, 6f, 30f);
+            tension = 1f;
+            StartCoroutine(Breath(0.34f, 0.6f));
+            yield return Look(RegistroDoor, 0.45f);
+            yield return Hold(1.3f, RegistroDoor);
 
-            // 5) apagão
+            // 5) apagão — ela está olhando para a esquerda (a porta do Registro, de onde veio a batida), com o ponto
+            // atrás do policial a 90° fora do quadro: é aí que ele chega. Quando ela se vira de volta, ele já está lá.
             if (powerFailure != null) foleySrc.PlayOneShot(powerFailure, 1f);
             interior.SetPower(false);
-            StartCoroutine(CounterEmergencyLight(1.3f));
-            yield return Hold(1.0f, DoorAim);
-            yield return Look(CopHead, 0.9f);
-            dlg?.ShowLines(L("Policial", "Ué... caiu a luz. Calma aí que o gerador já—"));
             if (stalker != null)
             {
                 stalker.StageForCutscene(revealPos, revealRot, visible: true);
+                stalker.SetCutsceneSilence(true);
             }
-            yield return Hold(1.6f, CopHead);
+            StartCoroutine(RevealDrone(true, 3.5f));
+            StartCoroutine(CounterEmergencyLight(1.9f));
+            yield return Hold(1.3f, RegistroDoor);
+            yield return Look(CopHead, 1.1f);
+            dlg?.ShowLines(L("Policial", "Ué... caiu a luz. Calma aí que o gerador já—"));
+            yield return Hold(2.2f, CopHead);
 
-            // 6) a luz vermelha revela o Lenin atrás dele
+            // 6) a luz vermelha revela o Lenin atrás dele — ela prende a respiração
             dlg?.CutOff();
+            StartCoroutine(Breath(0f, 0.25f));
             Transform lenin = stalker != null && stalker.LeninRoot != null ? stalker.LeninRoot.transform : null;
             Animator la = stalker != null ? stalker.BodyAnimator : null;
             PlayableGraph g = default;
@@ -169,10 +252,13 @@ namespace TheDelivery.Act7
                 o.SetSourcePlayable(mix);
                 g.Play();
             }
-            if (jumpscareHit != null) JumpscareAudio.Play(jumpscareHit, 1f);
-            shakeAmp = 0.03f;
+            // sem susto: nada de JumpscareHit nem tranco de câmera — só o drone grave crescendo
             Vector3 LeninHead() => lenin != null ? lenin.position + Vector3.up * 1.55f : revealPos + Vector3.up * 1.6f;
             yield return Look(() => Vector3.Lerp(CopHead(), LeninHead(), 0.55f), 0.25f);
+            // o grito sai da cabeça dele, junto da animação (2026-12-12: antes ela gritava em silêncio)
+            if (leninRevealScream != null)
+                StartCoroutine(After(leninRevealScreamDelay, () =>
+                    Sfx(leninRevealScream, LeninHead(), leninRevealScreamVolume, 0f, 1f, 0.8f, 2.5f, 26f)));
             float screamDur = leninScream != null ? Mathf.Min(leninScream.length, 1.9f) : 1.6f;
             yield return Hold(screamDur, () => Vector3.Lerp(CopHead(), LeninHead(), 0.5f));
 
@@ -214,11 +300,75 @@ namespace TheDelivery.Act7
             yield return Hold(0.6f, LeninHead);
 
             // devolve o controle olhando para ele
+            StartCoroutine(RevealDrone(false, 4f));
+            if (stalker != null) stalker.SetCutsceneSilence(false);
+            ProximityHeartbeat.ScriptedSilence = false;   // começa a caçada final: o terror volta
+            StartCoroutine(Breath(0f, 1.5f));               // a respiração da caçada assume
+            if (soundscape != null) soundscape.RadioIdle = true;
+            swayOn = false; tension = 0f;
             shakeAmp = 0f;
             Apply(LeninHead());
             pc.SyncCameraState(pitch, pc.StandEyeHeight);
             pc.CanMove = true;
             Playing = false;
+        }
+
+        // ------------------------------------------------------------------ "fecha essa porta aí"
+
+        /// <summary>Devolve o andar até a Clear fechar a porta de aço. Se demorar, o policial insiste.</summary>
+        private IEnumerator PlayerClosesDoor(DialogueSystem dlg)
+        {
+            var door = interior.SecurityDoor;
+            if (door == null || door.IsClosed) yield break;
+            door.AllowOpen = false;
+            door.AllowClose = true;
+            WaitingForDoor = true;
+            pc.SyncCameraState(pitch, pc.StandEyeHeight);
+            pc.CanMove = true;
+            TheDelivery.Narrative.ThoughtSystem.Instance?.ShowImmediate("A porta de aço... é melhor fechar.");
+            string[] nags = { "A porta, moça. Tá molhando tudo aqui.", "Ô, moça... a porta. Fecha aí, faz favor." };
+            float nag = 0f; int n = 0;
+            while (!door.IsClosed)
+            {
+                nag += Time.deltaTime;
+                if (nag > 13f && (dlg == null || !dlg.IsShowing)) { nag = 0f; dlg?.ShowLines(L("Policial", nags[n++ % nags.Length])); }
+                yield return null;
+            }
+            door.AllowClose = false;
+            WaitingForDoor = false;
+            pc.CanMove = false;
+            yaw = pc.transform.eulerAngles.y;
+            pitch = pc.Pitch;
+        }
+
+        // ------------------------------------------------------------------ drone da aparição
+
+        private AudioSource droneSrc;
+
+        // cutscene interrompida (troca de beat/checkpoint/cena): não deixa o batimento travado
+        private void OnDisable() { if (Playing) ProximityHeartbeat.ScriptedSilence = false; }
+
+        private IEnumerator RevealDrone(bool on, float secs)
+        {
+            if (revealDrone == null) yield break;
+            if (droneSrc == null)
+            {
+                if (!on) yield break;
+                droneSrc = gameObject.AddComponent<AudioSource>();
+                droneSrc.clip = revealDrone; droneSrc.loop = true; droneSrc.playOnAwake = false;
+                droneSrc.spatialBlend = 0f; droneSrc.volume = 0f; droneSrc.pitch = 0.9f; droneSrc.priority = 30;
+            }
+            if (on && !droneSrc.isPlaying) droneSrc.Play();
+            float from = droneSrc.volume, to = on ? revealDroneVolume : 0f;
+            for (float t = 0f; t < secs && droneSrc != null; t += Time.deltaTime)
+            {
+                float k = t / secs;
+                droneSrc.volume = Mathf.Lerp(from, to, on ? k * k : Mathf.SmoothStep(0f, 1f, k));
+                yield return null;
+            }
+            if (droneSrc == null) yield break;
+            droneSrc.volume = to;
+            if (!on) droneSrc.Stop();
         }
 
         // ------------------------------------------------------------------ decapitação
@@ -283,6 +433,7 @@ namespace TheDelivery.Act7
             Pool(new Vector3(50.2f, 0.512f, 419.6f), 1.3f, 3.0f);
             Pool(new Vector3(49.7f, 0.512f, 417.6f), 0.55f, 2.2f);
             StartCoroutine(BodyFall(anim));
+            StartCoroutine(BloodDrips(new Vector3(49.8f, 1.5f, 418.15f), 14, 7f));
         }
 
         private IEnumerator BodyFall(Animator anim)
@@ -410,6 +561,7 @@ namespace TheDelivery.Act7
             var l = go.AddComponent<Light>();
             l.type = LightType.Point; l.color = new Color(1f, 0.28f, 0.2f); l.range = 5.5f; l.intensity = 0f;
             l.shadows = LightShadows.Soft;
+            Sfx(emergencyThunk, go.transform.position, 0.6f, 7000f, 0.9f, 1f, 1.5f, 16f);
             for (float t = 0f; t < 0.8f; t += Time.deltaTime)
             {
                 l.intensity = Mathf.Lerp(0f, 3.2f, t / 0.8f) * (Random.value > 0.15f ? 1f : 0.4f);
@@ -425,9 +577,159 @@ namespace TheDelivery.Act7
             if (clip != null) doorSrc.PlayOneShot(clip, vol);
             interior.DentSecurityDoor(leafPoint, depth, 0.24f);
             shakeAmp = Mathf.Max(shakeAmp, 0.018f);
+            // a folha dá um tranco no trinco, o batente solta poeira, as fluorescentes engasgam
+            if (interior.SecurityDoor != null) interior.SecurityDoor.Jolt(-0.6f - depth * 8f, 0.4f);
+            Dust(new Vector3(50f, 2.62f, 415.12f), 0.6f + depth * 6f);
+            if (Random.value < 0.7f) { interior.Flicker(0.35f + depth * 3f, Random.Range(1, 3)); FlickerBuzz(0.28f); }
+        }
+
+        // ------------------------------------------------------------------ som da cena
+
+        private Act7PrecinctSoundscape soundscape;
+        private AudioSource breathSrc;
+
+        /// <summary>One-shot posicionado (3D) com passa-baixa opcional: o que vem de trás de parede/porta sai abafado.</summary>
+        private AudioSource Sfx(AudioClip clip, Vector3 pos, float vol, float lowpass = 0f, float pitch = 1f, float spatial = 1f, float min = 2f, float max = 30f)
+        {
+            if (clip == null) return null;
+            var go = new GameObject("Sfx_" + clip.name);
+            go.transform.SetParent(transform, false);
+            go.transform.position = pos;
+            var s = go.AddComponent<AudioSource>();
+            s.playOnAwake = false; s.spatialBlend = spatial; s.minDistance = min; s.maxDistance = max;
+            s.rolloffMode = AudioRolloffMode.Linear; s.dopplerLevel = 0f;
+            s.clip = clip; s.volume = vol; s.pitch = pitch;
+            if (lowpass > 0f) { var f = go.AddComponent<AudioLowPassFilter>(); f.cutoffFrequency = lowpass; f.lowpassResonanceQ = 1f; }
+            s.Play();
+            Destroy(go, clip.length / Mathf.Max(0.1f, pitch) + 0.3f);
+            return s;
+        }
+
+        private void FlickerBuzz(float vol)
+        {
+            if (flickerBuzz == null || flickerBuzz.Length == 0) return;
+            Vector3 eye = pc != null ? pc.transform.position + Vector3.up * 1.6f : interior.CopRoot.position;
+            Sfx(flickerBuzz[Random.Range(0, flickerBuzz.Length)], interior.NearestLamp(eye), vol, 6000f, Random.Range(0.9f, 1.05f), 1f, 2f, 14f);
+        }
+
+        private IEnumerator After(float secs, System.Action a)
+        {
+            yield return new WaitForSeconds(secs);
+            a?.Invoke();
+        }
+
+        private IEnumerator StepsAway(Vector3 from, Vector3 to, int count, float interval, float vol, float lowpass)
+        {
+            if (outsideSteps == null || outsideSteps.Length == 0) yield break;
+            for (int i = 0; i < count; i++)
+            {
+                float k = count > 1 ? i / (count - 1f) : 0f;
+                var clip = outsideSteps[(i * 5 + 1) % outsideSteps.Length];
+                Sfx(clip, Vector3.Lerp(from, to, k), vol * Mathf.Lerp(1f, 0.5f, k), lowpass * Mathf.Lerp(1f, 0.7f, k), Random.Range(0.9f, 0.98f), 1f, 2f, 22f);
+                yield return new WaitForSeconds(interval * Random.Range(0.9f, 1.12f));
+            }
+        }
+
+        private IEnumerator SirenPass(Vector3 a, Vector3 b, float vol)
+        {
+            var s = Sfx(distantSiren, a, 0f, 1500f, 1f, 0.55f, 30f, 140f);
+            if (s == null) yield break;
+            float len = distantSiren.length;
+            for (float t = 0f; t < len && s != null; t += Time.deltaTime)
+            {
+                s.transform.position = Vector3.Lerp(a, b, t / len);
+                s.volume = vol * Mathf.Clamp01(t / 2f) * Mathf.Clamp01((len - t) / 2.5f);
+                yield return null;
+            }
+        }
+
+        /// <summary>Respiração contida da Clear (2D, sem fala): sobe no silêncio, prende na aparição.</summary>
+        private IEnumerator Breath(float to, float secs)
+        {
+            if (clearBreath == null) yield break;
+            if (breathSrc == null)
+            {
+                if (to <= 0f) yield break;
+                var go = new GameObject("RespiracaoClear");
+                go.transform.SetParent(transform, false);
+                breathSrc = go.AddComponent<AudioSource>();
+                breathSrc.clip = clearBreath; breathSrc.loop = true; breathSrc.playOnAwake = false;
+                breathSrc.spatialBlend = 0f; breathSrc.volume = 0f; breathSrc.priority = 40;
+                var f = go.AddComponent<AudioLowPassFilter>(); f.cutoffFrequency = 7500f;
+            }
+            if (to > 0f && !breathSrc.isPlaying) breathSrc.Play();
+            float from = breathSrc.volume;
+            for (float t = 0f; t < secs && breathSrc != null; t += Time.deltaTime)
+            {
+                breathSrc.volume = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / secs));
+                yield return null;
+            }
+            if (breathSrc == null) yield break;
+            breathSrc.volume = to;
+            if (to <= 0f) breathSrc.Stop();
+        }
+
+        private IEnumerator BloodDrips(Vector3 pos, int count, float secs)
+        {
+            if (bloodDrips == null || bloodDrips.Length == 0) yield break;
+            yield return new WaitForSeconds(1.2f);
+            for (int i = 0; i < count; i++)
+            {
+                Sfx(bloodDrips[i % bloodDrips.Length], pos + new Vector3(Random.Range(-0.15f, 0.15f), 0f, 0f), 0.5f, 5000f, Random.Range(0.72f, 0.86f), 1f, 0.8f, 9f);
+                yield return new WaitForSeconds(secs / count * Random.Range(0.6f, 1.5f));
+            }
+        }
+
+        /// <summary>Poeira de reboco caindo do batente da porta de aço.</summary>
+        private void Dust(Vector3 pos, float amount)
+        {
+            if (dustMat == null) return;
+            var go = new GameObject("PoeiraBatente");
+            go.transform.SetParent(transform, false);
+            go.transform.position = pos;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.duration = 0.3f; main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.6f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.18f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.13f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.5f, 0.48f, 0.44f, 0.28f), new Color(0.66f, 0.63f, 0.57f, 0.45f));
+            main.gravityModifier = 0.06f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 120;
+            var em = ps.emission;
+            em.rateOverTime = 0f;
+            int n = Mathf.Clamp(Mathf.RoundToInt(26f * amount), 10, 90);
+            em.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)n), new ParticleSystem.Burst(0.12f, (short)(n / 2)) });
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Box;
+            sh.scale = new Vector3(1.05f, 0.04f, 0.12f);
+            sh.rotation = Vector3.zero;
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(-0.06f, 0.06f);
+            vel.y = new ParticleSystem.MinMaxCurve(-0.35f, -0.12f);
+            vel.z = new ParticleSystem.MinMaxCurve(0.02f, 0.14f);
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var gr = new Gradient();
+            gr.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                       new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.6f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            col.color = gr;
+            var size = ps.sizeOverLifetime;
+            size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.7f, 1f, 1.8f));
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = dustMat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
+            Destroy(go, 3.2f);
         }
 
         private Vector3 DoorAim() => new Vector3(50f, 1.55f, 415f);
+        /// <summary>A passagem do saguão para o Registro de Ocorrências (parede oeste).</summary>
+        private Vector3 RegistroDoor() => new Vector3(44f, 1.5f, 417f);
 
         // ------------------------------------------------------------------ câmera em primeira pessoa
 
@@ -494,15 +796,29 @@ namespace TheDelivery.Act7
             ApplyRaw();
         }
 
+        // câmera "na mão": balanço lento + respiração, mais forte e mais rápida conforme a tensão sobe
+        private float tension, swayPhase;
+        private bool swayOn;
+
         private void ApplyRaw()
         {
             shake = shakeAmp > 0f ? Random.insideUnitSphere * shakeAmp : Vector3.zero;
             shakeAmp = Mathf.MoveTowards(shakeAmp, 0f, Time.deltaTime * 0.05f);
+            float swayYaw = 0f, swayPitch = 0f, bob = 0f;
+            if (swayOn)
+            {
+                swayPhase += Time.deltaTime * Mathf.Lerp(0.22f, 0.45f, tension);
+                float amp = Mathf.Lerp(0.25f, 0.85f, tension);
+                float breath = Mathf.Sin(swayPhase * Mathf.PI * 2f);
+                swayYaw = (Mathf.PerlinNoise(Time.time * 0.31f, 3.7f) - 0.5f) * amp * 1.3f;
+                swayPitch = (Mathf.PerlinNoise(8.1f, Time.time * 0.27f) - 0.5f) * amp + breath * Mathf.Lerp(0.1f, 0.28f, tension);
+                bob = breath * Mathf.Lerp(0.0025f, 0.006f, tension);
+            }
             pc.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             if (pc.CameraHolder != null)
             {
-                pc.CameraHolder.localPosition = new Vector3(shake.x, pc.StandEyeHeight + shake.y, 0f);
-                pc.CameraHolder.localRotation = Quaternion.Euler(pitch + shake.z * 40f, 0f, 0f);
+                pc.CameraHolder.localPosition = new Vector3(shake.x, pc.StandEyeHeight + shake.y + bob, 0f);
+                pc.CameraHolder.localRotation = Quaternion.Euler(pitch + shake.z * 40f + swayPitch, swayYaw, 0f);
             }
         }
 

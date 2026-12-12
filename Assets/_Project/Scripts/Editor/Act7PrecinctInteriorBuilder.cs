@@ -77,10 +77,32 @@ namespace TheDelivery.EditorTools
             {
                 leafMf = leaf.GetComponent<MeshFilter>();
                 var bc = leaf.AddComponent<BoxCollider>();
-                bc.center = new Vector3(0.5f, 1.05f, 0f); bc.size = new Vector3(1.0f, 2.1f, 0.06f);
+                // a malha do Blender vem espelhada: a folha fica em x local -1..0 (antes o collider ficava no vão e a folha encostada na parede)
+                bc.center = new Vector3(-0.5f, 1.05f, 0f); bc.size = new Vector3(1.0f, 2.1f, 0.06f);
                 var mod = leaf.AddComponent<NavMeshModifier>(); mod.ignoreFromBuild = true;
             }
-            hinge.localRotation = Quaternion.Euler(0f, -100f, 0f);   // aberta para o saguão ao chegar
+            // 2026-12-11: começa FECHADA (180°: a folha espelhada cobre o vão x 49,5..50,5) e abre para dentro do saguão (80°)
+            hinge.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            var secDoor = doorRoot.gameObject.AddComponent<Act7SwingDoor>();
+            {
+                var src = doorRoot.gameObject.AddComponent<AudioSource>();
+                src.playOnAwake = false; src.spatialBlend = 1f; src.minDistance = 1.5f; src.maxDistance = 22f; src.rolloffMode = AudioRolloffMode.Linear;
+                var dso = new SerializedObject(secDoor);
+                SetArr(dso.FindProperty("hinges"), new Object[] { hinge });
+                var cy = dso.FindProperty("closedYaw"); cy.arraySize = 1; cy.GetArrayElementAtIndex(0).floatValue = 180f;
+                var oy = dso.FindProperty("openYaw"); oy.arraySize = 1; oy.GetArrayElementAtIndex(0).floatValue = -100f;
+                dso.FindProperty("duration").floatValue = 1.1f;
+                dso.FindProperty("audioSource").objectReferenceValue = src;
+                dso.FindProperty("openClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/ApartmentDoorOpen.wav");
+                dso.FindProperty("closeClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/ShipHuntDoor.wav");
+                dso.FindProperty("promptOpen").stringValue = "Abrir a porta de aço";
+                dso.FindProperty("promptClose").stringValue = "Fechar a porta de aço";
+                dso.FindProperty("allowClose").boolValue = false;
+                dso.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // ---- porta dupla de vidro da entrada (o vão da fachada ficou livre para ela)
+            var glassDoor = BuildGlassDoor(props);
 
             // ---- policial do balcão (Meshy, sentado)
             Animator copAnim = null; Transform copHead = null;
@@ -147,6 +169,8 @@ namespace TheDelivery.EditorTools
             so.FindProperty("securityDoorHinge").objectReferenceValue = hinge;
             so.FindProperty("securityDoorLeaf").objectReferenceValue = leafMf;
             so.FindProperty("interiorEntryTrigger").objectReferenceValue = trig;
+            so.FindProperty("securityDoor").objectReferenceValue = secDoor;
+            so.FindProperty("glassDoor").objectReferenceValue = glassDoor;
             so.FindProperty("copRoot").objectReferenceValue = copRoot;
             so.FindProperty("copAnimator").objectReferenceValue = copAnim;
             so.FindProperty("copHeadBone").objectReferenceValue = copHead;
@@ -181,10 +205,15 @@ namespace TheDelivery.EditorTools
             aso.FindProperty("punchB").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + "DoorPunchB.mp3");
             aso.FindProperty("muffledScream").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + "MuffledScream.mp3");
             aso.FindProperty("powerFailure").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + "PowerFailure.mp3");
-            aso.FindProperty("decapitation").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + "Decapitation.mp3");
+            // 2026-12-12: o take da decapitação começava quase mudo (pico só 1,2 s depois do golpe) — o golpe usa a montagem
+            // CopStrike (pancada grave + estalo/rasgo da decapitação alinhados no impacto)
+            aso.FindProperty("decapitation").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + "CopStrike.wav")
+                ?? AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + "Decapitation.mp3");
+            aso.FindProperty("leninRevealScream").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + "LeninRevealScream.wav");
             aso.FindProperty("headBodyFall").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + "HeadBodyFall.mp3");
             aso.FindProperty("doorClose").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/ShipHuntDoor.wav");
-            aso.FindProperty("jumpscareHit").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/JumpscareHit.wav");
+            aso.FindProperty("jumpscareHit").objectReferenceValue = null;   // aparição silenciosa (2026-12-11)
+            aso.FindProperty("revealDrone").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/Act7/Act7_Lenin_PresenceDrone.wav");
             leninClips.TryGetValue("LeninScream", out var scr);
             leninClips.TryGetValue("LeninSlash", out var sl);
             aso.FindProperty("leninScream").objectReferenceValue = scr;
@@ -193,6 +222,36 @@ namespace TheDelivery.EditorTools
             aso.FindProperty("bloodPoolMat").objectReferenceValue = BloodPoolMat();
             aso.FindProperty("stumpMat").objectReferenceValue = StumpMat();
             aso.ApplyModifiedPropertiesWithoutUndo();
+
+            // ---- som da cena e da delegacia (2026-12-12: realismo e tensão; só takes ElevenLabs já pagos, sem vozes)
+            const string Se = "Assets/_Project/SoundEffects/";
+            AudioClip C(string path) { var c = AssetDatabase.LoadAssetAtPath<AudioClip>(Se + path); if (c == null) log.AppendLine("  ! som ausente: " + path); return c; }
+            Object[] Cs(params string[] paths) => paths.Select(x => (Object)C(x)).Where(x => x != null).ToArray();
+            aso.Update();
+            aso.FindProperty("handleRattle").objectReferenceValue = C("ApartmentDoorLocked.wav");
+            aso.FindProperty("doorScrape").objectReferenceValue = C("Act7/Act7_Shutter_MetalPry.mp3");
+            aso.FindProperty("doorStrain").objectReferenceValue = C("ShipHullGroan_01.wav");
+            aso.FindProperty("glassDoorOutside").objectReferenceValue = C("RoadBuildingDoor.mp3");
+            SetArr(aso.FindProperty("outsideSteps"), Cs("KillerBootStep_01.wav", "KillerBootStep_02.wav", "KillerBootStep_03.wav", "KillerBootStep_04.wav", "KillerBootStep_05.wav", "KillerBootStep_06.wav"));
+            aso.FindProperty("distantSiren").objectReferenceValue = C("PoliceSirenBR.wav");
+            aso.FindProperty("distantDog").objectReferenceValue = C("RoadDistantDog.mp3");
+            aso.FindProperty("thunder").objectReferenceValue = C("RainThunder_01.wav");
+            aso.FindProperty("backDoorSlam").objectReferenceValue = C("ShipDistantSlam.wav");
+            aso.FindProperty("chairCreak").objectReferenceValue = C("CafeteriaChairDrag.mp3");
+            SetArr(aso.FindProperty("flickerBuzz"), Cs("FlickerBuzz_01.wav", "FlickerBuzz_02.wav", "FlickerBuzz_03.wav", "FlickerBuzz_04.wav"));
+            aso.FindProperty("emergencyThunk").objectReferenceValue = C("LightsRestoreThunk.wav");
+            aso.FindProperty("clearBreath").objectReferenceValue = C("HidingPanting.wav");
+            SetArr(aso.FindProperty("bloodDrips"), Cs("ShipDripWater_01.wav", "ShipDripWater_02.wav"));
+            aso.FindProperty("dustMat").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Highway/HwySmokeParticle.mat");
+            aso.ApplyModifiedPropertiesWithoutUndo();
+
+            var scape = root.gameObject.AddComponent<Act7PrecinctSoundscape>();
+            var sso = new SerializedObject(scape);
+            sso.FindProperty("interior").objectReferenceValue = hub;
+            sso.FindProperty("roomTone").objectReferenceValue = C("Act7/Act7_Precinct_RoomTone.wav");
+            SetArr(sso.FindProperty("radioBursts"), Cs("Act7/Act7_Precinct_RadioBurst_01.wav", "Act7/Act7_Precinct_RadioBurst_02.wav", "Act7/Act7_Precinct_RadioBurst_03.wav", "Act7/Act7_Precinct_RadioBurst_04.wav"));
+            sso.FindProperty("securityDoorZ").floatValue = 415f;
+            sso.ApplyModifiedPropertiesWithoutUndo();
 
             // ---- revólver: "Pegar o revólver" no armário do arsenal (Beat 11 → 12)
             var pickGo = new GameObject("Interacao_PegarRevolver");
@@ -226,6 +285,125 @@ namespace TheDelivery.EditorTools
             log.AppendLine($"[Delegacia interior] {Fluorescents.Count} fluorescentes, {Emergency.Count} emergência, {HideSpots.Count} esconderijos, " +
                            $"{patrol.Length} patrulha/{retreat.Length} fuga/{returns.Length} retorno, policial {(copAnim != null ? "OK" : "AUSENTE")}, revólver {(gun != null ? "OK" : "AUSENTE")}");
             return hub;
+        }
+
+        // ================================================================== PORTA DE VIDRO DA ENTRADA
+
+        /// <summary>
+        /// Porta dupla de vidro temperado com caixilho de alumínio no vão central da fachada (x 48,76..51,24, piso 0,49,
+        /// travessa 2,72, plano z 412,33). Abre para dentro da antessala. Vidros fixos nas laterais e na bandeira
+        /// (com collider: antes dava para atravessar o vão lateral).
+        /// </summary>
+        private static Act7SwingDoor BuildGlassDoor(Transform props)
+        {
+            const float Z = 412.33f, Y0 = 0.49f, H = 2.22f, W = 1.225f;
+            var alu = Act7PbrFactory.BuildPhotoMat("Pbr_PrecinctDoorAlu", $"{Photo}/tin_base.png", $"{Photo}/tin_normal.png", null,
+                new Color(0.60f, 0.62f, 0.64f), smoothness: 0.58f, metallic: 0.85f, bumpScale: 0.35f);
+            var chrome = Act7PbrFactory.BuildPhotoMat("Pbr_PrecinctDoorChrome", $"{Photo}/tin_base.png", $"{Photo}/tin_normal.png", null,
+                new Color(0.85f, 0.86f, 0.88f), smoothness: 0.86f, metallic: 1f, bumpScale: 0.15f);
+            var glass = GlassMat();
+
+            var root = Act7SceneSetup.Group(props, "PortaVidro_Entrada");
+            root.position = new Vector3(50f, Y0, Z);
+            var hinges = new List<Transform>();
+            foreach (int side in new[] { -1, 1 })
+            {
+                var h = Act7SceneSetup.Group(root, side < 0 ? "DobradicaO" : "DobradicaL");
+                h.position = new Vector3(50f + side * 1.235f, Y0, Z);
+                h.localRotation = Quaternion.identity;
+                var leaf = new GameObject("Folha").transform;
+                leaf.SetParent(h, false);
+                float d = -side;   // direção da folha a partir da dobradiça (para o centro)
+                Box(leaf, "Montante_Dobradica", new Vector3(d * 0.035f, H * 0.5f, 0f), new Vector3(0.07f, H, 0.045f), alu);
+                Box(leaf, "Montante_Encontro", new Vector3(d * (W - 0.035f), H * 0.5f, 0f), new Vector3(0.07f, H, 0.045f), alu);
+                Box(leaf, "Travessa_Topo", new Vector3(d * W * 0.5f, H - 0.05f, 0f), new Vector3(W, 0.10f, 0.045f), alu);
+                Box(leaf, "Rodape", new Vector3(d * W * 0.5f, 0.10f, 0f), new Vector3(W, 0.20f, 0.045f), alu);
+                Box(leaf, "Vidro", new Vector3(d * W * 0.5f, 0.20f + (H - 0.30f) * 0.5f, 0f), new Vector3(W - 0.14f, H - 0.30f, 0.012f), glass, shadows: false);
+                foreach (float zs in new[] { -1f, 1f })
+                {
+                    var bar = Cyl(leaf, "Puxador", new Vector3(d * (W - 0.17f), 1.15f, zs * 0.065f), 0.018f, 0.72f, chrome);
+                    Box(leaf, "PuxadorApoio", new Vector3(d * (W - 0.17f), 0.85f, zs * 0.043f), new Vector3(0.025f, 0.025f, 0.045f), chrome);
+                    Box(leaf, "PuxadorApoio", new Vector3(d * (W - 0.17f), 1.45f, zs * 0.043f), new Vector3(0.025f, 0.025f, 0.045f), chrome);
+                }
+                var bc = leaf.gameObject.AddComponent<BoxCollider>();
+                bc.center = new Vector3(d * W * 0.5f, H * 0.5f, 0f); bc.size = new Vector3(W, H, 0.06f);
+                leaf.gameObject.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
+                hinges.Add(h);
+            }
+            // vidros fixos: laterais (com collider) e bandeira acima da travessa
+            foreach (int side in new[] { -1, 1 })
+            {
+                float cx = 50f + side * 1.92f;
+                var g = Box(root, "VidroFixo_Lateral", new Vector3(cx, 0.48f + 1.12f, Z) - root.position, new Vector3(1.20f, 2.24f, 0.012f), glass, shadows: false);
+                var c = g.AddComponent<BoxCollider>(); c.size = new Vector3(1f, 1f, 4f);   // escala do cubo: 4×0,012 ≈ 5 cm
+                Box(root, "VidroFixo_Bandeira", new Vector3(50f + side * 1.30f, 3.185f, Z) - root.position, new Vector3(2.44f, 0.73f, 0.012f), glass, shadows: false);
+            }
+
+            var door = root.gameObject.AddComponent<Act7SwingDoor>();
+            var src = root.gameObject.AddComponent<AudioSource>();
+            src.playOnAwake = false; src.spatialBlend = 1f; src.minDistance = 1.5f; src.maxDistance = 20f; src.rolloffMode = AudioRolloffMode.Linear;
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/RoadBuildingDoor.mp3");
+            var so = new SerializedObject(door);
+            SetArr(so.FindProperty("hinges"), hinges.Cast<Object>().ToArray());
+            var oy = so.FindProperty("openYaw"); oy.arraySize = 2;
+            oy.GetArrayElementAtIndex(0).floatValue = -88f;   // folha oeste gira para dentro (+Z)
+            oy.GetArrayElementAtIndex(1).floatValue = 88f;    // folha leste idem
+            so.FindProperty("duration").floatValue = 1.0f;
+            so.FindProperty("audioSource").objectReferenceValue = src;
+            so.FindProperty("openClip").objectReferenceValue = clip;
+            so.FindProperty("closeClip").objectReferenceValue = clip;
+            so.FindProperty("volume").floatValue = 0.8f;
+            so.FindProperty("promptOpen").stringValue = "Abrir a porta de vidro";
+            so.FindProperty("promptClose").stringValue = "Fechar a porta de vidro";
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return door;
+        }
+
+        private static GameObject Box(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat, bool shadows = true)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = size;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            return go;
+        }
+
+        private static GameObject Cyl(Transform parent, string name, Vector3 localPos, float radius, float height, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = new Vector3(radius * 2f, height * 0.5f, radius * 2f);
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        /// <summary>Vidro temperado transparente levemente esverdeado, com reflexo.</summary>
+        private static Material GlassMat()
+        {
+            const string path = "Assets/_Project/Materials/Act7/Pbr/Pbr_PrecinctDoorGlass.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, path); }
+            m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One); m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f); m.SetFloat("_Cull", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetColor("_BaseColor", new Color(0.62f, 0.74f, 0.72f, 0.10f));
+            m.SetFloat("_Smoothness", 0.95f);
+            m.SetFloat("_Metallic", 0.1f);
+            m.SetFloat("_EnvironmentReflections", 1f);
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         // ================================================================== PÓS-PROCESSAMENTO LOCAL
@@ -860,12 +1038,13 @@ namespace TheDelivery.EditorTools
             if (changed) imp.SaveAndReimport();
 
             var defs = imp.defaultClipAnimations;
-            var want = new[] { ("Chair_Sit_Idle", "CopSitIdle", true), ("Answering", "CopTalk", true), ("Hands_on_Head", "CopMock", true), ("Dead", "CopDeath", false) };
+            // 2026-12-11: policial refeito na Meshy — só animações SENTADAS (antes Talk/Mock/Death eram de pé e o tiravam da cadeira)
+            var want = new[] { ("Chair_Sit_Idle", "CopSitIdle", true), ("Answering", "CopTalk", true), ("Hands_on_Head", "CopMock", true),
+                               ("Finger_Wag", "CopWag", true), ("Doze_Off", "CopDeath", false) };
             var outClips = new List<ModelImporterClipAnimation>();
             for (int i = 0; i < want.Length; i++)
             {
-                var src = defs.FirstOrDefault(d => d.takeName.Contains(want[i].Item1) || d.name.Contains(want[i].Item1))
-                          ?? (i < defs.Length ? defs[i] : null);
+                var src = defs.FirstOrDefault(d => d.takeName.Contains(want[i].Item1) || d.name.Contains(want[i].Item1));
                 if (src == null) continue;
                 src.name = want[i].Item2;
                 src.loopTime = want[i].Item3;
@@ -890,10 +1069,11 @@ namespace TheDelivery.EditorTools
             AssetDatabase.DeleteAsset(CopController);
             var ac = AnimatorController.CreateAnimatorControllerAtPath(CopController);
             var sm = ac.layers[0].stateMachine;
-            foreach (var (state, clip) in new[] { ("SitIdle", "CopSitIdle"), ("Talk", "CopTalk"), ("Mock", "CopMock"), ("Death", "CopDeath") })
+            foreach (var (state, clip) in new[] { ("SitIdle", "CopSitIdle"), ("Talk", "CopTalk"), ("Mock", "CopMock"), ("Wag", "CopWag"), ("Death", "CopDeath") })
             {
                 var s = sm.AddState(state);
                 if (clips.TryGetValue(clip, out var c)) s.motion = c;
+                if (state == "Death") s.speed = 2.2f;   // "cochilar" acelerado = o corpo desaba na cadeira
                 if (state == "SitIdle") sm.defaultState = s;
             }
             EditorUtility.SetDirty(ac);

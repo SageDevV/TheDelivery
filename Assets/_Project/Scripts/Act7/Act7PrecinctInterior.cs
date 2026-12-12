@@ -28,6 +28,10 @@ namespace TheDelivery.Act7
         [SerializeField] private MeshFilter securityDoorLeaf;
         [SerializeField] private float securityDoorOpenYaw = -100f;
         [SerializeField] private Act7ZoneTrigger interiorEntryTrigger;
+        [Tooltip("Porta de aço interativa (começa fechada; o jogador abre; fecha quando o policial pede).")]
+        [SerializeField] private Act7SwingDoor securityDoor;
+        [Tooltip("Porta dupla de vidro da entrada (o jogador abre para entrar).")]
+        [SerializeField] private Act7SwingDoor glassDoor;
 
         [Header("Policial do balcão")]
         [SerializeField] private Transform copRoot;
@@ -66,7 +70,48 @@ namespace TheDelivery.Act7
         public HideSpot[] HideSpots => hideSpots;
         public Transform SecurityDoorHinge => securityDoorHinge;
         public MeshFilter SecurityDoorLeaf => securityDoorLeaf;
+        public Act7SwingDoor SecurityDoor => securityDoor;
+        public Act7SwingDoor GlassDoor => glassDoor;
         public bool PowerOn { get; private set; } = true;
+        /// <summary>Nível atual das fluorescentes (0..1): o room tone e o rádio seguem por aqui.</summary>
+        public float MainLevel { get; private set; } = 1f;
+
+        /// <summary>Posição da fluorescente mais perto de <paramref name="p"/> (zumbido da piscada sai dela).</summary>
+        public Vector3 NearestLamp(Vector3 p)
+        {
+            Vector3 best = p + Vector3.up * 2f; float bd = float.MaxValue;
+            if (fluorescentLights != null)
+                foreach (var l in fluorescentLights)
+                    if (l != null) { float d = (l.transform.position - p).sqrMagnitude; if (d < bd) { bd = d; best = l.transform.position; } }
+            return best;
+        }
+
+        private Coroutine flickerRoutine;
+
+        /// <summary>
+        /// Engasgo curto das fluorescentes (soco na porta, trovão): mergulha e volta, sem apagar de vez.
+        /// Ignorado sem energia ou durante o apagão/religamento.
+        /// </summary>
+        public void Flicker(float depth = 0.6f, int blinks = 2)
+        {
+            if (!PowerOn || powerRoutine != null || !isActiveAndEnabled) return;
+            if (flickerRoutine != null) StopCoroutine(flickerRoutine);
+            flickerRoutine = StartCoroutine(FlickerRoutine(Mathf.Clamp01(depth), Mathf.Max(1, blinks)));
+        }
+
+        private IEnumerator FlickerRoutine(float depth, int blinks)
+        {
+            for (int i = 0; i < blinks; i++)
+            {
+                if (!PowerOn || powerRoutine != null) { flickerRoutine = null; yield break; }
+                ApplyPower(1f - depth * Random.Range(0.75f, 1f), 0f);
+                yield return new WaitForSeconds(Random.Range(0.03f, 0.07f));
+                ApplyPower(Random.Range(0.85f, 1f), 0f);
+                yield return new WaitForSeconds(Random.Range(0.04f, 0.11f));
+            }
+            if (PowerOn && powerRoutine == null) ApplyPower(1f, 0f);
+            flickerRoutine = null;
+        }
 
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         private MaterialPropertyBlock mpb;
@@ -90,6 +135,7 @@ namespace TheDelivery.Act7
         public void SetPower(bool on, bool instant = false)
         {
             if (powerRoutine != null) StopCoroutine(powerRoutine);
+            if (flickerRoutine != null) { StopCoroutine(flickerRoutine); flickerRoutine = null; }
             PowerOn = on;
             if (instant || !isActiveAndEnabled) { ApplyPower(on ? 1f : 0f, on ? 0f : 1f); return; }
             powerRoutine = StartCoroutine(on ? PowerUpRoutine() : BlackoutRoutine());
@@ -97,6 +143,7 @@ namespace TheDelivery.Act7
 
         public void SetSecurityDoorOpen01(float open01)
         {
+            if (securityDoor != null) { securityDoor.SetImmediate(open01); return; }
             if (securityDoorHinge != null)
                 securityDoorHinge.localRotation = Quaternion.Euler(0f, Mathf.Lerp(0f, securityDoorOpenYaw, Mathf.Clamp01(open01)), 0f);
         }
@@ -123,16 +170,20 @@ namespace TheDelivery.Act7
                 dentVerts = dentMesh.vertices;
             }
             float r2 = radius * radius;
+            // a folha vem espelhada do Blender (x local 0..-1) e fecha girada 180°: mede a distância da dobradiça por |x|
+            // e empurra para o lado do saguão (+Z do mundo), seja qual for o +Z local
+            float push = Mathf.Sign(securityDoorLeaf.transform.InverseTransformDirection(Vector3.forward).z);
             for (int i = 0; i < dentVerts.Length; i++)
             {
                 Vector3 v = dentVerts[i];
-                float dx = v.x - leafPoint.x, dy = v.y - leafPoint.y;
+                float hx = Mathf.Abs(v.x);
+                float dx = hx - leafPoint.x, dy = v.y - leafPoint.y;
                 float d2 = dx * dx + dy * dy;
                 if (d2 > r2) continue;
                 // borda presa pelo batente: quase não cede junto ao quadro
-                float edge = Mathf.Clamp01(Mathf.Min(v.x, 1f - v.x, v.y, 2.1f - v.y) / 0.12f);
+                float edge = Mathf.Clamp01(Mathf.Min(hx, 1f - hx, v.y, 2.1f - v.y) / 0.12f);
                 float fall = 1f - d2 / r2;
-                v.z += depth * fall * fall * edge;
+                v.z += depth * fall * fall * edge * push;
                 dentVerts[i] = v;
             }
             dentMesh.vertices = dentVerts;
@@ -174,6 +225,7 @@ namespace TheDelivery.Act7
 
         private void ApplyPower(float main01, float emergency)
         {
+            MainLevel = main01;
             if (fluorescentLights != null)
                 for (int i = 0; i < fluorescentLights.Length; i++)
                     if (fluorescentLights[i] != null)

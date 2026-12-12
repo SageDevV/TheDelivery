@@ -349,6 +349,42 @@ namespace TheDelivery.EditorTools
             wzSo.FindProperty("splashMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Packages/com.unity.render-pipelines.universal/Runtime/Materials/ParticlesUnlit.mat");
             wzSo.ApplyModifiedPropertiesWithoutUndo();
 
+            // 2026-12-10: MESMA água do Ato 5 (porão do navio) — shader TheDelivery/ShipWater com anéis analíticos, anéis
+            // nos passos da Clear (WaterZone → WaterRipples.SetWader/Add), gotículas que espirram e passos de vadear
+            // (ShipWadeStep_01..06). A chuva também abre anéis pequenos (Act7RainRipples).
+            {
+                var waterGo = floodArea.Find("SuperficieAguaViela");
+                var wsh = Shader.Find("TheDelivery/ShipWater");
+                if (waterGo != null && wsh != null)
+                {
+                    const string wPath = "Assets/_Project/Materials/Act7/Act7_FloodWaterRipples.mat";
+                    var wMat = AssetDatabase.LoadAssetAtPath<Material>(wPath);
+                    if (wMat == null) { wMat = new Material(wsh); AssetDatabase.CreateAsset(wMat, wPath); }
+                    wMat.shader = wsh;
+                    wMat.SetColor("_BaseColor", new Color(0.06f, 0.07f, 0.065f));   // água barrenta de enchente, quase preta
+                    wMat.SetFloat("_Smoothness", 0.94f);
+                    wMat.SetFloat("_WaveStrength", 0.7f);
+                    wMat.SetFloat("_RippleSpeed", 0.45f);
+                    wMat.SetFloat("_RippleLife", 2.8f);
+                    wMat.SetFloat("_RippleStrength", 1.6f);   // anéis mais marcados: a poça só tem a luz do isqueiro depois do corte
+                    EditorUtility.SetDirty(wMat);
+                    var wr = waterGo.GetComponent<Renderer>();
+                    wr.sharedMaterial = wMat;
+                    wr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    if (waterGo.GetComponent<WaterRipples>() == null) waterGo.gameObject.AddComponent<WaterRipples>();
+                    if (waterGo.GetComponent<Act7RainRipples>() == null) waterGo.gameObject.AddComponent<Act7RainRipples>();
+                }
+                var wade = Enumerable.Range(1, 6)
+                    .Select(i => AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/_Project/SoundEffects/ShipWadeStep_{i:00}.wav"))
+                    .Where(c => c != null).ToArray();
+                var wzSo2 = new SerializedObject(wz);
+                var arr = wzSo2.FindProperty("wadeSteps"); arr.arraySize = wade.Length;
+                for (int i = 0; i < wade.Length; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = wade[i];
+                var dripMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Ship/Ship_Drip.mat");
+                if (dripMat != null) wzSo2.FindProperty("splashMaterial").objectReferenceValue = dripMat;
+                wzSo2.ApplyModifiedPropertiesWithoutUndo();
+            }
+
             Act7LiveWireHazard liveWire = BuildLiveWireHazard(floodArea, new Vector3(35.5f, 5.20f, 81.5f), new Vector3(33.5f, 0.06f, 82.8f), clipLiveWire);
 
             // Quadro de 3 Disjuntores REAL Cycles PBR 2K (Act7_BreakerPanel + 3 Act7_BreakerLever)
@@ -456,7 +492,7 @@ namespace TheDelivery.EditorTools
             Act7BakedKit.Place(island, "LaundrySink", new Vector3(45.2f, 0f, 189.5f), 0f, 1.0f);
             Act7BakedKit.Place(island, "GasCage", new Vector3(53.0f, 0f, 188.5f), 0f, 1.0f);
             Act7BakedKit.Place(island, "DogHouse", new Vector3(39.0f, 0f, 181.0f), -45f, 1.0f);
-            Act7BakedKit.Place(island, "TrashShelter", new Vector3(44.5f, 0f, 151.0f), 0f, 1.0f);
+            Act7BakedKit.Place(island, "TrashShelter", new Vector3(44.5f, 0f, 149.9f), 0f, 1.0f);
             Act7BakedKit.Place(island, "Bicycle", new Vector3(52.5f, 0f, 175.8f), 110f, 1.0f);
             Act7BakedKit.Place(island, "PlasticTable", new Vector3(44.2f, 0f, 209.5f), 0f, 1.0f);
             Act7BakedKit.Place(island, "PlasticChair", new Vector3(43.2f, 0f, 209.5f), 80f, 1.0f);
@@ -464,32 +500,37 @@ namespace TheDelivery.EditorTools
             Act7BakedKit.Place(island, "PlasticTable", new Vector3(55.8f, 0f, 209.2f), 12f, 1.0f);
             Act7BakedKit.Place(island, "PlasticChair", new Vector3(56.8f, 0f, 209.0f), -78f, 1.0f);
             Act7BakedKit.Place(island, "Orelhao", new Vector3(41.8f, 0f, 212.2f), 180f, 1.0f);
-            Act7BakedKit.Place(island, "DrainGrate", new Vector3(32.5f, 0.01f, 174.0f), 0f, 1.0f, collider: false);
+            Act7BakedKit.Place(island, "DrainGrate", new Vector3(34.75f, 0.01f, 174.0f), 90f, 1.0f, collider: false);
             Act7BakedKit.Place(island, "Manhole", new Vector3(50.0f, 0.01f, 202.0f), 0f, 1.0f, collider: false);
 
+            // 2026-12-10: o pátio aberto virou malha de becos (Act7CorticoAlleys): quadras de barracos e vielas de 3–4 m.
+            // Vielas: oeste x 20–24 · sul z 148–152 · meio z 167,5–171 · leste x 75,5–80 · centrais x 33–36,5 / x 62–65,5 ·
+            // travessas z 186–189,5 (oeste/leste) e z 193–196,5 (quarteirão central) · x 48–51 (sul e norte) · largo do bar z 205–214.
+            // Tudo que ficava no meio do pátio foi para dentro de um beco (ou saiu: ponto de ônibus e carro não cabem na viela).
+            Act7CorticoAlleys.Build(zone2, pal, log);
             PlaceOptionalProp(island, palletsPrefab, new Vector3(39.2f, 0f, 173.5f), 16f, 1.15f, 0f, audit);
-            PlaceOptionalProp(island, carHatch, new Vector3(47.5f, 0f, 166.5f), 84f, 1.0f, 0f, audit);
-            PlaceOptionalProp(island, burnBarrelB, new Vector3(35.8f, 0f, 161.5f), 0f, 1.0f, 0f, audit);
-            MakePointLight(island, "LuzLataoCortico", new Vector3(35.8f, 1.60f, 161.5f), new Color(1.0f, 0.48f, 0.16f), 18f, 13.5f, LightShadows.None);
-            PlaceOptionalProp(island, burnBarrelA, new Vector3(64.5f, 0f, 194.0f), 22f, 1.0f, 0f, audit);
-            MakePointLight(island, "LuzLataoCorticoNE", new Vector3(64.5f, 1.60f, 194.0f), new Color(1.0f, 0.48f, 0.16f), 17f, 11.5f, LightShadows.None);
-            PlaceOptionalProp(island, busStopPrefab, new Vector3(65.5f, 0f, 159.5f), -90f, 1.0f, 0f, audit);
+            PlaceOptionalProp(island, burnBarrelB, new Vector3(33.65f, 0f, 161.5f), 0f, 1.0f, 0f, audit);   // encostado na quadra: a viela fica livre
+            MakePointLight(island, "LuzLataoCortico", new Vector3(33.9f, 1.60f, 161.5f), new Color(1.0f, 0.48f, 0.16f), 18f, 13.5f, LightShadows.None);
+            PlaceOptionalProp(island, burnBarrelA, new Vector3(64.9f, 0f, 193.6f), 22f, 1.0f, 0f, audit);
+            MakePointLight(island, "LuzLataoCorticoNE", new Vector3(64.9f, 1.60f, 193.6f), new Color(1.0f, 0.48f, 0.16f), 17f, 11.5f, LightShadows.None);
 
-            PlacePuddle(zone2, new Vector3(32.5f, 0.018f, 174.0f), 5.0f, 5.8f, 15f, pal.rainPuddle);
-            PlacePuddle(zone2, new Vector3(50.5f, 0.018f, 202.5f), 5.8f, 4.8f, -12f, pal.rainPuddle);
-            PlacePuddle(zone2, new Vector3(68.5f, 0.018f, 178.0f), 4.8f, 5.4f, 24f, pal.rainPuddle);
+            PlacePuddle(zone2, new Vector3(34.75f, 0.018f, 176.5f), 2.8f, 5.0f, 4f, pal.rainPuddle);
+            PlacePuddle(zone2, new Vector3(49.5f, 0.018f, 201.0f), 2.6f, 4.4f, -6f, pal.rainPuddle);
+            PlacePuddle(zone2, new Vector3(63.75f, 0.018f, 169.3f), 3.0f, 3.0f, 24f, pal.rainPuddle);
 
             // Postes de concreto reais StreetLamp (7 m Cycles PBR) + arandelas cálidas nas fachadas do Cortiço
-            PlaceBakedStreetLamp(zone2, new Vector3(31.5f, 0f, 155.5f), 90f, new Color(1.0f, 0.78f, 0.48f), 28f, 32f, LightShadows.Soft);
+            PlaceBakedStreetLamp(zone2, new Vector3(40.0f, 0f, 148.75f), 0f, new Color(1.0f, 0.78f, 0.48f), 28f, 32f, LightShadows.Soft);
             PlaceBakedStreetLamp(zone2, new Vector3(62.5f, 0f, 206.0f), -90f, new Color(0.95f, 0.78f, 0.50f), 28f, 30f, LightShadows.Soft);
-            PlaceBakedStreetLamp(zone2, new Vector3(73.0f, 0f, 161.0f), -90f, new Color(0.95f, 0.74f, 0.46f), 22f, 15f, LightShadows.None);
+            PlaceBakedStreetLamp(zone2, new Vector3(79.25f, 0f, 160.0f), -90f, new Color(0.95f, 0.74f, 0.46f), 22f, 15f, LightShadows.None);
             MakePointLight(island, "LuzFachadaSobradoCentral", new Vector3(48.5f, 4.2f, 173.5f), new Color(1.0f, 0.78f, 0.48f), 26f, 15.0f, LightShadows.None);
-            MakePointLight(zone2, "LuzBecoLesteCortico", new Vector3(71.5f, 4.4f, 184.0f), new Color(0.66f, 0.80f, 1.0f), 24f, 14.5f, LightShadows.None);
-            MakePointLight(zone2, "LuzBecoOesteCortico", new Vector3(26.0f, 4.2f, 192.0f), new Color(0.70f, 0.80f, 0.96f), 24f, 10.5f, LightShadows.None);
-
-            Act7PbrFactory.OverheadCable(zone2, "CaboCort_1", new Vector3(31.5f, 6.7f, 155.5f), new Vector3(73.0f, 6.7f, 161.0f), 1.65f, pal.wireCable);
-            Act7PbrFactory.OverheadCable(zone2, "CaboCort_2", new Vector3(73.0f, 6.7f, 161.0f), new Vector3(62.5f, 6.7f, 206.0f), 1.85f, pal.wireCable);
-            Act7PbrFactory.OverheadCable(zone2, "CaboCort_3", new Vector3(31.5f, 6.7f, 155.5f), new Vector3(48.5f, 6.2f, 183.5f), 1.25f, pal.wireCable);
+            // 2026-12-10: as duas luzes dos becos leste/oeste eram pontos soltos a 4 m de altura, sem luminária — agora têm
+            // arandela chumbada na parede mais perto (Act7CorticoAlleys.WallLamp). Os 3 fios CaboCort (40 m de poste a
+            // poste por cima dos telhados, um terminando no meio do quintal) saíram: a fiação agora sai do topo de cada
+            // poste para os suportes de parede dos barracos (Act7CorticoAlleys.Cables).
+            if (!Act7CorticoAlleys.WallLamp(zone2, "LuzBecoLesteCortico", new Vector3(77.6f, 2.45f, 184.0f), Vector3.left, new Color(0.66f, 0.80f, 1.0f), 20f, 9f))
+                log.AppendLine("AVISO: luz do beco leste sem parede para a arandela");
+            if (!Act7CorticoAlleys.WallLamp(zone2, "LuzBecoOesteCortico", new Vector3(22.1f, 2.45f, 192.0f), Vector3.right, new Color(0.70f, 0.80f, 0.96f), 20f, 7.5f))
+                log.AppendLine("AVISO: luz do beco oeste sem parede para a arandela");
 
             // Janela da Moradora — Cycles PBR 2K (Act7_ResidentWindow + Act7_ResidentCurtain)
             BuildResidentWindow(zone2, new Vector3(20.24f, 1.55f, 163.5f), dlgFirst, dlgReminder, dlgHasCrowbar, crowbarItem, clipKnock);
@@ -498,10 +539,10 @@ namespace TheDelivery.EditorTools
             BuildCrowbarPickup(zone2, new Vector3(75.5f, 0f, 174.5f), crowbarItem);
 
             // 4 Esconderijos (HideSpots) bem espaçados: casinha real Cycles PBR Outhouse + Carga + Pallets + Carro
-            BuildHideSpotOuthouse(zone2, "HideSpot_Z2_Banheiro", new Vector3(25.5f, 0f, 178.0f), 90f, clipDoorOpen, clipDoorLocked);
-            BuildHideSpotCrate(zone2, "HideSpot_Z2_Lona", new Vector3(62.5f, 0f, 180.0f), 90f, tarpCargoPrefab, audit);
-            BuildHideSpotCrate(zone2, "HideSpot_Z2_PalletsNE", new Vector3(74.5f, 0f, 202.0f), -135f, palletsPrefab, audit);
-            BuildHideSpotVehicle(zone2, "HideSpot_Z2_CarroNW", new Vector3(26.5f, 0f, 201.5f), 24f, carWagon, audit);
+            BuildHideSpotOuthouse(zone2, "HideSpot_Z2_Banheiro", new Vector3(21.3f, 0f, 178.0f), 90f, clipDoorOpen, clipDoorLocked);
+            BuildHideSpotCrate(zone2, "HideSpot_Z2_Lona", new Vector3(64.6f, 0f, 180.0f), 0f, tarpCargoPrefab, audit);
+            BuildHideSpotCrate(zone2, "HideSpot_Z2_PalletsNE", new Vector3(78.6f, 0f, 202.5f), 0f, palletsPrefab, audit);
+            BuildHideSpotVehicle(zone2, "HideSpot_Z2_CarroNW", new Vector3(29.0f, 0f, 209.6f), 90f, carWagon, audit);
 
             // BAR & SINUCA fechado (X: 43..57, Z: 214..225) — boteco real com letreiro Cycles PBR, porta corrugada 24 lâminas,
             // interior detalhado (balcão, geladeira, fliperama, TV, filtro de barro, mesas) e porta de aço SteelDoor atrás!
@@ -511,10 +552,10 @@ namespace TheDelivery.EditorTools
             Act7PbrFactory.TiledBox(barGroup, "Bar_Teto", new Vector3(50.0f, 4.28f, 219.5f), new Vector3(14.8f, 0.24f, 11.8f), pal.corrugatedTin, 0.5f);
             Act7PbrFactory.TiledBox(barGroup, "Bar_FrenteO", new Vector3(45.5f, 2.1f, 214.05f), new Vector3(5.0f, 4.2f, 0.44f), pal.ochrePlaster, 0.45f);
             Act7PbrFactory.TiledBox(barGroup, "Bar_FrenteL", new Vector3(54.5f, 2.1f, 214.05f), new Vector3(5.0f, 4.2f, 0.44f), pal.ochrePlaster, 0.45f);
-            Act7PbrFactory.TiledBox(barGroup, "Bar_FrenteVerga", new Vector3(50.0f, 3.55f, 214.05f), new Vector3(4.2f, 1.3f, 0.48f), pal.rawConcrete, 0.5f);
+            Act7PbrFactory.TiledBox(barGroup, "Bar_FrenteVerga", new Vector3(50.0f, 3.525f, 214.05f), new Vector3(4.0f, 1.35f, 0.44f), pal.rawConcrete, 0.5f);
             // Marquise metálica + letreiro luminoso Cycles PBR 2K montado NA BORDA FRONTAL da marquise (zero recorte!)
-            Act7PbrFactory.TiledBox(barGroup, "Bar_MarquiseZinco", new Vector3(50.0f, 3.32f, 212.8f), new Vector3(13.8f, 0.14f, 2.3f), pal.corrugatedTin, 0.65f, collider: false);
-            Act7BakedKit.Place(barGroup, "Act7_BarNeonSign", new Vector3(50.0f, 3.84f, 211.72f), 180f, 1.0f, collider: false);
+            Act7PbrFactory.TiledBox(barGroup, "Bar_MarquiseZinco", new Vector3(50.0f, 3.46f, 212.8f), new Vector3(13.8f, 0.14f, 2.3f), pal.corrugatedTin, 0.65f, collider: false);
+            Act7BakedKit.Place(barGroup, "Act7_BarNeonSign", new Vector3(50.0f, 3.98f, 211.72f), 180f, 1.0f, collider: false);
             Act7BakedKit.Place(barGroup, "WindowFrameL", new Vector3(45.6f, 1.25f, 213.80f), 180f, 1.0f, collider: false);
             Act7BakedKit.Place(barGroup, "WindowFrameL", new Vector3(54.4f, 1.25f, 213.80f), 180f, 1.0f, collider: false);
             Act7BakedKit.Place(barGroup, "PorchLamp", new Vector3(47.2f, 2.95f, 213.80f), 180f, 1.0f, collider: false);
@@ -523,32 +564,32 @@ namespace TheDelivery.EditorTools
             barNeonLight.gameObject.AddComponent<FlickeringLight>();
 
             // Parede norte do bar com porta dos fundos SteelDoor Cycles PBR (X = 49.2..50.8, Z = 225.0)
-            Act7PbrFactory.TiledBox(barGroup, "Bar_FundoO", new Vector3(46.1f, 2.1f, 225.0f), new Vector3(6.2f, 4.2f, 0.42f), pal.rawConcrete, 0.45f);
-            Act7PbrFactory.TiledBox(barGroup, "Bar_FundoL", new Vector3(53.9f, 2.1f, 225.0f), new Vector3(6.2f, 4.2f, 0.42f), pal.rawConcrete, 0.45f);
-            Act7PbrFactory.TiledBox(barGroup, "Bar_FundoVerga", new Vector3(50.0f, 3.20f, 225.0f), new Vector3(1.8f, 2.0f, 0.44f), pal.rawConcrete, 0.5f);
+            // 2026-12-10: vão EXATO da folha (1,0 × 2,1 m) com o batente (1,14 × 2,19) centrado na parede, escala 1 —
+            // antes o vão era 1,6 × 2,2 e o batente em escala 1,15 (2,52 m de altura): sobrava fresta dos lados e o
+            // batente atravessava a verga em cima
+            Act7PbrFactory.TiledBox(barGroup, "Bar_FundoO", new Vector3(46.25f, 2.1f, 225.0f), new Vector3(6.5f, 4.2f, 0.42f), pal.rawConcrete, 0.45f);
+            Act7PbrFactory.TiledBox(barGroup, "Bar_FundoL", new Vector3(53.75f, 2.1f, 225.0f), new Vector3(6.5f, 4.2f, 0.42f), pal.rawConcrete, 0.45f);
+            Act7PbrFactory.TiledBox(barGroup, "Bar_FundoVerga", new Vector3(50.0f, 3.15f, 225.0f), new Vector3(1.0f, 2.1f, 0.42f), pal.rawConcrete, 0.5f);
             CreateBakedDoor(barGroup, "PortaFundosBar", new Vector3(50.0f, 0f, 225.0f), 0f, openAngle: 95f, startOpen: false, locked: false,
-                useSteelDoor: true, clipDoorOpen, clipDoorLocked);
+                useSteelDoor: true, clipDoorOpen, clipDoorLocked, scale: 1.0f, fitWallCenter: true);
 
             // Interior detalhado do bar
-            if (cafeCounterModel != null)
-                PlaceOptionalProp(barGroup, cafeCounterModel, new Vector3(45.5f, 0f, 219.5f), 90f, 1.0f, 0f, audit);
-            else
-                Act7PbrFactory.TiledBox(barGroup, "BalcaoBar", new Vector3(45.5f, 0.54f, 219.5f), new Vector3(1.1f, 1.08f, 5.4f), pal.woodPlanks, 0.65f);
-            PlaceOptionalProp(barGroup, arcadePrefab, new Vector3(55.4f, 0f, 217.2f), -90f, 1.0f, 0f, audit);
+            // 2026-12-10 (v2): balcão, banquetas, sinuca, garrafas etc. vêm do kit de boteco (Act7BarDressing, packs Act7BarFurniture/Act7BarSmall)
+            PlaceOptionalProp(barGroup, arcadePrefab, new Vector3(56.0f, 0f, 215.7f), -90f, 1.0f, 0f, audit);
             PlaceOptionalProp(barGroup, fridgePrefab, new Vector3(44.4f, 0f, 223.2f), 90f, 1.0f, 0f, audit);
             PlaceOptionalProp(barGroup, tvGlowPrefab, new Vector3(55.2f, 1.70f, 222.0f), -125f, 0.90f, 1.70f, audit);
             Act7BakedKit.Place(barGroup, "WaterFilter", new Vector3(46.2f, 0f, 223.4f), 145f, 1.0f);
-            Act7BakedKit.Place(barGroup, "CrateStack", new Vector3(54.8f, 0f, 223.2f), -25f, 0.85f);
-            Act7BakedKit.Place(barGroup, "PlasticTable", new Vector3(52.4f, 0f, 218.2f), 15f, 1.0f);
-            Act7BakedKit.Place(barGroup, "PlasticChair", new Vector3(51.4f, 0f, 218.2f), 90f, 1.0f);
-            Act7BakedKit.Place(barGroup, "TrashBin", new Vector3(46.8f, 0f, 216.2f), 20f, 1.0f);
-            MakePointLight(barGroup, "LuzInteriorBarTV", new Vector3(53.4f, 2.5f, 220.0f), new Color(0.55f, 0.76f, 1.0f), 13f, 8.0f, LightShadows.None);
+            Act7BakedKit.Place(barGroup, "TrashBin", new Vector3(46.05f, 0f, 214.7f), 20f, 1.0f);
+            MakePointLight(barGroup, "LuzInteriorBarTV", new Vector3(55.0f, 2.2f, 222.0f), new Color(0.55f, 0.76f, 1.0f), 6f, 3.0f, LightShadows.None);
+            Act7BarDressing.Build(barGroup, pal, log);   // 2026-12-10: sinuca, garrafas, banquetas, mesas, ventilador, cartazes
 
             // Porta de aço corrugada REAL Cycles PBR (Act7_ShutterHood + Act7_BarShutter de 24 lâminas!)
-            rig.barJammedShutter = BuildJammedShutter(barGroup, new Vector3(50.0f, 0f, 214.05f), crowbarItem, clipShutter, clipDoorLocked);
+            // 2026-12-10: caixa do rolo e trilhos presos NA FACE da fachada (antes a caixa de 48 cm estava enfiada dentro da
+            // parede e da verga); verga desce até o topo da folha (2,85 m) e a marquise sobe acima da caixa
+            rig.barJammedShutter = BuildJammedShutter(barGroup, new Vector3(50.0f, 0f, 213.60f), crowbarItem, clipShutter, clipDoorLocked);
 
             PlaceOptionalProp(zone2, trashBag, new Vector3(22.0f, 0f, 152.5f), 40f, 1.0f, 0f, audit);
-            PlaceOptionalProp(zone2, cardboard, new Vector3(68.0f, 0f, 152.0f), 15f, 1.1f, 0f, audit);
+            PlaceOptionalProp(zone2, cardboard, new Vector3(68.0f, 0f, 150.2f), 15f, 1.1f, 0f, audit);
             PlaceOptionalProp(zone2, trashBag, new Vector3(58.5f, 0f, 212.2f), -70f, 1.0f, 0f, audit);
 
             rig.courtyardEntryTrigger = MakeZoneTrigger(triggersGroup, "Trigger_Zone2_Cortico", "zone2-courtyard", new Vector3(28.5f, 1.5f, 149.2f), new Vector3(7.0f, 3.0f, 2.6f));
@@ -616,13 +657,10 @@ namespace TheDelivery.EditorTools
             // Ônibus sucateado + Gerador Diesel GenSet + Tanque Diesel + Carretel + Fusível Cartucho REAL (Oeste!)
             if (busPrefab != null)
             {
-                var scrapBus = Act7SceneSetup.PlacePrefabGrounded(zone3, busPrefab, new Vector3(29.5f, 0f, 294.0f), 18f, 1.0f, 0f);
+                // 2026-12-10: alinhado sob a cobertura da oficina (gerador, tanque e cabos agora em Act7DepotDressing)
+                var scrapBus = Act7SceneSetup.PlacePrefabGrounded(zone3, busPrefab, new Vector3(27.5f, 0f, 295.0f), 0f, 1.0f, 0f);
                 if (scrapBus != null) audit.Add(scrapBus);
             }
-            Act7BakedKit.Place(zone3, "GenSet", new Vector3(34.8f, 0f, 291.2f), -25f, 1.0f);
-            Act7BakedKit.Place(zone3, "DieselTank", new Vector3(23.5f, 0f, 286.5f), 15f, 1.0f);
-            Act7BakedKit.Place(zone3, "CableReel", new Vector3(35.8f, 0f, 296.5f), 40f, 1.0f);
-            Act7BakedKit.Place(zone3, "GroundCables", new Vector3(34.2f, 0.01f, 293.5f), 20f, 1.0f, collider: false);
             BuildFusePickup(zone3, new Vector3(33.4f, 0f, 295.2f), fuseItem);
 
             // Guarita do vigia detalhada (X: 70..77, Z: 298..306) com mobiliário completo Cycles PBR!
@@ -653,44 +691,45 @@ namespace TheDelivery.EditorTools
             PlaceOptionalProp(booth, tvGlowPrefab, new Vector3(75.0f, 0.78f, 302.9f), -75f, 0.75f, 0.78f, audit);
             BuildOrder0413LoreNote(booth, new Vector3(74.65f, 0.80f, 301.65f));
 
-            // Pátio industrial denso (Containers, caixas, tambores, pneus, torre d'água, guarita auxiliar, carros, entulho, refletores!)
-            PlaceOptionalProp(zone3, shipCargoModel, new Vector3(42.5f, 0f, 286.0f), 10f, 0.92f, 0f, audit);
-            PlaceOptionalProp(zone3, shipCargoModel, new Vector3(66.5f, 0f, 322.0f), -18f, 0.92f, 0f, audit);
-            PlaceOptionalProp(zone3, shipCargoModel, new Vector3(26.5f, 0f, 314.0f), 85f, 0.88f, 0f, audit);
-            Act7BakedKit.Place(zone3, "WaterTower", new Vector3(78.5f, 0f, 272.0f), -35f, 1.0f);
+            // 2026-12-10: pátio ORGANIZADO por setores (balança, oficina coberta, baias de triagem, caçambas, prensados,
+            // contêineres, expedição) — kit próprio Act7Depot*, sem as 3 cópias do contêiner do navio nem peças soltas repetidas.
+            Act7DepotDressing.Build(zone3, pal, log);
+            Act7BakedKit.Place(zone3, "WaterTower", new Vector3(80.8f, 0f, 266.3f), -35f, 1.0f);   // canto SE (o labirinto de prensados ocupa o resto)
             Act7BakedKit.Place(zone3, "Shelter_Booth", new Vector3(58.5f, 0f, 333.5f), 180f, 1.0f);
-            Act7BakedKit.Place(zone3, "DrumCluster", new Vector3(56.5f, 0f, 282.0f), 15f, 1.1f);
-            Act7BakedKit.Place(zone3, "TireStack", new Vector3(58.5f, 0f, 294.5f), 0f, 1.15f);
-            Act7BakedKit.Place(zone3, "CrateStack", new Vector3(44.5f, 0f, 308.0f), 22f, 1.1f);
-            Act7BakedKit.Place(zone3, "PlankPile", new Vector3(62.5f, 0f, 308.5f), -35f, 1.0f);
-            Act7BakedKit.Place(zone3, "RubblePile", new Vector3(24.0f, 0f, 274.0f), 42f, 1.2f);
+            Act7BakedKit.Place(zone3, "RubblePile", new Vector3(21.8f, 0f, 265.0f), 42f, 1.2f);
             Act7BakedKit.Place(zone3, "SignRestricted", new Vector3(44.5f, 0f, 263.5f), 180f, 1.0f);
-            Act7BakedKit.Place(zone3, "OilStain", new Vector3(50.0f, 0.015f, 298.0f), 0f, 1.5f, collider: false);
-            Act7BakedKit.Place(zone3, "OilStain", new Vector3(36.0f, 0.015f, 295.0f), 45f, 1.3f, collider: false);
 
-            PlaceOptionalProp(zone3, palletsPrefab, new Vector3(57.5f, 0f, 289.5f), 28f, 1.2f, 0f, audit);
-            PlaceOptionalProp(zone3, carSedan, new Vector3(58.0f, 0f, 314.0f), -52f, 1.0f, 0f, audit);
-            PlaceOptionalProp(zone3, carHatch, new Vector3(36.5f, 0f, 310.0f), 38f, 1.0f, 0f, audit);
-            PlaceOptionalProp(zone3, burnBarrelC, new Vector3(45.2f, 0f, 275.5f), 0f, 1.0f, 0f, audit);
-            MakePointLight(zone3, "LuzLataoFerroVelho", new Vector3(45.2f, 1.55f, 275.5f), new Color(1.0f, 0.46f, 0.14f), 15f, 9.5f, LightShadows.None);
-            PlaceOptionalProp(zone3, trashBag, new Vector3(62.5f, 0f, 333.5f), 20f, 1.0f, 0f, audit);
-            PlacePuddle(zone3, new Vector3(50.0f, 0.024f, 282.0f), 5.5f, 6.4f, 8f, pal.rainPuddle);
+            // fila de desmonte: dois carros aguardando, alinhados de frente para a pista
+            PlaceOptionalProp(zone3, carHatch, new Vector3(38.6f, 0f, 311.4f), 90f, 1.0f, 0f, audit);
+            PlaceOptionalProp(zone3, carSedan, new Vector3(38.6f, 0f, 315.3f), 90f, 1.0f, 0f, audit);
+            // latão do vigia da balança (aquece quem pesa à noite)
+            PlaceOptionalProp(zone3, burnBarrelC, new Vector3(58.8f, 0f, 280.4f), 0f, 1.0f, 0f, audit);
+            MakePointLight(zone3, "LuzLataoFerroVelho", new Vector3(58.8f, 1.55f, 280.4f), new Color(1.0f, 0.46f, 0.14f), 15f, 9.5f, LightShadows.None);
+            PlaceOptionalProp(zone3, trashBag, new Vector3(70.6f, 0f, 336.9f), 20f, 1.0f, 0f, audit);
+            PlacePuddle(zone3, new Vector3(50.0f, 0.024f, 287.5f), 5.5f, 6.4f, 8f, pal.rainPuddle);
             PlacePuddle(zone3, new Vector3(50.0f, 0.024f, 324.0f), 6.0f, 5.2f, -15f, pal.rainPuddle);
 
-            // 3 Esconderijos (HideSpots) distribuídos no Ferro-Velho
-            BuildHideSpotCrate(zone3, "HideSpot_Z3_Onibus", new Vector3(23.5f, 0f, 296.0f), 90f, palletsPrefab, audit);
+            // 3 Esconderijos (HideSpots) — cada um com uma cobertura diferente: parede de pneus da oficina (kit),
+            // carga sob lona na guarita, paletes empilhados perto do portão
+            BuildHideSpotCrate(zone3, "HideSpot_Z3_Onibus", new Vector3(23.5f, 0f, 296.0f), 90f, null, audit);
             BuildHideSpotCrate(zone3, "HideSpot_Z3_Guarita", new Vector3(72.8f, 0f, 304.6f), 180f, tarpCargoPrefab, audit);
-            BuildHideSpotCrate(zone3, "HideSpot_Z3_PertoPortao", new Vector3(40.5f, 0f, 323.5f), 45f, tarpCargoPrefab, audit);
+            BuildHideSpotCrate(zone3, "HideSpot_Z3_PertoPortao", new Vector3(40.5f, 0f, 323.5f), 45f, palletsPrefab, audit);
+            // 2026-12-11: 4º esconderijo — atrás da lona azul, no fundo do contêiner aberto que alguém usava de abrigo
+            if (Act7BakedKit.GetMesh("DP_ContainerOpen") != null)
+            {
+                var hsC = Act7SceneSetup.Group(zone3, "HideSpot_Z3_ConteinerAbrigo");
+                hsC.SetPositionAndRotation(new Vector3(78.35f, 0.19f, 331.2f), Quaternion.Euler(0f, -90f, 0f));   // na frente da lona; esconde atrás dela
+                AddHideSpotComponent(hsC, "Esconder-se atrás da lona", new Vector3(0.25f, 0.02f, -1.65f), new Vector3(0f, 0.02f, 1.2f),
+                    new Vector3(1.4f, 1.75f, 1.6f), null);
+            }
 
             // Torres de refletores industriais REAL Cycles PBR (FloodPole) — 2 Spot Lights com sombra + 3 refletores de preenchimento!
             Act7BakedKit.Place(zone3, "FloodPole", new Vector3(41.5f, 0f, 298.0f), 90f, 1.0f);
             MakeDownSpotLight(zone3, "FloodSpot_Centro", new Vector3(42.5f, 6.4f, 298.0f), new Color(0.88f, 0.92f, 1.0f), 32f, 52f, 128f, LightShadows.Soft);
             Act7BakedKit.Place(zone3, "FloodPole", new Vector3(56.5f, 0f, 334.5f), -90f, 1.0f);
             MakeDownSpotLight(zone3, "FloodSpot_Portao", new Vector3(55.5f, 6.4f, 334.5f), new Color(1.0f, 0.84f, 0.56f), 28f, 44f, 126f, LightShadows.Soft);
-            Act7BakedKit.Place(zone3, "FloodPole", new Vector3(64.5f, 0f, 276.0f), -135f, 1.0f);
             MakePointLight(zone3, "RefletorPatioEntrada", new Vector3(49.5f, 6.4f, 278.5f), new Color(1.0f, 0.78f, 0.46f), 36f, 28f, LightShadows.None);
             MakePointLight(zone3, "RefletorPatioGuarita", new Vector3(65.0f, 6.0f, 303.0f), new Color(0.70f, 0.84f, 1.0f), 32f, 24f, LightShadows.None);
-            MakePointLight(zone3, "LuzTrabalhoOnibus", new Vector3(34.0f, 3.3f, 293.5f), new Color(1.0f, 0.84f, 0.54f), 20f, 16f, LightShadows.None);
             Act7PbrFactory.OverheadCable(zone3, "CaboDep_1", new Vector3(41.5f, 6.5f, 298.0f), new Vector3(56.5f, 6.5f, 334.5f), 1.45f, pal.wireCable);
 
             rig.scrapyardEntryTrigger = MakeZoneTrigger(triggersGroup, "Trigger_Zone3_FerroVelho", "zone3-scrapyard", new Vector3(50.0f, 1.5f, 263.8f), new Vector3(9.6f, 3.0f, 2.8f));
@@ -701,21 +740,23 @@ namespace TheDelivery.EditorTools
             // ==================================================================
             var precinct = Act7SceneSetup.Group(slumsRoot, "Zona4_AvenidaEDelegacia4DP");
 
-            MakeFloorSlab(slumsNav, "Piso_AvenidaAsfalto", new Vector3(50.0f, 0f, 375.5f), new Vector3(16.4f, 0.20f, 75.6f), pal.wetAsphalt, 0.30f);
+            // 2026-12-11: o asfalto termina onde a praça começa (z 397,8). Antes ia até 413,3 e os dois tampos em y 0
+            // se sobrepunham em 254 m² bem na frente da Delegacia → z-fighting. Começa em 338,3, onde a terra do ferro-velho acaba.
+            MakeFloorSlab(slumsNav, "Piso_AvenidaAsfalto", new Vector3(50.0f, 0f, 368.05f), new Vector3(16.4f, 0.20f, 59.5f), pal.wetAsphalt, 0.30f);
             MakeFloorSlab(slumsNav, "Piso_CalcadaAvenidaO", new Vector3(38.0f, 0.10f, 375.5f), new Vector3(8.2f, 0.20f, 75.6f), pal.sidewalk, 0.45f);
             MakeFloorSlab(slumsNav, "Piso_CalcadaAvenidaL", new Vector3(62.0f, 0.10f, 375.5f), new Vector3(8.2f, 0.20f, 75.6f), pal.sidewalk, 0.45f);
-            MakeFloorSlab(slumsNav, "Piso_PracaDelegacia", new Vector3(50.0f, 0f, 406.0f), new Vector3(32.4f, 0.20f, 16.4f), pal.sidewalk, 0.45f);
+            MakeFloorSlab(slumsNav, "Piso_PracaDelegacia", new Vector3(50.0f, 0f, 406.0f), new Vector3(32.0f, 0.20f, 16.4f), pal.sidewalk, 0.45f);
 
             // Faixa amarela central, lombada, bocas de lobo, bueiros, poças e mobiliário urbano brasileiro REAL!
             for (float z = 342f; z <= 394f; z += 6.5f)
-                Act7PbrFactory.TiledBox(precinct, "FaixaAmarelaAv", new Vector3(50.0f, 0.014f, z), new Vector3(0.16f, 0.008f, 3.0f), pal.hazardYellow, 0.5f, collider: false);
+                Act7PbrFactory.TiledBox(precinct, "FaixaAmarelaAv", new Vector3(50.0f, 0.010f, z), new Vector3(0.16f, 0.008f, 3.0f), pal.hazardYellow, 0.5f, collider: false);
             Act7BakedKit.Place(precinct, "SpeedBump", new Vector3(50.0f, 0.01f, 392.0f), 0f, 1.4f, collider: false);
-            Act7BakedKit.Place(precinct, "Manhole", new Vector3(48.5f, 0.01f, 362.0f), 0f, 1.0f, collider: false);
+            Act7BakedKit.Place(precinct, "Manhole", new Vector3(48.5f, 0.016f, 362.0f), 0f, 1.0f, collider: false);
             Act7BakedKit.Place(precinct, "DrainGrate", new Vector3(42.2f, 0.01f, 354.0f), 90f, 1.0f, collider: false);
             Act7BakedKit.Place(precinct, "DrainGrate", new Vector3(57.8f, 0.01f, 378.0f), -90f, 1.0f, collider: false);
-            PlacePuddle(precinct, new Vector3(48.2f, 0.018f, 354.0f), 4.8f, 6.4f, 10f, pal.rainPuddle);
-            PlacePuddle(precinct, new Vector3(52.4f, 0.018f, 376.0f), 5.4f, 6.8f, -14f, pal.rainPuddle);
-            PlacePuddle(precinct, new Vector3(49.5f, 0.018f, 396.0f), 6.2f, 5.4f, 6f, pal.rainPuddle);
+            PlacePuddle(precinct, new Vector3(48.2f, 0.022f, 354.0f), 4.8f, 6.4f, 10f, pal.rainPuddle);
+            PlacePuddle(precinct, new Vector3(52.4f, 0.022f, 376.0f), 5.4f, 6.8f, -14f, pal.rainPuddle);
+            PlacePuddle(precinct, new Vector3(49.5f, 0.022f, 396.0f), 6.2f, 5.4f, 6f, pal.rainPuddle);
 
             // Postes 7 m StreetLamp reais + semáforo + banca de jornal + orelhão + bancos + hidrante + ponto de ônibus + lojas reais!
             PlaceBakedStreetLamp(precinct, new Vector3(41.2f, 0.10f, 354.0f), 90f, new Color(0.88f, 0.92f, 1.0f), 26f, 22f, LightShadows.None);
@@ -825,14 +866,60 @@ namespace TheDelivery.EditorTools
             go.transform.SetParent(parent, false);
             go.transform.position = wireTipPos;
 
+            // 2026-12-10: CABO DE VERDADE. Antes o "fio" era só uma linha azul brilhante reta do poste até a água — não lia
+            // como cabo. Agora: ramal de borracha preta (tubo de 2,4 cm) que despenca do poste numa curva pesada, pousa na
+            // água, corre ~2 m meio afundado e termina rompido, com a capa rasgada e os fios de cobre abertos em leque.
+            // O arco elétrico azul fica SÓ na ponta (cobre → água), com anéis na água a cada descarga.
+            const float waterTop = 0.035f;
+            Vector3 flatDir = new Vector3(wireOriginPos.x - wireTipPos.x, 0f, wireOriginPos.z - wireTipPos.z).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, flatDir);
+            Vector3 landing = new Vector3(wireTipPos.x, waterTop, wireTipPos.z) + flatDir * 1.35f + side * 0.25f;
+            var cablePts = new List<Vector3>();
+            // trecho que despenca: bezier cúbica — sai quase na vertical do poste e chega deitada na água
+            Vector3 b0 = wireOriginPos, b1 = wireOriginPos + Vector3.down * 2.6f - flatDir * 0.15f, b2 = landing + flatDir * 0.9f + Vector3.up * 0.35f, b3 = landing;
+            for (int i = 0; i <= 36; i++)
+            {
+                float u = i / 36f, v = 1f - u;
+                cablePts.Add(v * v * v * b0 + 3f * v * v * u * b1 + 3f * v * u * u * b2 + u * u * u * b3);
+            }
+            // trecho deitado na água, em leve S, meio afundado
+            Vector3 tipW = new Vector3(wireTipPos.x, waterTop + 0.004f, wireTipPos.z);
+            for (int i = 1; i <= 14; i++)
+            {
+                float u = i / 14f;
+                Vector3 q = Vector3.Lerp(landing, tipW, u) + side * (Mathf.Sin(u * Mathf.PI * 1.4f) * 0.22f);
+                q.y = waterTop - 0.002f + (u > 0.85f ? (u - 0.85f) * 0.5f : 0f);   // a ponta rompida levanta um tico
+                cablePts.Add(q);
+            }
+            Vector3 tipEnd = cablePts[cablePts.Count - 1];
+            Vector3 tipDir = (tipEnd - cablePts[cablePts.Count - 2]).normalized;
+
+            var insulation = Act7SceneSetup.MakeMat("Act7LiveWireInsulation", new Color(0.035f, 0.035f, 0.04f), 0.62f);
+            var copper = Act7SceneSetup.MakeMat("Act7LiveWireCopper", new Color(0.78f, 0.45f, 0.24f), 0.72f);
+            copper.SetFloat("_Metallic", 1f); EditorUtility.SetDirty(copper);
+            BuildTube(go.transform, "CaboRompidoPoste", cablePts, 0.012f, insulation, "Act7LiveWireCable");
+            // capa rasgada (anel um pouco mais largo, curto) + fios de cobre abertos em leque na ponta
+            BuildTube(go.transform, "CapaRasgada", new List<Vector3> { tipEnd - tipDir * 0.05f, tipEnd + tipDir * 0.012f }, 0.0145f, insulation, "Act7LiveWireSleeve");
+            for (int k = 0; k < 7; k++)
+            {
+                float a = k * Mathf.PI * 2f / 7f + 0.4f;
+                Vector3 spread = (side * Mathf.Cos(a) + Vector3.up * Mathf.Sin(a) * 0.6f) * (0.018f + 0.01f * (k % 3));
+                Vector3 s0 = tipEnd + side * Mathf.Cos(a) * 0.005f + Vector3.up * Mathf.Sin(a) * 0.005f;
+                Vector3 s1 = s0 + tipDir * (0.05f + 0.012f * (k % 4)) + spread;
+                Vector3 s2 = s1 + tipDir * 0.025f + spread * 0.6f + Vector3.down * 0.006f;
+                BuildTube(go.transform, "FioCobre_" + k, new List<Vector3> { s0, s1, s2 }, 0.0022f, copper, "Act7LiveWireStrand" + k);
+            }
+
             var originTr = Act7SceneSetup.Group(go.transform, "WireOrigin");
-            originTr.position = wireOriginPos;
+            originTr.position = tipEnd + tipDir * 0.06f + Vector3.up * 0.02f;   // o arco nasce no cobre exposto
             var tipTr = Act7SceneSetup.Group(go.transform, "WireTip");
-            tipTr.position = wireTipPos;
+            tipTr.position = tipEnd + tipDir * 0.32f + side * 0.08f;            // e morre na água logo à frente
+            tipTr.position = new Vector3(tipTr.position.x, waterTop, tipTr.position.z);
+            wireTipPos = tipTr.position;
 
             var lr = go.AddComponent<LineRenderer>();
-            lr.startWidth = 0.055f;
-            lr.endWidth = 0.032f;
+            lr.startWidth = 0.018f;
+            lr.endWidth = 0.006f;
             lr.material = Act7SceneSetup.MakeMat("Act7LiveWireArc", new Color(0.55f, 0.85f, 1.0f), 0.2f, new Color(2.5f, 5.2f, 9.0f));
             lr.shadowCastingMode = ShadowCastingMode.Off;
 
@@ -852,7 +939,7 @@ namespace TheDelivery.EditorTools
             em.rateOverTime = 28f;
             var sh = ps.shape;
             sh.shapeType = ParticleSystemShapeType.Hemisphere;
-            sh.radius = 0.35f;
+            sh.radius = 0.12f;
             var pr = sparksGo.GetComponent<ParticleSystemRenderer>();
             pr.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Packages/com.unity.render-pipelines.universal/Runtime/Materials/ParticlesUnlit.mat");
             pr.shadowCastingMode = ShadowCastingMode.Off;
@@ -865,7 +952,7 @@ namespace TheDelivery.EditorTools
             glowQuad.transform.SetParent(tipTr, false);
             glowQuad.transform.position = wireTipPos + Vector3.up * 0.015f;
             glowQuad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            glowQuad.transform.localScale = new Vector3(4.2f, 4.2f, 1f);
+            glowQuad.transform.localScale = new Vector3(2.6f, 2.6f, 1f);   // brilho só em volta da ponta rompida
             glowQuad.GetComponent<Renderer>().sharedMaterial = MakeRadialWaterGlowMaterial();
 
             var triggerCol = go.AddComponent<BoxCollider>();
@@ -901,6 +988,53 @@ namespace TheDelivery.EditorTools
             so.FindProperty("shockBurstClip").objectReferenceValue = buzzClip;
             so.ApplyModifiedPropertiesWithoutUndo();
             return hazard;
+        }
+
+        /// <summary>Tubo (cabo) ao longo de uma polilinha; malha salva em Assets/_Project/Meshes/Act7 para a cena referenciar.</summary>
+        private static GameObject BuildTube(Transform parent, string name, List<Vector3> worldPts, float radius, Material mat, string meshAsset)
+        {
+            const int sides = 8;
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, true);
+            go.transform.position = worldPts[0];
+            var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+            Vector3 prevN = Vector3.Cross((worldPts[1] - worldPts[0]).normalized, Vector3.up);
+            if (prevN.sqrMagnitude < 1e-4f) prevN = Vector3.right;
+            prevN.Normalize();
+            float len = 0f;
+            for (int i = 0; i < worldPts.Count; i++)
+            {
+                Vector3 t = (i == 0 ? worldPts[1] - worldPts[0] : i == worldPts.Count - 1 ? worldPts[i] - worldPts[i - 1] : worldPts[i + 1] - worldPts[i - 1]).normalized;
+                Vector3 n = Vector3.Cross(t, Vector3.Cross(prevN, t)).normalized; prevN = n;   // quadro sem torção
+                Vector3 b = Vector3.Cross(t, n);
+                if (i > 0) len += Vector3.Distance(worldPts[i], worldPts[i - 1]);
+                for (int k = 0; k <= sides; k++)
+                {
+                    float a = k * Mathf.PI * 2f / sides;
+                    Vector3 dir = n * Mathf.Cos(a) + b * Mathf.Sin(a);
+                    verts.Add(go.transform.InverseTransformPoint(worldPts[i] + dir * radius));
+                    norms.Add(dir);
+                    uvs.Add(new Vector2(k / (float)sides, len * 4f));
+                }
+                if (i > 0)
+                {
+                    int r0 = (i - 1) * (sides + 1), r1 = i * (sides + 1);
+                    for (int k = 0; k < sides; k++) { tris.Add(r0 + k); tris.Add(r1 + k); tris.Add(r0 + k + 1); tris.Add(r0 + k + 1); tris.Add(r1 + k); tris.Add(r1 + k + 1); }
+                }
+            }
+            string path = $"Assets/_Project/Meshes/Act7/{meshAsset}.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            bool isNew = mesh == null;
+            if (isNew) mesh = new Mesh();
+            mesh.Clear();
+            mesh.name = meshAsset;
+            mesh.SetVertices(verts); mesh.SetNormals(norms); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds(); mesh.RecalculateTangents();
+            if (isNew) AssetDatabase.CreateAsset(mesh, path); else EditorUtility.SetDirty(mesh);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.On;
+            return go;
         }
 
         private static Act7BreakerPanel BuildBreakerPanel(
@@ -1659,15 +1793,16 @@ namespace TheDelivery.EditorTools
 
             // Rotas amplas de patrulha contornando o quarteirão central do Cortiço e os containers do Ferro-Velho
             var routesRoot = Act7SceneSetup.Group(root, "Act7_LeninRoutes");
-            Transform z2Spawn = MakeSpawnPoint(routesRoot, "Lenin_Z2_Spawn", new Vector3(70.0f, 0.02f, 200.0f), -135f);
+            // 2026-12-10: pontos dentro das vielas novas do Cortiço (Act7CorticoAlleys)
+            Transform z2Spawn = MakeSpawnPoint(routesRoot, "Lenin_Z2_Spawn", new Vector3(77.6f, 0.02f, 199.0f), 180f);
             Transform[] z2Points =
             {
-                MakeSpawnPoint(routesRoot, "Z2_WP0", new Vector3(70.0f, 0.02f, 200.0f), 0f),
-                MakeSpawnPoint(routesRoot, "Z2_WP1", new Vector3(70.0f, 0.02f, 166.0f), 0f),
-                MakeSpawnPoint(routesRoot, "Z2_WP2", new Vector3(52.0f, 0.02f, 158.0f), 0f),
-                MakeSpawnPoint(routesRoot, "Z2_WP3", new Vector3(31.5f, 0.02f, 174.0f), 0f),
-                MakeSpawnPoint(routesRoot, "Z2_WP4", new Vector3(34.0f, 0.02f, 204.0f), 0f),
-                MakeSpawnPoint(routesRoot, "Z2_WP5", new Vector3(50.0f, 0.02f, 207.5f), 0f),
+                MakeSpawnPoint(routesRoot, "Z2_WP0", new Vector3(77.6f, 0.02f, 199.0f), 0f),
+                MakeSpawnPoint(routesRoot, "Z2_WP1", new Vector3(77.6f, 0.02f, 169.3f), 0f),
+                MakeSpawnPoint(routesRoot, "Z2_WP2", new Vector3(49.5f, 0.02f, 160.0f), 0f),
+                MakeSpawnPoint(routesRoot, "Z2_WP3", new Vector3(34.75f, 0.02f, 175.0f), 0f),
+                MakeSpawnPoint(routesRoot, "Z2_WP4", new Vector3(34.75f, 0.02f, 203.0f), 0f),
+                MakeSpawnPoint(routesRoot, "Z2_WP5", new Vector3(50.0f, 0.02f, 208.0f), 0f),
             };
 
             Transform z3Spawn = MakeSpawnPoint(routesRoot, "Lenin_Z3_Spawn", new Vector3(26.0f, 0.02f, 324.0f), 120f);
@@ -1741,6 +1876,19 @@ namespace TheDelivery.EditorTools
             capSo.FindProperty("antagonistAI").objectReferenceValue = ai;
             capSo.FindProperty("pullOut").objectReferenceValue = pullOut;
             capSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // 2026-12-11: presença sombria — luzes falham perto dele, isqueiro engasga, tela fecha, corpo fumega
+            var dread = leninGo.AddComponent<Act7KillerDread>();
+            var drSo = new SerializedObject(dread);
+            drSo.FindProperty("ai").objectReferenceValue = ai;
+            drSo.FindProperty("body").objectReferenceValue = bodyAnim;
+            drSo.FindProperty("smokeMat").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/FX/FireSmoke.mat");
+            drSo.FindProperty("emberMat").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/FX/FireSpark.mat");
+            // som: drone de presença (ElevenLabs, 2026-12-11) + crepitar das brasas (fogo dos barris filtrado)
+            drSo.FindProperty("droneClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/Act7/Act7_Lenin_PresenceDrone.wav");
+            drSo.FindProperty("crackleClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/Act7/Act7_Lenin_EmberCrackle.wav");
+            drSo.ApplyModifiedPropertiesWithoutUndo();
+            log.AppendLine("Lenin: presença sombria (Act7KillerDread) — luzes falham num raio de 11 m, isqueiro engasga, tela fecha, corpo fumega; drone + crepitar de brasa.");
 
             var breathGo = new GameObject("LeninInjuredBreathAudio");
             breathGo.transform.SetParent(leninGo.transform, false);

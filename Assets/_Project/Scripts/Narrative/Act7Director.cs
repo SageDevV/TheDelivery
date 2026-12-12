@@ -57,6 +57,19 @@ namespace TheDelivery.Narrative
         [Tooltip("Trilha sinistra do Lenin (loop sem emenda): entra quando ele se ergue das chamas e segue até o fim do ato.")]
         [SerializeField] private AudioClip leninScoreLoop;
         [Range(0f, 1f)] [SerializeField] private float leninScoreVolume = 1f;
+        [Tooltip("Suspense de exploração (ElevenLabs): entra quando a Clear recupera o controle depois da cutscene do Lenin se erguendo.")]
+        [SerializeField] private AudioClip suspenseExploreLoop;
+        [Range(0f, 1f)] [SerializeField] private float suspenseExploreVolume = 0.6f;
+
+        [Header("Áudios — Perseguição (mesmo ChaseMusic dos Atos 4/5)")]
+        [Tooltip("ChaseMusic da cena (KillerChaseLoop/Sting). Entra sozinho quando o Lenin passa a Chase/Attack.")]
+        [SerializeField] private ChaseMusic chaseMusic;
+        [Tooltip("Quanto sobra da trilha de exploração (suspense / trilha do Lenin) enquanto a perseguição toca: 0 = some.")]
+        [Range(0f, 1f)] [SerializeField] private float chaseBedDuck = 0f;
+        [Tooltip("Segundos para a trilha de exploração sumir quando a perseguição entra.")]
+        [SerializeField] private float chaseDuckAttack = 0.6f;
+        [Tooltip("Segundos para a trilha de exploração voltar depois que ele a perde.")]
+        [SerializeField] private float chaseDuckRelease = 4f;
 
         [Header("Áudios — Despertar e Corpo")]
         [SerializeField] private AudioClip heartbeatLoop;
@@ -109,11 +122,19 @@ namespace TheDelivery.Narrative
         private AudioSource engineSource;
         private AudioSource rainCabinSource;
         private AudioSource cityBedSource;
+        /// <summary>Cama distante da cidade (a Delegacia abafa lá dentro).</summary>
+        public AudioSource CityBedSource => cityBedSource;
         private AudioSource musicSource;
         private AudioSource leninScoreSource;
+        private AudioSource suspenseSource;
         private AudioSource heartbeatSource;
         private AudioSource breathingSource;
         private AudioSource foleySource;
+
+        // perseguição × trilha de exploração (2026-12-10)
+        private bool emergeCutscenePlaying;
+        private float chaseDuck = 1f;
+        private readonly BedDuck suspenseDuck = new BedDuck(), scoreDuck = new BedDuck();
 
         private Act7Lighter flashlight;   // o isqueiro (nome mantido: é a luz da mão em todo o ato)
         private float baseWalkSpeed = 1.6f;
@@ -143,6 +164,7 @@ namespace TheDelivery.Narrative
             cityBedSource = Make2DSource("CityNightBedAudio", loop: true);
             musicSource = Make2DSource("TensionMusicAudio", loop: true, bypassEffects: true);
             leninScoreSource = Make2DSource("LeninScoreAudio", loop: true, bypassEffects: true);
+            suspenseSource = Make2DSource("SuspenseExploreAudio", loop: true, bypassEffects: true);
             heartbeatSource = Make2DSource("HeartbeatAudio", loop: true, bypassEffects: true);
             breathingSource = Make2DSource("BreathingAudio", loop: true, bypassEffects: true);
             foleySource = Make2DSource("WakeFoleyAudio", loop: false, bypassEffects: true);
@@ -153,6 +175,8 @@ namespace TheDelivery.Narrative
             if (precinctArrivalTrigger != null) precinctArrivalTrigger.PlayerEntered += OnZoneTriggerEntered;
             if (precinctInterior != null && precinctInterior.InteriorEntryTrigger != null) precinctInterior.InteriorEntryTrigger.PlayerEntered += OnZoneTriggerEntered;
             if (breakerPanel != null) breakerPanel.AlleyPowerCut += OnAlleyPowerCut;
+            if (chaseMusic == null) chaseMusic = FindFirstObjectByType<ChaseMusic>();
+            if (chaseMusic != null) { chaseMusic.ChaseStarted += OnChaseStarted; chaseMusic.ChaseLost += OnChaseLost; chaseMusic.ChaseEnded += OnChaseEnded; }
         }
 
         private void OnDestroy()
@@ -163,6 +187,7 @@ namespace TheDelivery.Narrative
             if (precinctArrivalTrigger != null) precinctArrivalTrigger.PlayerEntered -= OnZoneTriggerEntered;
             if (precinctInterior != null && precinctInterior.InteriorEntryTrigger != null) precinctInterior.InteriorEntryTrigger.PlayerEntered -= OnZoneTriggerEntered;
             if (breakerPanel != null) breakerPanel.AlleyPowerCut -= OnAlleyPowerCut;
+            if (chaseMusic != null) { chaseMusic.ChaseStarted -= OnChaseStarted; chaseMusic.ChaseLost -= OnChaseLost; chaseMusic.ChaseEnded -= OnChaseEnded; }
         }
 
         private void OnZoneTriggerEntered(Act7ZoneTrigger trigger)
@@ -199,6 +224,7 @@ namespace TheDelivery.Narrative
 
         private void Update()
         {
+            if (chaseMusic != null) chaseMusic.Suppressed = ChaseMusicBlocked();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (!Act7GateKeypad.AnyOpen)
                 HandleDebugKeys();
@@ -207,6 +233,7 @@ namespace TheDelivery.Narrative
 
         protected override void OnBeatExit(Act7Beat nextBeat)
         {
+            emergeCutscenePlaying = false;   // a cutscene do Lenin se erguendo foi cortada pela troca de beat
             // o poste caído só existe depois da batida (o carro da introdução passa por ali)
             if (southBlockade != null) southBlockade.SetActive(nextBeat >= Act7Beat.PostCrashWake);
             // a cena do celular morrendo foi interrompida (troca de beat/checkpoint): some com o aparelho e devolve o controle
@@ -608,7 +635,10 @@ namespace TheDelivery.Narrative
             // a fala do quadro de luz não fica por cima da cutscene: some e volta depois, como lembrete da lanterna
             ThoughtSystem.Instance?.Interrupt(true);
             ThoughtSystem.Instance?.Hold();
+            emergeCutscenePlaying = true;
             yield return leninEmergeCutscene.Play(cam, onRiseStart: () => StartLeninScore(0f));
+            emergeCutscenePlaying = false;
+            StartSuspenseMusic(4f);   // a trilha da cutscene acaba com ela; o suspense entra junto com o controle
             ThoughtSystem.Instance?.Release();
             if (playerController != null) playerController.CanMove = couldMove;
             ThinkNow("Esse barulho lá atrás... não. Não pode ser ele. Ele tá vivo... e tá vindo.");
@@ -624,6 +654,22 @@ namespace TheDelivery.Narrative
             leninScoreSource.volume = fadeIn > 0f ? 0f : leninScoreVolume;
             leninScoreSource.Play();
             if (fadeIn > 0f) StartCoroutine(FadeAudioVolume(leninScoreSource, leninScoreVolume, fadeIn));
+        }
+
+        /// <summary>
+        /// Suspense de exploração (2026-12-10): começa só quando a cutscene do Lenin se erguendo termina e a Clear volta a
+        /// andar. A trilha da cutscene (leninScore) sai em fade nesse instante, então as duas nunca tocam juntas durante a cena.
+        /// </summary>
+        private void StartSuspenseMusic(float fadeIn)
+        {
+            if (leninScoreSource != null && leninScoreSource.isPlaying && leninScoreSource.clip == leninScoreLoop)
+                StartCoroutine(FadeAndStop(leninScoreSource, 3f));
+            if (suspenseSource == null || suspenseExploreLoop == null) return;
+            if (suspenseSource.isPlaying && suspenseSource.clip == suspenseExploreLoop) return;
+            suspenseSource.clip = suspenseExploreLoop;
+            suspenseSource.volume = fadeIn > 0f ? 0f : suspenseExploreVolume;
+            suspenseSource.Play();
+            if (fadeIn > 0f) StartCoroutine(FadeAudioVolume(suspenseSource, suspenseExploreVolume, fadeIn));
         }
 
         // ------------------------------------------------------------------ Beat 5: Zona 1 — Viela Alagada e Cabo Energizado
@@ -642,7 +688,7 @@ namespace TheDelivery.Narrative
         {
             PrepareFreeExploreState(courtyardSpawnPoint, teleportRadiusThreshold: 26f, phoneOnByDefault: true);
             if (breakerPanel != null) breakerPanel.ForceAlleyPowerCut();
-            StartLeninScore(1.5f);   // ele já se ergueu: a trilha segue (ou entra, ao começar deste beat)
+            StartSuspenseMusic(1.5f);   // ele já se ergueu: suspense de exploração (a trilha da cutscene ficou na cutscene)
 
             SaveManager.SaveCheckpoint("act7-slum-courtyard", includePose: true);
 
@@ -662,7 +708,7 @@ namespace TheDelivery.Narrative
         {
             PrepareFreeExploreState(scrapyardSpawnPoint, teleportRadiusThreshold: 28f, phoneOnByDefault: true);
             if (breakerPanel != null) breakerPanel.ForceAlleyPowerCut();
-            StartLeninScore(1.5f);   // ele já se ergueu: a trilha segue (ou entra, ao começar deste beat)
+            StartSuspenseMusic(1.5f);   // ele já se ergueu: suspense de exploração (a trilha da cutscene ficou na cutscene)
             if (barJammedShutter != null) barJammedShutter.ForceOpenInstant();
 
             SaveManager.SaveCheckpoint("act7-scrapyard", includePose: true);
@@ -683,7 +729,7 @@ namespace TheDelivery.Narrative
         {
             PrepareFreeExploreState(precinctSpawnPoint, teleportRadiusThreshold: 26f, phoneOnByDefault: false);
             if (breakerPanel != null) breakerPanel.ForceAlleyPowerCut();
-            StartLeninScore(1.5f);   // ele já se ergueu: a trilha segue (ou entra, ao começar deste beat)
+            StartSuspenseMusic(1.5f);   // ele já se ergueu: suspense de exploração (a trilha da cutscene ficou na cutscene)
             if (barJammedShutter != null) barJammedShutter.ForceOpenInstant();
             if (scrapyardPowerBox != null) scrapyardPowerBox.ForcePoweredInstant();
             if (scrapyardKeypad != null) scrapyardKeypad.ForceUnlockedInstant();
@@ -713,12 +759,20 @@ namespace TheDelivery.Narrative
             if (precinctInterior != null)
             {
                 precinctInterior.SetPower(true, instant: true);
-                precinctInterior.SetSecurityDoorOpen01(1f);
+                // 2026-12-11: a porta de aço começa FECHADA — a Clear abre com a interação. Fechar, só quando o policial pedir.
+                var sd = precinctInterior.SecurityDoor;
+                if (sd != null)
+                {
+                    if (!sd.IsOpen) sd.SetImmediate(0f);
+                    sd.AllowOpen = true; sd.AllowClose = false;
+                }
+                else precinctInterior.SetSecurityDoorOpen01(1f);
             }
             if (flashlight != null) { flashlight.On = false; flashlight.Raise = 0f; }   // luz acesa: o celular desce
 
             // a trilha do Lenin morre e o coração desacelera: o único momento de alívio do ato
             if (leninScoreSource != null && leninScoreSource.isPlaying) StartCoroutine(FadeAndStop(leninScoreSource, 5f));
+            if (suspenseSource != null && suspenseSource.isPlaying) StartCoroutine(FadeAndStop(suspenseSource, 5f));
             if (heartbeatSource != null && heartbeatSource.isPlaying) StartCoroutine(FadeAudioVolume(heartbeatSource, 0.12f, 6f));
             if (breathingSource != null && breathingSource.isPlaying) StartCoroutine(FadeAndStop(breathingSource, 6f));
 
@@ -752,7 +806,10 @@ namespace TheDelivery.Narrative
             if (copTalk != null) copTalk.Available = false;
             if (flashlight != null) { flashlight.On = false; flashlight.Raise = 0f; }
             precinctInterior.SetPower(true, instant: true);
-            precinctInterior.SetSecurityDoorOpen01(1f);
+            // a fala "fecha essa porta aí" pede a porta de aço aberta (pulo de beat/checkpoint: abre sem animação)
+            var secDoor = precinctInterior.SecurityDoor;
+            if (secDoor != null) { if (!secDoor.IsOpen) secDoor.SetImmediate(1f); secDoor.AllowClose = false; secDoor.AllowOpen = false; }
+            else precinctInterior.SetSecurityDoorOpen01(1f);
             if (precinctInterior.LobbySpawnPoint != null && Vector3.Distance(playerController.transform.position, precinctInterior.CounterTalkPoint.position) > 6f)
             {
                 var cc = playerController.GetComponent<CharacterController>();
@@ -761,6 +818,8 @@ namespace TheDelivery.Narrative
                 if (cc != null) cc.enabled = true;
             }
             ThoughtSystem.Instance?.Interrupt();
+            // o coração "calmo" do saguão (0,12) também cala na conversa; a caçada religa o seu
+            if (heartbeatSource != null && heartbeatSource.isPlaying) StartCoroutine(FadeAndStop(heartbeatSource, 1.5f));
             yield return ambush.Play(playerController, stalkerController);
             AdvanceToBeat(Act7Beat.PrecinctHunt);
         }
@@ -768,10 +827,12 @@ namespace TheDelivery.Narrative
         // ------------------------------------------------------------------ Beat 11: Caçada no escuro (esboço; fase C completa o combate)
         private IEnumerator BeatPrecinctHunt()
         {
+            TheDelivery.Player.ProximityHeartbeat.ScriptedSilence = false;
             if (playerController != null) { playerController.CanMove = true; playerController.CanRun = true; }
             if (precinctInterior != null && precinctInterior.PowerOn) precinctInterior.SetPower(false, instant: true);
             EnsureFlashlight();
             if (flashlight != null) { flashlight.gameObject.SetActive(true); flashlight.Raise = 1f; flashlight.On = true; }
+            if (suspenseSource != null && suspenseSource.isPlaying) StartCoroutine(FadeAndStop(suspenseSource, 1.5f));
             StartLeninScore(1.5f);
             StartLoop(heartbeatSource, heartbeatLoop, 0.62f, pitch: 0.95f);
             StartLoop(breathingSource, pantingLoop, 0.4f, pitch: 1f);
@@ -871,6 +932,7 @@ namespace TheDelivery.Narrative
         {
             if (playerController != null) playerController.CanRun = false;
             if (leninScoreSource != null && leninScoreSource.isPlaying) StartCoroutine(FadeAndStop(leninScoreSource, 6f));
+            if (suspenseSource != null && suspenseSource.isPlaying) StartCoroutine(FadeAndStop(suspenseSource, 6f));
             if (heartbeatSource != null && heartbeatSource.isPlaying) StartCoroutine(FadeAudioVolume(heartbeatSource, 0.15f, 7f));
             yield return new WaitForSeconds(3.5f);
             ThinkNow("Acabou... dessa vez acabou.");
@@ -1358,6 +1420,51 @@ namespace TheDelivery.Narrative
         {
             yield return FadeAudioVolume(src, 0f, duration);
             StopSource(src);
+        }
+
+        // ------------------------------------------------------------------ Perseguição × trilha de exploração (2026-12-10)
+        // O mesmo ChaseMusic dos Atos 4/5 decide quando há perseguição (AntagonistAI em Chase/Attack). Aqui o diretor só
+        // (1) bloqueia o chase durante cutscenes, para nunca cortar a música de uma cena, e (2) atenua a trilha de
+        // exploração (suspense / trilha do Lenin) enquanto ele toca, devolvendo-a devagar quando o Lenin a perde.
+
+        private bool ChaseMusicBlocked()
+        {
+            if (CurrentBeat < Act7Beat.SlumAlleyPower || CurrentBeat >= Act7Beat.ActEnd) return true;   // direção, batida, despertar, desfecho
+            if (emergeCutscenePlaying) return true;                                                       // Lenin se erguendo das chamas
+            if (CurrentBeat == Act7Beat.PrecinctAmbush) return true;                                      // emboscada no balcão
+            var ambush = precinctInterior != null ? precinctInterior.GetComponent<Act7PrecinctAmbush>() : null;
+            return ambush != null && ambush.Playing;
+        }
+
+        private void LateUpdate()
+        {
+            bool engaged = chaseMusic != null && chaseMusic.Active;
+            float target = engaged ? chaseBedDuck : 1f;
+            float secs = engaged ? chaseDuckAttack : chaseDuckRelease;
+            chaseDuck = Mathf.MoveTowards(chaseDuck, target, Time.deltaTime / Mathf.Max(0.01f, secs));
+            suspenseDuck.Apply(suspenseSource, chaseDuck);
+            scoreDuck.Apply(leninScoreSource, chaseDuck);
+        }
+
+        private void OnChaseStarted() => Debug.Log($"[Act7Director] perseguição ({CurrentBeat}): trilha de exploração atenua em {chaseDuckAttack:0.0}s");
+        private void OnChaseLost() => Debug.Log($"[Act7Director] Lenin perdeu a Clear: trilha de exploração volta em {chaseDuckRelease:0.0}s");
+        private void OnChaseEnded() => Debug.Log("[Act7Director] música de perseguição terminou");
+
+        /// <summary>
+        /// Multiplicador de volume por cima do que os fades/beat já escrevem na fonte: guarda o volume "de verdade" (o
+        /// último que alguém além daqui escreveu) e aplica volume × atenuação. Assim os FadeAudioVolume dos beats seguem
+        /// valendo, e a perseguição só abaixa/devolve por cima deles.
+        /// </summary>
+        private sealed class BedDuck
+        {
+            private float baseVol, applied = -1f;
+            public void Apply(AudioSource src, float k)
+            {
+                if (src == null || !src.isPlaying) { applied = -1f; return; }
+                if (applied < 0f || Mathf.Abs(src.volume - applied) > 1e-4f) baseVol = src.volume;
+                applied = baseVol * k;
+                src.volume = applied;
+            }
         }
 
         private static void Think(string s) => ThoughtSystem.Instance?.Show(s);

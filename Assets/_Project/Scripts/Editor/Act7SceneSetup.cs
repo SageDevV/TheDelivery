@@ -273,7 +273,7 @@ namespace TheDelivery.EditorTools
 
                 // ---- 14. Nada solto no ar: janelas na fachada, peças encostadas em parede/poste/chão (2026-12-09)
                 Physics.SyncTransforms();
-                Act7FloatAudit.RemoveVegetationInsideStructures(log);
+                Act7FloatAudit.RemoveVegetationInsideStructures(log); Physics.SyncTransforms(); Act7FloatAudit.GroundVegetation(log);
                 Act7FloatAudit.Fix(log);
                 Act7FloatAudit.ResolveOverlaps(log, "final");
 
@@ -3235,9 +3235,26 @@ namespace TheDelivery.EditorTools
             so.FindProperty("phoneDeadClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/PhoneTap_02.wav");
             log.AppendLine($"Isqueiro: molde {(lighterTpl != null ? "OK" : "AUSENTE (pack Act7Lighter)")}");
 
+            // 2026-12-10: música de perseguição — o mesmo ChaseMusic + KillerChaseLoop/Sting dos Atos 4/5. Fade de entrada um
+            // pouco mais macio que o dos atos anteriores (a trilha de suspense sai por baixo, em crossfade).
+            var chase = go.AddComponent<ChaseMusic>();
+            chase.Configure(vol: 0.85f, fadeInSec: 0.35f, holdSec: 2.5f, fadeOutSec: 3f, fadeHiddenSec: 0.9f);
+            var chaseSo = new SerializedObject(chase);
+            chaseSo.FindProperty("chaseLoop").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/KillerChaseLoop.wav");
+            chaseSo.FindProperty("chaseSting").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/KillerChaseSting.wav");
+            chaseSo.ApplyModifiedPropertiesWithoutUndo();
+            so.FindProperty("chaseMusic").objectReferenceValue = chase;
+            log.AppendLine($"ChaseMusic: loop {(chaseSo.FindProperty("chaseLoop").objectReferenceValue != null ? "OK" : "AUSENTE")}, sting {(chaseSo.FindProperty("chaseSting").objectReferenceValue != null ? "OK" : "AUSENTE")}");
+
             if (slumsRig != null)
             {
                 so.FindProperty("stalkerController").objectReferenceValue = slumsRig.stalkerController;
+                if (slumsRig.stalkerController != null)
+                {
+                    var stSo = new SerializedObject(slumsRig.stalkerController);
+                    stSo.FindProperty("chaseMusic").objectReferenceValue = chase;
+                    stSo.ApplyModifiedPropertiesWithoutUndo();
+                }
                 so.FindProperty("breakerPanel").objectReferenceValue = slumsRig.breakerPanel;
                 so.FindProperty("barJammedShutter").objectReferenceValue = slumsRig.barJammedShutter;
                 so.FindProperty("scrapyardPowerBox").objectReferenceValue = slumsRig.scrapyardPowerBox;
@@ -3261,6 +3278,7 @@ namespace TheDelivery.EditorTools
             so.FindProperty("cityDistantBedLoop").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/RoadCityDistantBed.wav");
             so.FindProperty("tensionDriveMusicLoop").objectReferenceValue = music;
             so.FindProperty("leninScoreLoop").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/Act7/Act7_LeninScore_Loop.wav");
+            so.FindProperty("suspenseExploreLoop").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/Act7/Act7_SuspenseExplore_Loop.wav");
             so.FindProperty("heartbeatLoop").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/ClearHeartbeat.wav");
             so.FindProperty("wakeGaspClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/CafeteriaWakeGasp.mp3");
             so.FindProperty("pantingLoop").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/ClearPanting.mp3");
@@ -4073,7 +4091,21 @@ namespace TheDelivery.EditorTools
 
         internal static Bounds ComputeBounds(GameObject go)
         {
+            // 2026-12-10: com LODGroup só o LOD0 conta — o LOD1 das moitas desce até 0,8 m abaixo do pivô e
+            // o nivelamento erguia a planta inteira (o LOD0, que é o que se vê, ficava flutuando)
             var rends = go.GetComponentsInChildren<Renderer>(true);
+            var lodGroups = go.GetComponentsInChildren<LODGroup>(true);
+            if (lodGroups.Length > 0)
+            {
+                var hidden = new HashSet<Renderer>();
+                foreach (var lg in lodGroups)
+                {
+                    var lods = lg.GetLODs();
+                    for (int i = 1; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (r != null) hidden.Add(r);
+                    if (lods.Length > 0) foreach (var r in lods[0].renderers) if (r != null) hidden.Remove(r);
+                }
+                rends = rends.Where(r => !hidden.Contains(r)).ToArray();
+            }
             bool has = false;
             Bounds b = new Bounds(go.transform.position, Vector3.zero);
             foreach (var r in rends)

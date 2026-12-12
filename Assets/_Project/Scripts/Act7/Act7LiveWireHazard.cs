@@ -47,6 +47,7 @@ namespace TheDelivery.Act7
         private int shockCount;
         private float lastShockTime = -10f;
         private float nextArcJitter;
+        private float nextRipple;
         private Color baseGlowColor;
         private MaterialPropertyBlock mpb;
 
@@ -88,11 +89,11 @@ namespace TheDelivery.Act7
                 {
                     float u = i / (float)(count - 1);
                     Vector3 p = Vector3.Lerp(a, b, u);
-                    // Curva catenária solta do cabo caído + tremor de descarga na ponta
-                    p.y -= Mathf.Sin(u * Mathf.PI) * 0.42f;
+                    // 2026-12-10: o arco agora é curto (cobre exposto → água): sobe um pouco e cai, com tremor forte
+                    p.y += Mathf.Sin(u * Mathf.PI) * 0.06f * (0.6f + crackle);
                     if (i > 0 && i < count - 1)
                     {
-                        float amp = Mathf.Lerp(0.03f, 0.14f, u);
+                        float amp = Mathf.Lerp(0.02f, 0.07f, u) * (burst ? 1.8f : 1f);
                         p += new Vector3(
                             (UnityEngine.Random.value - 0.5f) * amp,
                             (UnityEngine.Random.value - 0.5f) * amp * 0.6f,
@@ -101,6 +102,14 @@ namespace TheDelivery.Act7
                     arcLine.SetPosition(i, p);
                 }
             }
+
+            // descarga na água: anel na superfície (mesmo sistema de anéis do Ato 5)
+            if (burst && wireTip != null && t >= nextRipple)
+            {
+                nextRipple = t + 0.22f;
+                TheDelivery.Act5.WaterRipples.Add(wireTip.position, 0.9f);
+            }
+            if (arcLine != null) arcLine.enabled = crackle > 0.32f || burst;   // o arco pisca, não é uma linha fixa
 
             if (puddleGlowRenderer != null)
             {
@@ -171,20 +180,8 @@ namespace TheDelivery.Act7
                 }
             }
 
-            // Mantém o cabo físico visível (caído na água), mas para de tremer quando sem energia
-            if (arcLine != null && wireOrigin != null && wireTip != null && !energized)
-            {
-                Vector3 a = wireOrigin.position;
-                Vector3 b = wireTip.position;
-                int count = arcLine.positionCount;
-                for (int i = 0; i < count; i++)
-                {
-                    float u = i / (float)(count - 1);
-                    Vector3 p = Vector3.Lerp(a, b, u);
-                    p.y -= Mathf.Sin(u * Mathf.PI) * 0.45f;
-                    arcLine.SetPosition(i, p);
-                }
-            }
+            // O cabo físico é uma malha própria (fica caído na água); sem energia o arco some
+            if (arcLine != null) arcLine.enabled = energized;
         }
 
         private void OnTriggerEnter(Collider other) => HandlePlayerContact(other);

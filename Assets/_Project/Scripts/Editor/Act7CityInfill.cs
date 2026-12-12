@@ -448,7 +448,11 @@ namespace TheDelivery.EditorTools
                 ("beco → oficina do disjuntor", new Vector3(10.5f, 0f, 45.5f), new Vector3(25.75f, 0f, 65.5f)),
                 ("viela → travessa", new Vector3(33.5f, 0f, 77.5f), new Vector3(28.5f, 0f, 139f)),
                 ("travessa → cortiço", new Vector3(28.5f, 0f, 139f), new Vector3(28.5f, 0f, 150.8f)),
-                ("cortiço: patrulha WP1→WP3", new Vector3(70f, 0f, 166f), new Vector3(31.5f, 0f, 174f)),
+                ("cortiço: patrulha WP1→WP3", new Vector3(77.6f, 0f, 169.3f), new Vector3(34.75f, 0f, 175f)),
+                ("cortiço: entrada → janela da moradora", new Vector3(28.5f, 0f, 150.8f), new Vector3(21.6f, 0f, 163.5f)),
+                ("cortiço: entrada → pé-de-cabra", new Vector3(28.5f, 0f, 150.8f), new Vector3(76.6f, 0f, 173.0f)),
+                ("cortiço: entrada → porta do bar", new Vector3(28.5f, 0f, 150.8f), new Vector3(50f, 0f, 208.5f)),
+                ("cortiço: travessa oeste → largo", new Vector3(21.6f, 0f, 190f), new Vector3(34.75f, 0f, 190f)),
                 ("ferro-velho: WP4→WP2", new Vector3(50f, 0f, 274f), new Vector3(74f, 0f, 320f)),
                 ("avenida → delegacia", new Vector3(50f, 0f, 354f), new Vector3(50f, 0f, 401.5f)),
             };

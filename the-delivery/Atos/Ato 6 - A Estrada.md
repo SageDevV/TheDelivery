@@ -130,3 +130,11 @@ Ela abastece o carro com o galão da vila, dá partida e foge pela estrada; os f
 - **Gatilho da vila (2026-12-03):** chegar na vila pela trilha começa a tempestade e o prazo do galão mesmo que a Clear não tenha ligado/lido o bilhete; o portão arrombado da estação abre para fora (antes as folhas abertas para dentro prendiam quem saía pela calçada).
 - **Vila mais profissional (2026-12-03):** plano da vila ampliado (ruas e quintais encostam no chão), camionete estacionada no plano, postes de madeira com fiação velha (um fio arrebentado no chão), árvores de quintal, bananeiras e mata fechando as bordas, casas levemente desalinhadas e o abandono encostado onde faz sentido.
 - **Fachadas da vila (2026-12-03):** muros baixos de bloco rebocado com pilares na frente de metade das casas, caixas d'água azuis em tablados, ramais elétricos do poste até as casas, e a venda ("Bar e Mercearia São Bento", letreiro de tinta apagada) com mesa e cadeiras de plástico, caixotes e tambores. O Lenin desvia dos muros (malha de navegação refeita com tudo no lugar).
+
+- **Música de perseguição na vila** (2026-12-10): o Lenin da motosserra não tinha som de chase. Agora usa o mesmo `ChaseMusic` dos Atos 4/5/7 (KillerChaseLoop/Sting, ElevenLabs), mas BAIXO, porque a motosserra é o som prioritário:
+  - volume 0,42 (≈ -6,6 dB abaixo do Ato 4);
+  - prioridade de voz 96 (a serra é 32; na falta de vozes, a música cai primeiro);
+  - quanto mais perto ele está, mais a música abaixa: 45% a ≤ 6 m, volume cheio a ≥ 26 m;
+  - a drone do ato cai para 25% durante a perseguição e volta em 4 s;
+  - fora do beat Vila, e com ela no carro, a perseguição fica bloqueada.
+  Montado no HighwayLocations; prep hwychase; vídeo Ato6_PerseguicaoVila.

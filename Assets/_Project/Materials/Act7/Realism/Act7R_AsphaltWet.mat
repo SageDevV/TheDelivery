@@ -52,7 +52,7 @@ Material:
     - _DetailAlbedoMap:
         m_Texture: {fileID: 2800000, guid: 1d28a5376cba6fe448fb14f7ee694268, type: 3}
         m_Scale: {x: 0.33286527, y: 0.33286527}
-        m_Offset: {x: 0.82844114, y: 0.47653347}
+        m_Offset: {x: 0.4002723, y: 0.20700255}
     - _DetailMask:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -67,7 +67,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _MainTex:
         m_Texture: {fileID: 2800000, guid: 21486e90bf9841d4b882b4a2929053bc, type: 3}
-        m_Scale: {x: 0.9985958, y: 0.9985958}
+        m_Scale: {x: 2.923077, y: 1.5384616}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
         m_Texture: {fileID: 2800000, guid: f88610be0e7cebb478547baf47887c26, type: 3}

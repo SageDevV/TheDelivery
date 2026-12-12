@@ -615,7 +615,9 @@ def build_arch():
     pr += [box(-PW / 2, PW / 2, fy - 0.2, PB, 0.0, 0.48, M['granite'], bevel=0.015)]
     pr += [box(-7.4, 7.4, fy - 3.2, fy, 0.0, 0.16, M['granite'], bevel=0.012)]
     pr += [box(-6.9, 6.9, fy - 2.5, fy, 0.16, 0.32, M['granite'], bevel=0.012)]
-    pr += [box(-6.4, 6.4, fy - 1.8, fy, 0.32, 0.48, M['granite'], bevel=0.012)]
+    # 2026-12-11: o 3º degrau termina onde a base começa (antes os dois topos em 0,48 se sobrepunham
+    # numa faixa de 20 cm na soleira → z-fighting)
+    pr += [box(-6.4, 6.4, fy - 1.8, fy - 0.2, 0.32, 0.48, M['granite'], bevel=0.012)]
     for hx in (-5.8, -2.7, 2.7, 5.8):
         pr += [cyl(hx, fy - 3.05, 0.56, 0.025, 1.02, M['chrome'], verts=12)]
         pr += [cyl(hx, fy - 1.65, 0.90, 0.025, 0.96, M['chrome'], verts=12)]
@@ -644,15 +646,13 @@ def build_arch():
     pr += [box(-2.65, 2.65, fy - 0.06, fy + 0.14, 3.55, 3.72, M['alu'], bevel=0.008)]
     pr += [box(-2.65, -2.52, fy - 0.06, fy + 0.14, 0.48, 3.72, M['alu'], bevel=0.006)]
     pr += [box(2.52, 2.65, fy - 0.06, fy + 0.14, 0.48, 3.72, M['alu'], bevel=0.006)]
-    pr += [box(-0.06, 0.06, fy - 0.04, fy + 0.10, 0.48, 3.58, M['alu'])]
+    # 2026-12-11: o vão central (x -1,28..1,28, até a travessa 2,72) fica livre: as folhas de vidro
+    # da porta dupla são montadas no Unity (Act7PrecinctGlassDoor), com vidro transparente de verdade
+    pr += [box(-0.06, 0.06, fy - 0.04, fy + 0.10, 2.82, 3.58, M['alu'])]
     pr += [box(-2.55, 2.55, fy - 0.04, fy + 0.10, 2.72, 2.82, M['alu'])]
     for px in (-1.28, 1.28):
         pr += [box(px - 0.04, px + 0.04, fy - 0.02, fy + 0.08, 0.48, 3.55, M['alu'])]
-    # Puxadores verticais de inox da porta dupla
-    for px in (-0.24, 0.24):
-        pr += [cyl(px, fy - 0.12, 1.62, 0.020, 0.72, M['chrome'], verts=12)]
-        pr += [tube((px, fy - 0.12, 1.92), (px, fy - 0.02, 1.92), 0.015, M['chrome'], verts=8)]
-        pr += [tube((px, fy - 0.12, 1.32), (px, fy - 0.02, 1.32), 0.015, M['chrome'], verts=8)]
+    # (puxadores agora ficam nas folhas montadas no Unity)
     # Janelas térreas largas em ambos os lados
     for jx in (-9.6, -5.6, 5.6, 9.6):
         pr += [box(jx - 1.55, jx + 1.55, fy - 0.14, fy + 0.04, 1.30, 1.42, M['granite'], bevel=0.006)]

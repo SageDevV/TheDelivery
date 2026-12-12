@@ -36,6 +36,7 @@ namespace TheDelivery.Act7
         [SerializeField] private float injuredPatrolSpeed = 1.65f;
 
         private bool activeInWorld;
+        private Act7KillerDread dread;
         private bool retreatedAtPrecinct;
 
         private void Awake()
@@ -46,6 +47,7 @@ namespace TheDelivery.Act7
                 if (patrolBehavior == null) patrolBehavior = leninRoot.GetComponent<PatrolBehavior>();
                 if (navAgent == null) navAgent = leninRoot.GetComponent<NavMeshAgent>();
                 if (killerCapture == null) killerCapture = leninRoot.GetComponent<KillerCapture>();
+                dread = leninRoot.GetComponent<Act7KillerDread>();
             }
             DeactivateStalker();
         }
@@ -85,6 +87,7 @@ namespace TheDelivery.Act7
                 antagonistAI.ResumeFromDirector();
 
             StartInjuredBreath();
+            if (dread != null) dread.Suppressed = false;
         }
 
         /// <summary>Move o Lenin para a caçada no Depósito / Ferro-Velho (Zona 3 — Beat 7).</summary>
@@ -106,6 +109,7 @@ namespace TheDelivery.Act7
                 antagonistAI.ResumeFromDirector();
 
             StartInjuredBreath();
+            if (dread != null) dread.Suppressed = false;
         }
 
         /// <summary>Alerta o Lenin sobre um ruído alto de puzzle (ex.: alavancada na porta de aço).</summary>
@@ -148,6 +152,7 @@ namespace TheDelivery.Act7
         public void RetreatAtPrecinct(Transform lookAtPlayer)
         {
             retreatedAtPrecinct = true;
+            if (dread != null) dread.Suppressed = true;   // na luz da Delegacia o escuro dele perde
             if (leninRoot == null) return;
 
             if (antagonistAI != null)
@@ -197,14 +202,24 @@ namespace TheDelivery.Act7
             if (navAgent != null) navAgent.enabled = false;
             leninRoot.transform.SetPositionAndRotation(pos, rot);
             foreach (var r in leninRoot.GetComponentsInChildren<Renderer>(true)) r.enabled = visible;
+            if (dread != null) dread.Suppressed = !visible;
             StartInjuredBreath();
             if (injuredBreathSource != null) injuredBreathSource.volume = visible ? 0.78f : 0f;
+        }
+
+        /// <summary>Cutscene da Delegacia: sem o pavor (filtro de ruído/drone/crepitar) e sem a respiração dele,
+        /// mesmo visível — a cena tem o próprio drone.</summary>
+        public void SetCutsceneSilence(bool on)
+        {
+            if (dread != null) dread.HardOff = on;
+            if (on && injuredBreathSource != null) injuredBreathSource.volume = 0f;
         }
 
         public void SetVisible(bool visible)
         {
             if (leninRoot == null) return;
             foreach (var r in leninRoot.GetComponentsInChildren<Renderer>(true)) r.enabled = visible;
+            if (dread != null) dread.Suppressed = !visible;
             if (injuredBreathSource != null) injuredBreathSource.volume = visible ? 0.78f : 0f;
         }
 

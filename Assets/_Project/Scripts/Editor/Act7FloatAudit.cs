@@ -135,7 +135,7 @@ namespace TheDelivery.EditorTools
                 float bd = float.MaxValue; bool ok = false;
                 for (int k = 0; k < c; k++)
                 {
-                    if (colToIdx.TryGetValue(hits[k].collider, out int j) && self != null && items[j].transform.IsChildOf(self)) continue;
+                    if (colToIdx.TryGetValue(hits[k].collider, out int j) && self != null && items[j] != null && items[j].transform.IsChildOf(self)) continue;
                     if (hits[k].distance < bd) { bd = hits[k].distance; best = hits[k]; ok = true; }
                 }
                 return ok;
@@ -276,6 +276,42 @@ namespace TheDelivery.EditorTools
         /// Vegetação dentro de estrutura (2026-12-09): árvore cujo TRONCO atravessa qualquer coisa (casa, prédio, muro,
         /// grade) ou cuja COPA entra num prédio/casa é removida; arbusto/capim com o pé dentro de construção também.
         /// </summary>
+        /// <summary>
+        /// 2026-12-10: assenta toda vegetação (Veg_*) no chão pelo LOD0 — o que se vê. O LOD1 das moitas desce abaixo do
+        /// pivô, então quem nivelava pela caixa inteira erguia a planta e o LOD0 ficava flutuando (moitas da viela alagada).
+        /// </summary>
+        public static void GroundVegetation(StringBuilder log)
+        {
+            var roots = new List<GameObject>();
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (!PrefabUtility.IsOutermostPrefabInstanceRoot(t.gameObject)) continue;
+                var src = PrefabUtility.GetCorrespondingObjectFromSource(t.gameObject);
+                if (src != null && src.name.StartsWith("Veg_")) roots.Add(t.gameObject);
+            }
+            int fixedN = 0;
+            using (var px = new Proxy())
+            {
+                foreach (var go in roots)
+                {
+                    var b = Act7SceneSetup.ComputeBounds(go);
+                    if (b.size.sqrMagnitude < 1e-4f) continue;
+                    Vector3 c = new Vector3(go.transform.position.x, b.max.y + 0.5f, go.transform.position.z);
+                    if (!px.Ray(c, Vector3.down, b.size.y + 40f, go.transform, out var hit)) continue;
+                    if (hit.normal.y < 0.6f) continue;
+                    float sink = Mathf.Min(0.06f, b.size.y * 0.04f);        // raiz enterrada um tico, sem fresta
+                    float dy = (hit.point.y - sink) - b.min.y;
+                    if (Mathf.Abs(dy) < 0.04f) continue;
+                    if (dy < -1.5f || dy > 0.6f) continue;                 // fora disso o raio pegou outra coisa (fio, beiral): não mexe
+                    go.transform.position += Vector3.up * dy;
+                    px.Sync(go.transform);
+                    fixedN++;
+                    if (Mathf.Abs(dy) > 0.15f) log.AppendLine($"  vegetação assentada no chão: {GetPath(go.transform)} Δy {dy:+0.00;-0.00}");
+                }
+            }
+            log.AppendLine($"Vegetação assentada pelo LOD0: {fixedN} de {roots.Count}");
+        }
+
         public static void RemoveVegetationInsideStructures(StringBuilder log)
         {
             var roots = new List<GameObject>();

@@ -117,6 +117,17 @@ namespace TheDelivery.Narrative
         [Tooltip("Trilha do resto do ato (ElevenLabs Music, drone sombrio/industrial) — entra quando a gasolina acaba.")]
         [SerializeField] private AudioClip musicLoop;
         [SerializeField, Range(0f, 1f)] private float musicVolume = 0.5f;
+        [Header("Perseguição na vila (mesmo ChaseMusic dos Atos 4/5/7) — 2026-12-10")]
+        [Tooltip("ChaseMusic da cena. Aqui ela toca BAIXA: a motosserra é o som prioritário da perseguição.")]
+        [SerializeField] private ChaseMusic chaseMusic;
+        [Tooltip("Quanto sobra da trilha drone enquanto a perseguição toca.")]
+        [SerializeField, Range(0f, 1f)] private float chaseDroneDuck = 0.25f;
+        [Tooltip("Com o Lenin a esta distância (m) ou menos, a música de perseguição cai até chaseNearGain — a motosserra manda.")]
+        [SerializeField] private float chaseSawNear = 6f;
+        [Tooltip("A partir desta distância (m) a música de perseguição toca no volume cheio (que já é baixo).")]
+        [SerializeField] private float chaseSawFar = 26f;
+        [SerializeField, Range(0f, 1f)] private float chaseNearGain = 0.45f;
+        private float chaseDuck = 1f;
         [SerializeField] private AudioClip keysPickup, phoneTap, chargePlug, dialRing, callStatic, callDrop, canPickup, fuelPour, carStarter;
         [SerializeField] private AudioClip[] flickerClips;
         [Tooltip("Diálogos SÓ EM TEXTO (2026-12-01): nenhuma fala gravada no Ato 6.")]
@@ -370,7 +381,29 @@ namespace TheDelivery.Narrative
             if (!roadPart && !droneStarted && musicSrc != null && musicSrc.clip != null) { droneStarted = true; musicSrc.time = 0f; musicSrc.Play(); }
             float tMusic = roadPart ? 0f : musicVolume * (talking || calling ? 0.35f : driving ? 0.7f : 1f);
             ambMusic = Mathf.MoveTowards(ambMusic, tMusic, Time.deltaTime * 0.08f);
-            if (musicSrc) musicSrc.volume = ambMusic;
+            ChaseMix();
+            if (musicSrc) musicSrc.volume = ambMusic * chaseDuck;
+        }
+
+        /// <summary>
+        /// Perseguição na vila (2026-12-10): o ChaseMusic (Atos 4/5/7) entra quando o Lenin passa a Chase/Attack. Aqui ela fica
+        /// por BAIXO da motosserra: volume base baixo, prioridade de voz abaixo da serra, e cai ainda mais quanto mais perto ele
+        /// está (a serra é o que tem de ser ouvido). A drone do ato abaixa enquanto a perseguição vale e volta devagar depois.
+        /// Fora da vila a perseguição fica bloqueada (estrada, ligação, fuga com ele na beira da estrada).
+        /// </summary>
+        private void ChaseMix()
+        {
+            if (chaseMusic == null) { chaseDuck = 1f; return; }
+            chaseMusic.Suppressed = CurrentBeat != Act6Beat.Village || inCar;
+            float gain = 1f;
+            if (lenin != null && lenin.gameObject.activeInHierarchy && playerController != null)
+            {
+                float d = Vector3.Distance(lenin.transform.position, playerController.transform.position);
+                gain = Mathf.Lerp(chaseNearGain, 1f, Mathf.InverseLerp(chaseSawNear, chaseSawFar, d));
+            }
+            chaseMusic.ExternalGain = gain;
+            bool engaged = chaseMusic.Active;
+            chaseDuck = Mathf.MoveTowards(chaseDuck, engaged ? chaseDroneDuck : 1f, Time.deltaTime / (engaged ? 0.8f : 4f));
         }
 
         /// <summary>Retomada: se o beat começou com a Clear ainda no ponto inicial (carregar jogo / tecla), leva ao início a pé.</summary>

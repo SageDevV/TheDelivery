@@ -28,7 +28,7 @@ namespace TheDelivery.Act5
         private PlayerNoise noise;
         private float walk0, run0;
         private bool canRun0, inside;
-        private AudioClip[] steps0;
+        private PlayerController.FootstepSnapshot steps0;
 
         private void Reset() => GetComponent<Collider>().isTrigger = true;
 
@@ -41,7 +41,7 @@ namespace TheDelivery.Act5
             walk0 = pc.WalkSpeed; run0 = pc.RunSpeed; canRun0 = pc.CanRun;
             pc.WalkSpeed = walk0 * speedFactor; pc.RunSpeed = walk0 * speedFactor; pc.CanRun = false;
             if (noise != null) noise.Multiplier = noiseFactor;
-            steps0 = pc.CurrentFootstepClips;
+            steps0 = pc.CaptureFootsteps();
             if (wadeSteps != null && wadeSteps.Length > 0) pc.SetFootstepSurface(wadeSteps, 0.9f, 1f, 0.6f);
         }
 
@@ -100,7 +100,7 @@ namespace TheDelivery.Act5
             inside = false; waderLevel = 0f; WaterRipples.SetWader(Vector3.zero, 0f, Vector3.zero);
             pc.WalkSpeed = walk0; pc.RunSpeed = run0; pc.CanRun = canRun0;
             if (noise != null) noise.Multiplier = 1f;
-            if (wadeSteps != null && wadeSteps.Length > 0 && steps0 != null) pc.SetFootstepSurface(steps0);
+            if (wadeSteps != null && wadeSteps.Length > 0) pc.RestoreFootsteps(steps0);   // devolve modo + clipes + volumes de antes
         }
     }
 }

@@ -27,12 +27,18 @@ namespace TheDelivery.Player
         /// assustando pela cena, não pelo batimento. Prólogo, Ato 4 e Ato 5 seguem com ele.
         /// </summary>
         public static bool IsSuppressedAct(GameAct act) => act == GameAct.ActJourney || act == GameAct.Act3;
+
+        /// <summary>
+        /// Cutscene que posiciona o killer por perto sem querer o "raio de terror" (2026-12-11: conversa com o policial
+        /// no Ato 7 — o Lenin fica escondido atrás da parede). Ligado: sem batimento e Fear 0 (o FearGrain some junto).
+        /// </summary>
+        public static bool ScriptedSilence { get; set; }
         private AudioSource source;
         private float beatPhase = 1f;
         private int nextBeat;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetThreats() { threats.Clear(); Fear = 0f; Beat = null; }
+        private static void ResetThreats() { threats.Clear(); Fear = 0f; Beat = null; ScriptedSilence = false; }
 
         // Scripted actors may switch off their AI while their bodies are still present.
         public static void Track(GameObject actor)
@@ -70,7 +76,7 @@ namespace TheDelivery.Player
                 Fear = 0f;
                 return;
             }
-            if (GameManager.Instance != null && IsSuppressedAct(GameManager.Instance.CurrentAct))
+            if (ScriptedSilence || (GameManager.Instance != null && IsSuppressedAct(GameManager.Instance.CurrentAct)))
             {
                 beatPhase = 1f;
                 Fear = 0f;

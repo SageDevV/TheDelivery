@@ -885,6 +885,32 @@ namespace TheDelivery.Player
         /// <summary>Os passos avulsos atuais (para quem troca o piso por um tempo e depois devolve, ex.: a água do Ato 5).</summary>
         public AudioClip[] CurrentFootstepClips => footstepClips;
 
+        /// <summary>Retrato completo dos passos (modo, clipes, volumes) para quem troca o piso por um tempo e precisa
+        /// devolver EXATAMENTE o de antes — inclusive o loop genérico, que não tem clipes avulsos (bug 2026-12-10: a água
+        /// do Ato 7 ficava tocando depois da poça porque só se devolviam clipes avulsos).</summary>
+        public struct FootstepSnapshot
+        {
+            public FootstepMode mode; public AudioClip[] clips; public float walk, run, crouch;
+        }
+
+        public FootstepSnapshot CaptureFootsteps() => new FootstepSnapshot
+        {
+            mode = footstepMode, clips = footstepClips, walk = walkStepVolume, run = runStepVolume, crouch = crouchStepVolume
+        };
+
+        public void RestoreFootsteps(FootstepSnapshot s)
+        {
+            footstepMode = s.mode; footstepClips = s.clips; lastClipIndex = -1;
+            walkStepVolume = s.walk; runStepVolume = s.run; crouchStepVolume = s.crouch;
+            if (footstepSource != null)
+            {
+                footstepSource.Stop();
+                footstepSource.clip = null;
+                footstepSource.loop = false;   // o loop genérico religa sozinho no próximo passo (UpdateFootsteps)
+                footstepSource.volume = 1f;
+            }
+        }
+
         public void SetFootstepSurface(AudioClip[] clips, float walkVolume = -1f, float runVolume = -1f, float crouchVolume = -1f)
         {
             if (clips == null || clips.Length == 0)
