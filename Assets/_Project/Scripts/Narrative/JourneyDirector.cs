@@ -1980,7 +1980,11 @@ namespace TheDelivery.Narrative
                 yield break;
             }
 
-            DialogueSystem.Instance.Show(leaningDialogue);
+            // Conversa PRESENCIAL: ele está ao lado dela — close no rosto do estranho.
+            if (leaningActor != null)
+                DialogueSystem.Instance.ShowFaceToFace(leaningDialogue, leaningActor);
+            else
+                DialogueSystem.Instance.Show(leaningDialogue);
 
             // Um quadro antes de olhar o IsShowing: o Show acabou de acontecer e a
             // coroutine dele ainda não rodou, então perguntar agora responderia "não

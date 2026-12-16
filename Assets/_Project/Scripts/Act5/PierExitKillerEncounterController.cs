@@ -70,10 +70,16 @@ namespace TheDelivery.Act5
             voice.maxDistance = 30f;
             voice.dopplerLevel = 0f;
             yield return Turn(aim, 1.55f);
-            yield return new WaitForSeconds(1.05f);
+            yield return new WaitForSeconds(0.7f);
+            // (2026-12-13) diálogo presencial: corte para o rosto dele, de baixo (ameaça), na risada.
+            // Ele NÃO olha para a câmera — o olhar dele é da cena (Clear, depois o carro).
+            var dlg = DialogueSystem.Instance;
+            dlg?.FocusOn(actor.transform, false, true, LeninAngle, false);
+            yield return new WaitForSeconds(0.35f);
             voice.PlayOneShot(laugh);
             yield return null;
             while (voice.isPlaying || Time.timeScale == 0f) yield return null;
+            yield return EndClose(dlg);
             ThoughtSystem.Instance?.ShowImmediate("Por que ele não vem atrás de mim?");
 
             yield return GlanceAtCar(animator, car);
@@ -105,6 +111,9 @@ namespace TheDelivery.Act5
             if (!head) yield break;
             glanceTarget = car;
             glanceSide = Mathf.Sign(Vector3.Dot(car.position - head.position, actor.transform.right));
+            var dlg = DialogueSystem.Instance;
+            dlg?.FocusOn(actor.transform, false, true, LeninAngle, false);
+            yield return new WaitForSeconds(0.3f);
             yield return BlendGlance(0f, 1f, .38f);
             // Keep the line at full level at Clear's listening position on the gangway.
             voice.minDistance = Vector3.Distance(voice.transform.position, player.CameraHolder.position);
@@ -112,10 +121,24 @@ namespace TheDelivery.Act5
             voice.priority = 32;
             voice.clip = carOffer;
             voice.Play();
+            dlg?.ShowLines(new DialogueData.Line { speaker = "Lenin", text = "Pode usar meu carro." });
             yield return null;
             while (voice.isPlaying || Time.timeScale == 0f) yield return null;
+            while (dlg != null && dlg.IsShowing) yield return null;
             yield return BlendGlance(1f, 0f, .30f);
             glanceTarget = null;
+            yield return EndClose(dlg);
+        }
+
+        private const float LeninAngle = -8f;
+
+        private static IEnumerator EndClose(DialogueSystem dlg)
+        {
+            if (dlg == null) yield break;
+            dlg.EndFocus();
+            var fc = DialogueFaceCamera.Current;
+            float t0 = Time.time;
+            while (fc != null && fc.Busy && Time.time - t0 < 3f) yield return null;
         }
 
         private IEnumerator BlendGlance(float from, float to, float seconds)
@@ -182,6 +205,7 @@ namespace TheDelivery.Act5
             glanceTarget = null;
             StopAllCoroutines();
             if (voice) voice.Stop();
+            if (ownsView) DialogueSystem.Instance?.EndFocus();
             if (ownsView && actor) actor.SetActive(false);
             RestoreView();
         }

@@ -24,9 +24,10 @@ namespace TheDelivery.Narrative
         PrecinctArrival = 8,     // Chegada à fachada iluminada da Delegacia (gancho pronto p/ desfecho futuro)
         PrecinctLobby = 9,       // Interior: antessala → saguão iluminado, policial no balcão (breve segurança)
         PrecinctAmbush = 10,     // Conversa com o policial, socos na porta de aço, apagão, decapitação
-        PrecinctHunt = 11,       // Perseguição no escuro, esconderijos, busca do revólver no arsenal
+        PrecinctHunt = 11,       // Perseguição no escuro, esconderijos, pegar o revólver do agente morto
         PrecinctShowdown = 12,   // Combate com o revólver: 5 acertos derrubam a criatura
         ActEnd = 13,             // Desfecho do ato
+        PrecinctArmory = 14,     // Atalho de teste (Seleção de Atos): a Clear começa ao lado do agente morto, o revólver dele no chão, com a caçada rolando
     }
 
     /// <summary>
@@ -319,6 +320,7 @@ namespace TheDelivery.Narrative
             Act7Beat.PrecinctHunt => BeatPrecinctHunt(),
             Act7Beat.PrecinctShowdown => BeatPrecinctShowdown(),
             Act7Beat.ActEnd => BeatActEnd(),
+            Act7Beat.PrecinctArmory => BeatPrecinctArmory(),
             _ => null,
         };
 
@@ -850,13 +852,72 @@ namespace TheDelivery.Narrative
                 pickup.Available = true;
             }
             yield return new WaitForSeconds(3f);
-            Think("Tem um arsenal lá no fundo... uma arma. Preciso de uma arma.");
+            Think("O agente... a arma dele caiu do lado do corpo. Preciso daquela arma.");
+            ReleaseBeatRoutine();
+        }
+
+        // ------------------------------------------------------------------ Atalho de teste: começa junto ao agente morto (Seleção de Atos)
+        private IEnumerator BeatPrecinctArmory()
+        {
+            PrepareFreeExploreState(precinctInterior != null ? precinctInterior.LobbySpawnPoint : precinctSpawnPoint, teleportRadiusThreshold: 8f, phoneOnByDefault: false);
+            HasReachedPrecinct = true;
+            if (breakerPanel != null) breakerPanel.ForceAlleyPowerCut();
+            var pickup = precinctInterior != null ? precinctInterior.GetComponentInChildren<Act7WeaponPickup>(true) : null;
+            if (pickup != null && pickup.Taken) pickup.ResetPickup();
+            var ambush = precinctInterior != null ? precinctInterior.GetComponent<Act7PrecinctAmbush>() : null;
+            if (ambush != null) ambush.SkipToAftermath();   // o agente caído e o revólver no chão ao lado da mão
+            var copTalk = precinctInterior != null ? precinctInterior.GetComponentInChildren<Act7PrecinctCopTalk>(true) : null;
+            if (copTalk != null) copTalk.Available = false;
+            if (precinctInterior != null) precinctInterior.SetPower(false, instant: true);
+
+            // a Clear perto do corpo, olhando o revólver no chão (do lado do saguão)
+            if (playerController != null && precinctInterior != null && precinctInterior.GunPickupPoint != null)
+            {
+                Vector3 gunPos = precinctInterior.GunPickupPoint.position;
+                Vector3 toLobby = new Vector3(50f - gunPos.x, 0f, 416.2f - gunPos.z).normalized;
+                Vector3 stand = gunPos + toLobby * 1.5f;
+                if (UnityEngine.AI.NavMesh.SamplePosition(stand, out var nh, 1.5f, UnityEngine.AI.NavMesh.AllAreas)) stand = nh.position;
+                Vector3 look = gunPos - stand; look.y = 0f;
+                var cc = playerController.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                playerController.transform.SetPositionAndRotation(stand, Quaternion.LookRotation(look.normalized, Vector3.up));
+                if (cc != null) cc.enabled = true;
+                Vector3 toGun = gunPos - (stand + Vector3.up * playerController.StandEyeHeight);
+                float pitch = -Mathf.Atan2(toGun.y, new Vector2(toGun.x, toGun.z).magnitude) * Mathf.Rad2Deg;
+                playerController.SyncCameraState(pitch, playerController.StandEyeHeight);
+                if (playerController.CameraHolder != null) playerController.CameraHolder.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            }
+
+            TheDelivery.Player.ProximityHeartbeat.ScriptedSilence = false;
+            if (playerController != null) { playerController.CanMove = true; playerController.CanRun = true; }
+            EnsureFlashlight();
+            if (flashlight != null) { flashlight.gameObject.SetActive(true); flashlight.Raise = 1f; flashlight.On = true; }
+            StartLeninScore(1.5f);
+            StartLoop(heartbeatSource, heartbeatLoop, 0.62f, pitch: 0.95f);
+            StartLoop(breathingSource, pantingLoop, 0.4f, pitch: 1f);
+
+            // ele caçando do outro lado do prédio
+            if (stalkerController != null && precinctInterior != null && playerController != null && precinctInterior.ReturnPoints != null && precinctInterior.ReturnPoints.Length > 0)
+            {
+                Transform far = precinctInterior.ReturnPoints[0];
+                foreach (var p in precinctInterior.ReturnPoints)
+                    if (p != null && (p.position - playerController.transform.position).sqrMagnitude > (far.position - playerController.transform.position).sqrMagnitude) far = p;
+                stalkerController.ActivateForPrecinctHunt(precinctInterior.HuntPatrolPoints, far.position, null, 2.1f);
+            }
+            if (pickup != null)
+            {
+                pickup.PickedUp -= OnGunPickedUp;
+                pickup.PickedUp += OnGunPickedUp;
+                pickup.Available = true;
+            }
+            ThinkNow("A arma dele... tá ali no chão. Pega, Clear. Rápido, antes que ele volte.");
+            yield return null;
             ReleaseBeatRoutine();
         }
 
         private void OnGunPickedUp()
         {
-            if (CurrentBeat == Act7Beat.PrecinctHunt) AdvanceToBeat(Act7Beat.PrecinctShowdown);
+            if (CurrentBeat == Act7Beat.PrecinctHunt || CurrentBeat == Act7Beat.PrecinctArmory) AdvanceToBeat(Act7Beat.PrecinctShowdown);
         }
 
         // ------------------------------------------------------------------ Beat 12: Confronto com o revólver (5 acertos)
@@ -874,8 +935,9 @@ namespace TheDelivery.Narrative
 
             if (gun == null && playerController != null && pickup != null)
             {
-                gun = PlayerGun.Equip(playerController, pickup.WorldModel, pickup.ShotClip, pickup.HandlingClip);
+                gun = PlayerGun.Equip(playerController, pickup);
                 gun.Fired += OnGunFired;
+                gun.Fumbled += OnGunFumbled;
             }
             leninHealth = precinctInterior != null ? precinctInterior.GetComponent<CreatureHealth>() : null;
             if (leninHealth != null && stalkerController != null)
@@ -907,19 +969,28 @@ namespace TheDelivery.Narrative
             if (hits >= max) return;
             string[] lines =
             {
-                "Acertei! Ele... ele sentiu.",
-                "Mais um! Ele tá fugindo... ele vai voltar.",
+                "Acertei! Ele... ele sentiu. Fugiu.",
+                "Mais um! Ele tá fugindo de novo...",
                 "Ele não cai... por que ele não cai?",
                 "Só mais um. Só mais um, Clear.",
             };
             ThinkNow(lines[Mathf.Clamp(hits - 1, 0, lines.Length - 1)]);
         }
 
-        private void OnLeninFled() => Think("Sumiu no escuro... recarrega. Escuta.");
+        private void OnLeninFled() => Think("Sumiu no escuro... recarrega. Ele tá em algum lugar do prédio.");
 
         private void OnLeninReturned()
         {
-            ThinkNow("Ele voltou.");
+            if (leninHealth != null && leninHealth.HitCount > 0) ThinkNow("Ouvi ele... em alguma sala. Tenho que ir atrás dele.");
+            else ThinkNow("Ele voltou.");
+        }
+
+        private int fumbles;
+        private void OnGunFumbled()
+        {
+            fumbles++;
+            string[] lines = { "Não, não... caiu! Droga, minhas mãos...", "Calma... uma de cada vez. Respira.", "Merda!" };
+            if (fumbles <= 2 || UnityEngine.Random.value < 0.4f) ThinkNow(lines[Mathf.Min(fumbles - 1, lines.Length - 1)]);
         }
 
         private void OnLeninDied()
@@ -1429,7 +1500,7 @@ namespace TheDelivery.Narrative
 
         private bool ChaseMusicBlocked()
         {
-            if (CurrentBeat < Act7Beat.SlumAlleyPower || CurrentBeat >= Act7Beat.ActEnd) return true;   // direção, batida, despertar, desfecho
+            if (CurrentBeat < Act7Beat.SlumAlleyPower || CurrentBeat == Act7Beat.ActEnd) return true;   // direção, batida, despertar, desfecho (PrecinctArmory=14 é atalho e toca normal)
             if (emergeCutscenePlaying) return true;                                                       // Lenin se erguendo das chamas
             if (CurrentBeat == Act7Beat.PrecinctAmbush) return true;                                      // emboscada no balcão
             var ambush = precinctInterior != null ? precinctInterior.GetComponent<Act7PrecinctAmbush>() : null;

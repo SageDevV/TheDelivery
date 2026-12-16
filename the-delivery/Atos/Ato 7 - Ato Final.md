@@ -178,3 +178,49 @@ Continuidade direta da fuga de carro da [[Personagens#Clear|Clear]] no encerrame
     - Nova luz de emergência `Emergencia_Delegado` sobre a porta do Delegado. Sem ela o agente só aparecia no clarão dos tiros.
     - Sons reaproveitados (nada sintetizado, nenhum crédito ElevenLabs): RevolverShot, RevolverHandling, CreatureHit (passa-baixa 9 kHz contra o chiado de 15 kHz), Tinnitus_EarRing (a partir de 2,4 s), Act4BodyFall, LightSwitchClick_02, RadioBurst 02/03, KillerBootStep, CopStrike no golpe. Os tiros ficaram em 0,62 para não saturar (pico −1 dB).
     - Código: `Act7PrecinctAmbush.SecondCop` (+ `Act7HeldGun`: arma na mão e lanterna no tronco) e `Act7PrecinctInteriorBuilder.BuildCop2`. A cutscene durou 88,7 s depois da porta. Vídeo: Act7_Delegacia_SegundoPolicial.
+
+### Tensão e realismo na cutscene do balcão (2026-12-12)
+- Removido o som de gota de sangue (BloodDrips) depois da decapitação.
+- Coração da Clear (ClearHeartbeat) sobe da decapitação até o fim; respiração molhada do Lenin (InjuredBreathLoop) 3D na cabeça dele.
+- Pausa de silêncio depois da decapitação + rádio do policial morto: "...Moura? Base chamando Moura. Na escuta?".
+- Tiros: ouvido estourado (passa-baixa no AudioListener que volta em ~5 s; coração, zumbido e respiração passam por fora), a Clear se encolhe a cada estampido (câmera abaixa/pisca + roupa), fumaça de pólvora no facho, mãos do agente tremendo (cano e lanterna).
+- Final: o Lenin se vira e dá dois passos na direção da Clear antes do controle voltar; ela se levanta.
+- Volumes: golpe 0,6, tiro reflexo 0,42, ofegar 0,34–0,36 (saturação do golpe resolvida). 0 créditos (só takes já pagos).
+
+## Arma da Clear — revólver .38 em 1ª pessoa (2026-12-12)
+- **Modelo:** `Blender/build_revolver.py` → `Models/Act7/Act7Revolver38.fbx` (.38 cano 4", aço oxidado com desgaste, cabo de nogueira, gravações "CAL .38 SPL"). Peças móveis: tambor (gira 60° por tiro), cão, gatilho, braço do tambor (abre para a esquerda), estojo modelo. 0 créditos.
+- **Mãos:** a direita (ClearRightHand.fbx + Clear_Mat) segura o cabo; a pegada foi medida na malha da mão fechada (tubo do punho em X, pulso em +X+Y) e virada para o quadro da arma (`PlayerGun.GripRotation`). A esquerda segura o isqueiro.
+- **Tiro:** clarão com luz e sombra, línguas de chama, fumaça, recuo, surdez breve (passa-baixa), estalo seco sem bala; impacto por superfície (faísca no metal, poeira/lascas no resto) e marca de bala (até 40).
+- **Recarga (R):** abre o tambor, estojos vazios caem com tilintar, balas entram uma a uma, fecha com clique.
+- **HUD:** tambor desenhado com 6 câmaras que gira a cada tiro, reserva "× N", aviso "[R] RECARREGAR" / "SEM MUNIÇÃO", vermelho com pouca bala; esmaece parado.
+- Prep: `act7gunvideo` (combate), `act7gunpose` (teste de pose), `act7gunhand` (calibração). Não commitado.
+- **Som do estojo (2026-12-12):** ElevenLabs SFX v3, 1 tomada de 0,8 s (2,67 créditos) cortada em `Act7_CasingTink_01/02.wav` + `Act7_CasingDrop_Bounce.wav` (tomada original `Act7_CasingDrop_Take.mp3`); substitui o pingo metálico do navio.
+- **Clear inexperiente (2026-12-12):** mira sempre tremendo e passeando (firmar só reduz), gatilho de dupla ação pesado (0,22–0,4 s de aperto, o cano mergulha para baixo/esquerda antes do tiro), recuo forte e lento para voltar, cadência 0,95 s; recarga desajeitada (às vezes não acha o ferrolho; 22% de chance de deixar uma bala cair e perdê-la) — falas "Não, não... caiu!".
+- **Mudar de lugar a cada acerto:** o Lenin guarda de onde veio o tiro (`CreatureHealth.Mark`, raio 7 m). No meio da janela de retorno ele ronda (rosnado perto dela) e a Clear avisa "sai daqui". Se ela ainda estiver lá quando ele voltar: investida pelo retorno mais perto, correndo (4,6), sem sentir as balas por 7 s. Se saiu: volta caçando como antes. Teste de lógica: prep `act7gunlogic` → Temp/GunLogic.txt.
+
+### Atalho "Arsenal — O Revólver" (2026-12-12)
+- Novo beat `PrecinctArmory = 14` (Seleção de Atos → Ato 7 → "Arsenal — O Revólver (confronto final)"): a Clear começa no arsenal, diante do armário, luz cortada, policiais fora de cena (`Act7PrecinctAmbush.SkipToAftermath`), Lenin caçando do ponto de retorno mais distante; pegar a arma → PrecinctShowdown.
+- Correção: o revólver ficava DENTRO do armário (bloco fechado, frente em z≈427,04) — agora fica numa prateleira de aço presa à frente do armário.
+- Build `Builds/Windows_TodosOsAtos` (4,18 GB, 11,3 min) + zip no Desktop `TheDelivery_Build_Ato7Arsenal.zip` (1,78 GB).
+
+### Ajustes do confronto (2026-12-12, tarde)
+- A arma agora é a do **agente morto**: quando ele cai na porta da sala do Delegado, o revólver escapa da mão e fica no chão ao lado do corpo (`Act7PrecinctAmbush.DropCop2Gun`). Prateleira suspensa do arsenal removida; o .38 fica escondido até a queda.
+- Atalho da Seleção de Atos renomeado: "O Revólver do Agente (confronto final)" — começa ao lado do corpo, arma no chão.
+- **Removidas** as mecânicas de forçar a Clear a sair do lugar (marca do tiro, rondar, investida invulnerável). Depois de cada acerto o Lenin foge e **reaparece parado** num cômodo a ≥ 9 m dela (pontos de patrulha), rosnando a cada 6–10 s; não vai até ela — ela tem que ir atrás. Só pega se ela encostar (< 1,3 m).
+- Tiro **sem atraso** (removido o aperto de dupla ação); continuam tremor, recuo e recarga desajeitada.
+- Vídeo: Act7_RevolverDoAgente_LeninNaoVem (Drive 1SLlPOqsOD-wPIe0myIK3vHpMIhXYFRvJ).
+
+### Assets refeitos na Meshy (2026-12-12)
+- Pedido: refazer na Meshy todos os assets complexos menos casas e personagens (fachada da delegacia fica como está). Saldo dava ~35 → prioridade aos mais visíveis.
+- 35 gerados (text-to-3d smart topology meshy-t2.5 + textura PBR; 525 créditos; sobram 10). **32 em uso**; rejeitados e de volta ao modelo antigo: pilha de rodas, gaiola de botijões, engradado amarelo (formas erradas).
+- Pipeline: downloads brutos em `MeshyRaw/Act7` (gitignored) → `clean.py` (Blender: junta, limpa, 2K, MetallicSmoothness) → `Assets/_Project/Models/Act7/Meshy/<Nome>/` → `Act7MeshyFit` (marcador Temp/Act7MeshyFit.pending: gira/estica até a caixa da peça original, gera _Fit.asset + _Mat.mat) → `Act7BakedKit.LoadMeshyOverrides` troca a malha do kit pelo mesmo nome. yaw.txt/rot.txt corrigem o giro.
+- Peças móveis: o revólver troca só o corpo ("Frame", via `Act7WeaponPickup.ApplyFrame`); tambor, cão e gatilho continuam os originais. Portão de correr, porta de enrolar e quadro de luz trocam a peça inteira (movem como unidade; os disjuntores são objetos à parte).
+- Não refeitos (falta de créditos): janela da moradora, pórtico, garrafas C, bolas, monte de sucata, contêineres C/40'/aberto, cerca de tela, balança, prensados C, fileiras de carcaças, baias, porta-palete B.
+- Fotos: `Act7AssetShots` (marcador com lista de nomes → Temp/Act7AssetsNew). Vídeo: Act7_AssetsMeshy_BarFerroVelho (Drive 1gjXvNiB1OKCecEIiZJDq44aS6of7Zjcy).
+
+### PENDÊNCIA — assets que faltam refazer na Meshy (registrada 2026-12-12)
+Bloqueio: créditos da Meshy (saldo 10; precisa ~345 = 23 × 15). Fotos atuais em `Act7AssetShots` (números abaixo).
+- **Cortiço/bar (5):** 11 Janela da moradora (só a moldura; o vidro aceso é efeito do jogo) · 13 Pórtico do ferro-velho · 22 Engradado amarelo (rejeitado na 1ª) · 25 Fileira de garrafas C · 26 Bolas de sinuca
+- **Ferro-velho (18):** 27 Monte de sucata (13 m) · 31 Contêiner 20' C · 34 Contêiner 40' · 35 Contêiner aberto/abrigo (tem que continuar oco — a Clear entra) · 38 Cerca de tela · 40 Balança rodoviária · 44 Prensados C · 45–48 Fileiras de carcaças A–D · 49–52 Baias (alumínio, cobre, ferro, mista) · 53 Pilha de rodas (rejeitada) · 58 Porta-palete B · 60 Gaiola de botijões (rejeitada)
+- **Recomendação:** fileiras (11–16 m), monte de sucata e pilha de rodas → gerar peças soltas (carro abandonado, roda) e montar com cópias variadas, em vez de pedir a peça gigante inteira (sai deformada e esticada).
+- **Como retomar:** jobs no `batch.py` → `clean.py` → `Models/Act7/Meshy/<NomeDaMalha>/` → `Temp/Act7MeshyFit.pending` → rebuild do Ato 7. Pedir aprovação do custo antes.

@@ -670,6 +670,17 @@ namespace TheDelivery.AI
             TransitionTo(AIState.Suspicious);
         }
 
+        /// <summary>Volta à FSM já perseguindo o player (sabe onde ela está), na velocidade dada. Usado pelo Ato 7
+        /// quando a Clear não sai do lugar de onde atirou: ele vem direto, por fora da vista dela.</summary>
+        public void ChaseFromDirector(float speed)
+        {
+            enabled = true;
+            if (patrol != null) patrol.PausePatrol();
+            if (vision != null && vision.PlayerTransform != null) investigationPoint = vision.PlayerTransform.position;
+            TransitionTo(AIState.Chase);
+            if (agent != null) agent.speed = Mathf.Max(agent.speed, speed);
+        }
+
         /// <summary>
         /// Define o destino do agente evitando chamadas redundantes: quando
         /// <paramref name="force"/> é false, só reemite se o alvo se moveu além de

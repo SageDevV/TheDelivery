@@ -582,7 +582,11 @@ namespace TheDelivery.Narrative
             float fov0 = cam != null ? cam.fieldOfView : 60f;
             Debug.Log($"[Act6] conversa: câmera {(cam != null ? cam.name : "nenhuma")} fov {fov0:0}");
             yield return LookAt(face, 0.9f);
-            if (cam != null) StartCoroutine(FovTo(cam, 15f, 2.2f));   // rosto e ombros a ~3 m
+            // (2026-12-13) close de cinema do diálogo presencial (mesmo de todos os atos), no lugar do zoom
+            var faceCam = cam != null ? DialogueFaceCamera.For(cam) : null;
+            Transform morRoot = mor != null ? mor.transform : (morador != null ? morador.transform : null);
+            // altura dos olhos: a cabeça dele pende um pouco e a regra de cabeça baixa filmava de baixo
+            if (faceCam != null && morRoot != null) faceCam.Focus(morRoot, false, false);
             var faceFollow = StartCoroutine(KeepOnFace(mor));
             ThoughtSystem.Instance?.Interrupt();
             string[] clear = {
@@ -595,13 +599,23 @@ namespace TheDelivery.Narrative
             {
                 string line = moradorText[i];
                 float len = ReadTime(line);
+                if (faceCam != null) faceCam.SetListening(false, line != null && line.Contains("..."));
                 Act6Subtitles.Show("Morador", line, len + 0.4f);
                 yield return new WaitForSeconds(len + 0.35f);
-                if (i < clear.Length && clear[i] != null) yield return SayClear(clear[i]);
+                if (i < clear.Length && clear[i] != null)
+                {
+                    if (faceCam != null) faceCam.SetListening(true);   // plano de reação enquanto a Clear fala
+                    yield return SayClear(clear[i]);
+                }
             }
             Act6Subtitles.Hide();
             StopCoroutine(faceFollow);
-            if (cam != null) yield return FovTo(cam, fov0, 1.1f);
+            if (faceCam != null)
+            {
+                faceCam.Release();
+                float t0 = Time.time;
+                while (faceCam.Busy && Time.time - t0 < 3f) yield return null;
+            }
             if (playerController != null) playerController.CanMove = true;
             talked = true; talking = false;
             SetUsable(chargeUse, true);   // (rodada 5) agora a tomada da guarita libera

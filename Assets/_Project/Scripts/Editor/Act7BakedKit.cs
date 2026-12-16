@@ -20,6 +20,10 @@ namespace TheDelivery.EditorTools
         public static bool IsKitMesh(Mesh m) => m != null && Meshes.ContainsValue(m);
         public static IEnumerable<string> Names => Meshes.Keys;
         private static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
+        private static readonly Dictionary<string, Mesh> Originals = new Dictionary<string, Mesh>();
+        /// <summary>Malha original do kit (antes da troca pela versão Meshy).</summary>
+        public static Mesh GetOriginalMesh(string meshName) => Originals.TryGetValue(meshName, out var m) ? m : GetMesh(meshName);
+        public const string MeshyDir = "Assets/_Project/Models/Act7/Meshy";
 
         public static void LoadAll(StringBuilder log)
         {
@@ -65,6 +69,26 @@ namespace TheDelivery.EditorTools
                 loaded += LoadPack("Assets/_Project/Models/Street", g, log);
 
             log?.AppendLine($"[Act7BakedKit] {loaded} malhas Cycles PBR carregadas (Act7 + Highway + Street).");
+            LoadMeshyOverrides(log);
+        }
+
+        /// <summary>2026-12-12: peças refeitas na Meshy (Models/Act7/Meshy/&lt;Nome&gt;/&lt;Nome&gt;_Fit.asset + _Mat.mat, geradas
+        /// pelo Act7MeshyFit no tamanho e na posição da peça original) substituem a malha do kit de mesmo nome.</summary>
+        private static void LoadMeshyOverrides(StringBuilder log)
+        {
+            Originals.Clear();
+            if (!Directory.Exists(MeshyDir)) return;
+            int n = 0;
+            foreach (var d in Directory.GetDirectories(MeshyDir))
+            {
+                string name = Path.GetFileName(d);
+                var fit = AssetDatabase.LoadAssetAtPath<Mesh>($"{MeshyDir}/{name}/{name}_Fit.asset");
+                var mat = AssetDatabase.LoadAssetAtPath<Material>($"{MeshyDir}/{name}/{name}_Mat.mat");
+                if (fit == null || mat == null || !Meshes.ContainsKey(name)) continue;
+                Originals[name] = Meshes[name];
+                Meshes[name] = fit; Mats[name] = mat; n++;
+            }
+            log?.AppendLine($"[Act7BakedKit] {n} peças trocadas pela versão Meshy.");
         }
 
         private static int LoadPack(string dir, string groupName, StringBuilder log)

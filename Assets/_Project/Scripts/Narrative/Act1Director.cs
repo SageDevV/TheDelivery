@@ -675,7 +675,11 @@ namespace TheDelivery.Narrative
 
             // Ambas sentadas: a conversa começa. A Marina NÃO é regirada para encarar a Clear —
             // ela mantém a pose do marinaSitPoint (ver Marina.FaceDirection).
-            ShowDialogue(cafeDialogue);
+            // Conversa PRESENCIAL (2026-12-12): close no rosto da Marina + texto digitado com clique.
+            if (DialogueSystem.Instance != null && cafeDialogue != null && marina != null)
+                DialogueSystem.Instance.ShowFaceToFace(cafeDialogue, marina.transform);
+            else
+                ShowDialogue(cafeDialogue);
             yield return null;
             yield return new WaitUntil(() => DialogueSystem.Instance == null || !DialogueSystem.Instance.IsShowing);
 

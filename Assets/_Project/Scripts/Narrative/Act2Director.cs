@@ -447,7 +447,11 @@ namespace TheDelivery.Narrative
             playerController.CanMove = false;
             playerController.CanLookOverride = true; // pode olhar, não andar.
 
-            ShowDialogue(janitorDialogue);
+            // Conversa PRESENCIAL: close no rosto do zelador + texto digitado.
+            if (DialogueSystem.Instance != null && janitorDialogue != null && janitorTransform != null)
+                DialogueSystem.Instance.ShowFaceToFace(janitorDialogue, janitorTransform, -5f); // levemente de baixo: estranho, não amigo
+            else
+                ShowDialogue(janitorDialogue);
             yield return null;
             yield return new WaitUntil(() => DialogueSystem.Instance == null || !DialogueSystem.Instance.IsShowing);
 

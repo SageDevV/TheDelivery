@@ -115,3 +115,6 @@ __pycache__/
 
 # Estado local da interface do Obsidian
 /the-delivery/.obsidian/workspace.json
+
+# downloads brutos da Meshy (as versões limpas ficam em Assets/_Project/Models/Act7/Meshy)
+/MeshyRaw/

@@ -208,6 +208,7 @@ namespace TheDelivery.UI
                 ("Zona 2 — Cortiço e Bar", Act7Beat.SlumCourtyardStalk),
                 ("Zona 3 — Depósito / Portão 0413", Act7Beat.ScrapyardGateEscape),
                 ("Chegada — Delegacia (4º DP)", Act7Beat.PrecinctArrival),
+                ("O Revólver do Agente (confronto final)", Act7Beat.PrecinctArmory),
             };
 
             act7BeatsColumn = CreateColumn("Act7BeatsColumn", beats.Length + 1, itemH);

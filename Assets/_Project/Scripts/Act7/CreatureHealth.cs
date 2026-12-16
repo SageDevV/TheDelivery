@@ -13,6 +13,7 @@ namespace TheDelivery.Act7
     /// (clipe de impacto/cambaleio), foge correndo pelo NavMesh para o ponto de fuga mais longe da Clear, some, e
     /// depois de <see cref="returnDelay"/> segundos volta por um dos pontos de retorno, caçando. Enquanto foge e está
     /// fora de cena ele não conta acertos. O <see cref="maxHits"/>º acerto o mata (clipe de morte) e dispara <see cref="Died"/>.
+    /// Depois de cada acerto ele NÃO volta atrás dela: reaparece parado num cômodo longe, rosnando — ela tem de ir caçá-lo.
     /// Fica no hub da delegacia; <see cref="Arm"/> põe a <see cref="CreatureHitbox"/> no corpo do Lenin.
     /// </summary>
     public sealed class CreatureHealth : MonoBehaviour
@@ -25,6 +26,12 @@ namespace TheDelivery.Act7
         [SerializeField] private float huntSpeed = 2.2f;
         [Tooltip("Tempo máximo correndo até o ponto de fuga (se travar no caminho, some assim mesmo).")]
         [SerializeField] private float maxFleeSeconds = 7f;
+
+        [Header("Depois do acerto (2026-12-12)")]
+        [Tooltip("Ele reaparece parado num cômodo a pelo menos esta distância dela.")]
+        [SerializeField] private float lurkMinDistance = 9f;
+        [Tooltip("Parado, ele só pega a Clear se ela chegar a menos disto.")]
+        [SerializeField] private float lurkGrabDistance = 1.3f;
 
         [Header("Animações (Meshy no rig do Lenin carbonizado)")]
         [SerializeField] private AnimationClip hitClip;
@@ -49,7 +56,6 @@ namespace TheDelivery.Act7
         public event Action Fled;
         public event Action Returned;
         public event Action Died;
-
         private Act7SlumStalkerController stalker;
         private Act7PrecinctInterior interior;
         private Transform player;
@@ -118,7 +124,7 @@ namespace TheDelivery.Act7
         {
             Vulnerable = false;
             Freeze();
-            if (hitSound != null) voice.PlayOneShot(hitSound, 1f);
+            if (hitSound != null) voice.PlayOneShot(hitSound, 0.55f);
             var clip = (HitCount % 2 == 0 && staggerClip != null) ? staggerClip : hitClip;
             float len = clip != null ? Mathf.Min(clip.length, HitCount % 2 == 0 ? 2.2f : 1.4f) : 0.9f;
             PlayClip(clip);
@@ -152,19 +158,61 @@ namespace TheDelivery.Act7
             if (agent != null && agent.isOnNavMesh) { agent.isStopped = true; agent.ResetPath(); }
             Fled?.Invoke();
 
-            yield return new WaitForSeconds(returnDelay);
+            for (float waited = 0f; waited < returnDelay; waited += Time.deltaTime) yield return null;
             if (Dead) yield break;
 
-            // volta por um ponto de retorno fora da vista dela
-            Transform back = Farthest(interior != null ? interior.ReturnPoints : null);
-            Vector3 from = back != null ? back.position : lenin.transform.position;
-            if (stalker != null)
-                stalker.ActivateForPrecinctHunt(interior != null ? interior.HuntPatrolPoints : null, from,
-                                                player != null ? player.position : (Vector3?)null, huntSpeed);
-            if (returnRoar != null) voice.PlayOneShot(returnRoar, 0.9f);
+            // 2026-12-12 (pedido): ele NÃO vem atrás dela. Reaparece parado num cômodo longe dela e fica ali,
+            // rosnando de tempos em tempos — ela é que tem de ir atrás dele. Só pega se ela chegar colada nele.
+            Transform spot = LurkSpot();
+            Vector3 at = spot != null ? spot.position : lenin.transform.position;
+            if (NavMesh.SamplePosition(at, out var hit, 3f, NavMesh.AllAreas)) at = hit.position;
+            Vector3 look = player != null ? player.position - at : lenin.transform.forward; look.y = 0f;
+            if (stalker != null) stalker.StageForCutscene(at, Quaternion.LookRotation(look.sqrMagnitude > 0.01f ? look.normalized : Vector3.forward, Vector3.up), true);
+            if (anim != null) { anim.SetFloat(SpeedId, 0f); anim.SetBool(ChasingId, false); }
+            if (returnRoar != null) voice.PlayOneShot(returnRoar, 0.7f);
             Vulnerable = true;
-            routine = null;
             Returned?.Invoke();
+            routine = StartCoroutine(Lurk());
+        }
+
+        /// <summary>Parado no cômodo: vira devagar para ela, rosna a cada poucos segundos (para ela achar pelo som)
+        /// e só ataca se ela encostar nele.</summary>
+        private IEnumerator Lurk()
+        {
+            float nextGrowl = UnityEngine.Random.Range(5f, 8f);
+            while (!Dead && Vulnerable && lenin != null && player != null)
+            {
+                Vector3 d = player.position - lenin.transform.position; d.y = 0f;
+                if (d.sqrMagnitude > 0.01f)
+                    lenin.transform.rotation = Quaternion.RotateTowards(lenin.transform.rotation, Quaternion.LookRotation(d.normalized, Vector3.up), 40f * Time.deltaTime);
+                if (d.magnitude < lurkGrabDistance && Mathf.Abs(player.position.y - lenin.transform.position.y) < 1.5f
+                    && stalker != null && stalker.Capture != null)
+                {
+                    stalker.Capture.enabled = true;
+                    stalker.Capture.Capture("Lenin parado (ela encostou)", null);
+                    yield break;
+                }
+                nextGrowl -= Time.deltaTime;
+                if (nextGrowl <= 0f && hitSound != null)
+                {
+                    voice.pitch = 0.82f; voice.PlayOneShot(hitSound, 0.45f);
+                    nextGrowl = UnityEngine.Random.Range(6f, 10f);
+                }
+                yield return null;
+            }
+            if (voice != null) voice.pitch = 1f;
+        }
+
+        /// <summary>Um cômodo longe dela (pontos de patrulha do interior), sorteado entre os que estão a mais de
+        /// <see cref="lurkMinDistance"/>; senão o mais longe.</summary>
+        private Transform LurkSpot()
+        {
+            var pts = interior != null ? interior.HuntPatrolPoints : null;
+            if (pts == null || pts.Length == 0) return Farthest(interior != null ? interior.ReturnPoints : null);
+            var far = new System.Collections.Generic.List<Transform>();
+            foreach (var t in pts)
+                if (t != null && player != null && Vector3.Distance(t.position, player.position) > lurkMinDistance) far.Add(t);
+            return far.Count > 0 ? far[UnityEngine.Random.Range(0, far.Count)] : Farthest(pts);
         }
 
         private IEnumerator DieRoutine(Vector3 direction)
@@ -172,7 +220,7 @@ namespace TheDelivery.Act7
             Dead = true; Vulnerable = false;
             Freeze();
             FacePlayer();
-            if (deathSound != null) voice.PlayOneShot(deathSound, 1f);
+            if (deathSound != null) voice.PlayOneShot(deathSound, 0.7f);
             if (deathClip != null) { PlayClip(deathClip); }
             float len = deathClip != null ? deathClip.length : 2f;
             // termina caído: congela no último quadro

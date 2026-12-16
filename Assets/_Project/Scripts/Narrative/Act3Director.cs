@@ -920,7 +920,8 @@ namespace TheDelivery.Narrative
             if (deliveryman != null)
                 FaceTowards(deliveryman.transform, playerController.transform.position);
 
-            yield return ShowDialogueAndWait(deliverymanDialogue);
+            // na altura dos olhos: a cabeça dele pende um pouco e a regra de cabeça baixa filmava de baixo
+            yield return ShowDialogueAndWait(deliverymanDialogue, deliveryman != null ? deliveryman.transform : null, 0f, false);
 
             // O entregador ENTREGA a sacolinha de comida na mão do protagonista — vai pro
             // inventário (e aparece na mão, se o item tiver HeldPrefab e houver handAnchor).
@@ -1533,7 +1534,7 @@ namespace TheDelivery.Narrative
 
             // A resposta grossa — SÓ depois de a porta abrir.
             PlaySound(neighborVoiceSound);
-            yield return ShowDialogueAndWait(neighborDialogue);
+            yield return ShowDialogueAndWait(neighborDialogue, neighbor != null ? neighbor.transform : null, -6f); // hostil: de baixo
 
             // Diálogo encerrado: devolve o controle livre.
             EnsurePlayerFree();
@@ -2443,12 +2444,16 @@ namespace TheDelivery.Narrative
         /// Dispara um diálogo e ESPERA ele terminar. Se o diálogo for nulo, retorna na
         /// hora (não trava o beat).
         /// </summary>
-        private IEnumerator ShowDialogueAndWait(DialogueData dialogue)
+        private IEnumerator ShowDialogueAndWait(DialogueData dialogue, Transform faceToFace = null, float shotAngle = 0f, bool allowTilt = true)
         {
             if (dialogue == null || DialogueSystem.Instance == null)
                 yield break;
 
-            DialogueSystem.Instance.Show(dialogue);
+            // Com interlocutor ao lado (porta do apartamento/vizinho): close no rosto dele.
+            if (faceToFace != null)
+                DialogueSystem.Instance.ShowFaceToFace(dialogue, faceToFace, shotAngle, allowTilt);
+            else
+                DialogueSystem.Instance.Show(dialogue);
             yield return null; // garante que o runner do DialogueSystem iniciou.
             yield return new WaitUntil(() => DialogueSystem.Instance == null || !DialogueSystem.Instance.IsShowing);
         }

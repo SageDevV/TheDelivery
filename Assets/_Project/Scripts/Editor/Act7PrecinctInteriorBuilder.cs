@@ -124,10 +124,13 @@ namespace TheDelivery.EditorTools
             if (cop2Gun != null) cop2Gun.SetActive(false);
             cop2Root.gameObject.SetActive(false);
 
-            // ---- revólver na prateleira do armário de armas do arsenal
+            // ---- revólver do agente (2026-12-12): a arma do jogo é a dele — começa escondida e, quando ele cai na porta da
+            // sala do Delegado, o Act7PrecinctAmbush.DropCop2Gun leva o .38 e a interação para o chão ao lado da mão dele.
             var gunPoint = Act7SceneSetup.Group(points, "Revolver_Pickup");
-            gunPoint.SetPositionAndRotation(new Vector3(62.0f, F + 1.135f, 428.02f), Quaternion.Euler(0f, 90f, 90f));
-            var gun = Act7BakedKit.PlaceLocal(gunPoint, "PI_Revolver", Vector3.zero, Quaternion.identity, 1f, collider: false, batchStatic: false, customName: "Revolver38");
+            gunPoint.SetPositionAndRotation(new Vector3(56.3f, F + 0.02f, 417.5f), Quaternion.Euler(0f, 90f, 90f));
+            var gun = PlaceRevolver38(gunPoint, "Revolver38", log)
+                      ?? Act7BakedKit.PlaceLocal(gunPoint, "PI_Revolver", Vector3.zero, Quaternion.identity, 1f, collider: false, batchStatic: false, customName: "Revolver38");
+            if (gun != null) gun.SetActive(false);   // só aparece quando cai da mão do agente
             MakePointLight(lights, "LuzArmarioArmas", new Vector3(61.9f, F + 1.75f, 427.6f), new Color(0.85f, 0.93f, 1f), 2.4f, 0.9f, LightShadows.None);
 
             // ---- pontos da criatura (NavMesh)
@@ -254,7 +257,9 @@ namespace TheDelivery.EditorTools
             SetArr(aso.FindProperty("flickerBuzz"), Cs("FlickerBuzz_01.wav", "FlickerBuzz_02.wav", "FlickerBuzz_03.wav", "FlickerBuzz_04.wav"));
             aso.FindProperty("emergencyThunk").objectReferenceValue = C("LightsRestoreThunk.wav");
             aso.FindProperty("clearBreath").objectReferenceValue = C("HidingPanting.wav");
-            SetArr(aso.FindProperty("bloodDrips"), Cs("ShipDripWater_01.wav", "ShipDripWater_02.wav"));
+            aso.FindProperty("heartbeat").objectReferenceValue = C("ClearHeartbeat.wav");
+            aso.FindProperty("leninBreath").objectReferenceValue = C("Act7/Act7_Lenin_InjuredBreathLoop.mp3");
+            SetArr(aso.FindProperty("clothRustle"), Cs("ClearClothRustle_01.wav", "ClearClothRustle_02.wav", "ClearClothRustle_03.wav"));
             aso.FindProperty("dustMat").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Highway/HwySmokeParticle.mat");
             // segundo policial: tiros, a bala na criatura, zumbido, a queda dele; o Lenin corre (clipe da caçada) e leva o tranco
             aso.FindProperty("cop2Root").objectReferenceValue = cop2Root;
@@ -294,6 +299,20 @@ namespace TheDelivery.EditorTools
             pso.FindProperty("worldModel").objectReferenceValue = gun;
             pso.FindProperty("shotClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + "RevolverShot.mp3");
             pso.FindProperty("handlingClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(Sfx + "RevolverHandling.mp3");
+            // arma em 1ª pessoa (2026-12-12): .38 com peças móveis, mãos da Clear, clarão/fumaça, estalo e estojos
+            pso.FindProperty("viewModel").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(Revolver38Fbx);
+            pso.FindProperty("frameMesh").objectReferenceValue = MeshyFrameMesh;
+            pso.FindProperty("frameMaterial").objectReferenceValue = MeshyFrameMat;
+            pso.FindProperty("viewMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Models/Act7/Act7Revolver38_Mat.mat");
+            pso.FindProperty("rightHandModel").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Models/Clear/ClearRightHand.fbx");
+            pso.FindProperty("leftHandModel").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Models/Clear/ClearLeftHand.fbx");
+            pso.FindProperty("handMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Models/Clear/Clear_Mat.mat");
+            pso.FindProperty("flareMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Act7/Act7HeadlightFlare.mat");
+            pso.FindProperty("flameMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Act7/Act7CarFlame.mat");
+            pso.FindProperty("smokeMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Highway/HwySmokeParticle.mat");
+            pso.FindProperty("dryFireClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/LightSwitchClick_03.wav");
+            // estojos de latão no piso (ElevenLabs SFX v3, 1 tomada de 0,8 s cortada em 3, 2026-12-12)
+            SetArr(pso.FindProperty("casingTinkClips"), new Object[] { AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/Act7/Act7_CasingTink_01.wav"), AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/Act7/Act7_CasingTink_02.wav"), AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/SoundEffects/Act7/Act7_CasingDrop_Bounce.wav") });
             pso.ApplyModifiedPropertiesWithoutUndo();
 
             // ---- vida do Lenin no confronto (5 acertos, foge e volta)
@@ -836,6 +855,52 @@ namespace TheDelivery.EditorTools
         {
             prop.arraySize = items.Length;
             for (int i = 0; i < items.Length; i++) prop.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
+        }
+
+        // ================================================================== REVÓLVER .38 (Blender/build_revolver.py, 2026-12-12)
+
+        private const string Revolver38Fbx = "Assets/_Project/Models/Act7/Act7Revolver38.fbx";
+
+        /// <summary>O .38 novo deitado na prateleira: cano no +Z do ponto, topo no +Y (mesma pose do modelo antigo).</summary>
+        private static Mesh MeshyFrameMesh => AssetDatabase.LoadAssetAtPath<Mesh>(Act7BakedKit.MeshyDir + "/Revolver38Frame/Revolver38Frame_Fit.asset");
+        private static Material MeshyFrameMat => AssetDatabase.LoadAssetAtPath<Material>(Act7BakedKit.MeshyDir + "/Revolver38Frame/Revolver38Frame_Mat.mat");
+
+        private static GameObject PlaceRevolver38(Transform at, string name, StringBuilder log)
+        {
+            if (!File.Exists(Revolver38Fbx)) { log.AppendLine("  ! revólver novo ausente: " + Revolver38Fbx); return null; }
+            if (AssetImporter.GetAtPath(Revolver38Fbx) is ModelImporter mi)
+            {
+                bool dirty = false;
+                if (mi.materialImportMode != ModelImporterMaterialImportMode.None) { mi.materialImportMode = ModelImporterMaterialImportMode.None; dirty = true; }
+                if (mi.animationType != ModelImporterAnimationType.None) { mi.animationType = ModelImporterAnimationType.None; dirty = true; }
+                if (!Mathf.Approximately(mi.globalScale, 1f)) { mi.globalScale = 1f; dirty = true; }
+                if (dirty) mi.SaveAndReimport();
+            }
+            var mat = RoadCarModelsSetup.BuildMaterial("Act7Revolver38", "Assets/_Project/Models/Act7");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Revolver38Fbx);
+            if (prefab == null) return null;
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            go.name = name;
+            go.transform.SetParent(at, false);
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = mat;
+            Act7WeaponPickup.ApplyFrame(go.transform, MeshyFrameMesh, MeshyFrameMat);
+            Transform F(string n) => go.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == n);
+            var casing = F("Casing");
+            if (casing != null) Object.DestroyImmediate(casing.gameObject);
+            Transform muzzle = F("Muzzle"), rear = F("Rear"), top = F("Top");
+            if (muzzle != null && rear != null && top != null)
+            {
+                go.transform.localRotation = Quaternion.identity; go.transform.localPosition = Vector3.zero;
+                Vector3 f = go.transform.InverseTransformDirection(muzzle.position - rear.position);
+                Vector3 u = go.transform.InverseTransformDirection(top.position - rear.position);
+                go.transform.localRotation = Quaternion.Inverse(Quaternion.LookRotation(f, u));
+                // o centro do tambor no ponto (como o modelo antigo)
+                var cyl = F("Cylinder");
+                if (cyl != null) go.transform.localPosition -= at.InverseTransformPoint(cyl.position);
+            }
+            log.AppendLine($"[Delegacia interior] revólver .38 novo no armário (peças: {string.Join(", ", go.GetComponentsInChildren<Transform>(true).Where(t => t.parent != null && t.parent.name == "Revolver").Select(t => t.name))})");
+            return go;
         }
 
         // ================================================================== POLICIAL (Meshy)
