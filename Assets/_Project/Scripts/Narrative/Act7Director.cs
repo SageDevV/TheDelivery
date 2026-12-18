@@ -578,6 +578,15 @@ namespace TheDelivery.Narrative
             // 2026-12-08: o celular não sobreviveu à batida — ela tenta ligar, a tela trincada pisca e morre, e ela o
             // larga no asfalto. A luz do resto do ato é o isqueiro do bolso.
             yield return PhoneDiesRoutine();
+            TheDelivery.Items.JourneyItems.Break("phone");   // inventário da jornada: o celular do Ato 6 quebrou na batida
+            // 2026-12-17: ela PEGA o isqueiro no bolso (F) e ele aparece na vitrine de item novo
+            if (playerController != null)
+            {
+                Camera pocketCam = Camera.main != null ? Camera.main : playerController.GetComponentInChildren<Camera>(true);
+                ThinkNow("O isqueiro... ainda tá no bolso.");
+                yield return TheDelivery.Interaction.ScriptedItemPrompt.WaitInFrontOfCamera(pocketCam, "Pegar o isqueiro no bolso");
+                yield return TheDelivery.Items.JourneyItems.PickAndWait("lighter", lighterModel, "Isqueiro");
+            }
             EnsureFlashlight();
             if (flashlight != null)
             {
@@ -1438,6 +1447,7 @@ namespace TheDelivery.Narrative
             Camera cam = Camera.main != null ? Camera.main : playerController.GetComponentInChildren<Camera>(true);
             if (cam == null) return;
             flashlight = Act7Lighter.Create(cam, lighterModel, playerController, lighterIgniteClip, lighterLoopClip, lighterOffClip);
+            TheDelivery.Items.JourneyItems.Grant("lighter");   // começou depois da cena do bolso: o isqueiro já está com ela
             flashlight.SetOn(false, quiet: true);
             flashlight.Raise = 0f;
         }

@@ -42,8 +42,17 @@ namespace TheDelivery.Act5
             var thoughts = ThoughtSystem.Instance;
             if (!string.IsNullOrEmpty(requiredItem) && !Act5Inventory.Has(requiredItem))
             {
-                if (thoughts != null && !thoughts.IsShowing && !Act5Inventory.HasHookMaterials && !string.IsNullOrEmpty(lockedThought))
-                    thoughts.Show(lockedThought);
+                if (thoughts != null && !thoughts.IsShowing)
+                {
+                    // o item que falta sai de uma combinação e ela já tem as duas partes: lembra de juntar no inventário
+                    var recipe = TheDelivery.Items.JourneyItems.RecipeMaking(requiredItem);
+                    if (recipe != null && Act5Inventory.Has(recipe.A) && Act5Inventory.Has(recipe.B))
+                    {
+                        thoughts.Show(recipe.Hint);
+                        TheDelivery.UI.InventoryMenu.Hint(TheDelivery.UI.InventoryMenu.CombineHint);
+                    }
+                    else if (!string.IsNullOrEmpty(lockedThought)) thoughts.Show(lockedThought);
+                }
                 return;
             }
             if (thoughts != null && !string.IsNullOrEmpty(useThought))
@@ -52,7 +61,15 @@ namespace TheDelivery.Act5
                 else thoughts.Show(useThought);
             }
             if (consumeRequired) Act5Inventory.Remove(requiredItem);
-            if (!string.IsNullOrEmpty(givesItem)) Act5Inventory.Add(givesItem, givesItemLabel);
+            if (!string.IsNullOrEmpty(givesItem))
+            {
+                Act5Inventory.Add(givesItem, givesItemLabel);
+                // vitrine de item novo: modelo próprio em Resources/ItemShowcase/<id> (barra, arame) ou o objeto
+                // que some ao pegar (a chave), copiado antes do hideOnUse abaixo
+                GameObject look = Resources.Load<GameObject>("ItemShowcase/" + givesItem);
+                if (look == null && hideOnUse != null) foreach (var g in hideOnUse) if (g != null) { look = g; break; }
+                TheDelivery.Items.JourneyItems.Pick(givesItem, look != null ? look : gameObject, string.IsNullOrEmpty(givesItemLabel) ? givesItem : givesItemLabel);
+            }
             if (useClip != null) AudioSource.PlayClipAtPoint(useClip, transform.position, useVolume);
             if (hideOnUse != null) foreach (var g in hideOnUse) if (g != null) g.SetActive(false);
             if (showOnUse != null) foreach (var g in showOnUse) if (g != null) g.SetActive(true);

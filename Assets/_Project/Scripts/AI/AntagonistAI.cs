@@ -64,6 +64,9 @@ namespace TheDelivery.AI
         [Tooltip("Velocidade ao perseguir (Chase). Maior que a patrulha, mas o player correndo escapa.")]
         [SerializeField] private float chaseSpeed = 3.5f;
 
+        /// <summary>Velocidade de perseguição; um diretor pode afinar por ato (Ato 5: 3,8 m/s).</summary>
+        public float ChaseSpeed { get => chaseSpeed; set => chaseSpeed = Mathf.Max(0.1f, value); }
+
         [Header("Timings")]
         [Tooltip("Tempo parado olhando em volta ao chegar na fonte do som (Suspicious).")]
         [SerializeField] private float investigationLookTime = 3f;

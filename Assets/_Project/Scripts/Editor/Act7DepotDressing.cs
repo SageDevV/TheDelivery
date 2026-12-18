@@ -231,8 +231,29 @@ namespace TheDelivery.EditorTools
             return n;
         }
 
+        // 2026-12-17: as fileiras do labirinto passam a ser montadas com cópias das pilhas de prensados refeitas na Meshy
+        // (A, B, C), na mesma caixa da fileira original do kit. A Meshy não faz bem uma fileira inteira de 11–16 m.
+        private static readonly string[] RowStacks = { "DP_CrushedStackA", "DP_CrushedStackB", "DP_CrushedStackC" };
+
+        private static bool IsMeshy(string mesh) =>
+            Act7BakedKit.GetMesh(mesh) != null && Act7BakedKit.GetOriginalMesh(mesh) != Act7BakedKit.GetMesh(mesh);
+
         private static int Row(Transform parent, string mesh, float x, float z, float yaw)
         {
+            var orig = Act7BakedKit.GetMesh(mesh);
+            if (orig != null && System.Array.TrueForAll(RowStacks, IsMeshy))
+            {
+                var rb = orig.bounds;
+                var rot = Quaternion.Euler(0f, yaw, 0f);
+                var row = new GameObject(mesh);
+                row.transform.SetParent(parent, false);
+                row.transform.SetPositionAndRotation(new Vector3(x, 0f, z) - rot * new Vector3(rb.center.x, rb.min.y, rb.center.z), rot);
+                BuildStackRow(row.transform, mesh, rb);
+                var rc = row.AddComponent<BoxCollider>();
+                rc.center = new Vector3(rb.center.x, 1.15f, 0f);
+                rc.size = new Vector3(rb.size.x - 0.3f, 2.3f, 1.9f);
+                return 1;
+            }
             var go = PG(parent, mesh, x, z, yaw, col: false);
             if (go == null) return 0;
             var b = go.GetComponent<MeshFilter>().sharedMesh.bounds;
@@ -240,6 +261,67 @@ namespace TheDelivery.EditorTools
             bc.center = new Vector3(b.center.x, 1.15f, 0f);
             bc.size = new Vector3(b.size.x - 0.3f, 2.3f, 1.9f);
             return 1;
+        }
+
+        /// <summary>Colunas de pilhas prensadas ao longo do eixo X (espaço da malha da fileira original): variante,
+        /// lado (0/180°) e altura sorteados com semente fixa por fileira; pilha baixa ganha outra por cima.</summary>
+        private static void BuildStackRow(Transform row, string seedName, Bounds rb)
+        {
+            int seed = 17;
+            foreach (char ch in seedName) seed = seed * 31 + ch;
+            var rng = new System.Random(seed);
+            float R() => (float)rng.NextDouble();
+
+            float L = rb.size.x, H = rb.size.y;
+            int cols = Mathf.Max(1, Mathf.RoundToInt(L / 4.15f));
+            float colLen = L / cols;
+            int last = -1;
+            for (int c = 0; c < cols; c++)
+            {
+                int pick; do pick = rng.Next(RowStacks.Length); while (pick == last && RowStacks.Length > 1);
+                last = pick;
+                float target = H * (0.86f + 0.14f * R());
+                var parts = new List<string> { RowStacks[pick] };
+                float sum = StackHeight(RowStacks[pick]);
+                if (target / sum > 1.4f)
+                {
+                    string best = RowStacks[0]; float bestErr = float.MaxValue;
+                    foreach (var t in RowStacks)
+                    {
+                        float err = Mathf.Abs(Mathf.Log(target / (sum + StackHeight(t))));
+                        if (err < bestErr) { bestErr = err; best = t; }
+                    }
+                    parts.Add(best); sum += StackHeight(best);
+                }
+                float sy = Mathf.Clamp(target / sum, 0.72f, 1.4f);
+                float cx = rb.min.x + colLen * (c + 0.5f);
+                float cz = rb.center.z + (R() - 0.5f) * 0.22f;
+                float baseYaw = (R() < 0.5f ? 0f : 180f) + (R() - 0.5f) * 5f;
+                float y = rb.min.y;
+                for (int k = 0; k < parts.Count; k++)
+                {
+                    float jy = baseYaw + (k > 0 ? 180f + (R() - 0.5f) * 8f : 0f);
+                    float jx = k > 0 ? (R() - 0.5f) * 0.25f : 0f;
+                    y += PlaceStack(row, parts[k], new Vector3(cx + jx, y, cz), jy, colLen * (k > 0 ? 0.94f : 0.99f), sy);
+                }
+            }
+        }
+
+        private static float StackHeight(string mesh) => Act7BakedKit.GetMesh(mesh).bounds.size.y;
+
+        /// <summary>Uma pilha com a base no ponto dado (espaço da fileira), comprimento ao longo de X; devolve a altura.</summary>
+        private static float PlaceStack(Transform row, string mesh, Vector3 bottomCenter, float yaw, float length, float sy)
+        {
+            var m = Act7BakedKit.GetMesh(mesh);
+            var b = m.bounds;
+            bool longX = b.size.x >= b.size.z;
+            var q = Quaternion.Euler(0f, yaw + (longX ? 0f : 90f), 0f);
+            float sl = length / Mathf.Max(0.01f, longX ? b.size.x : b.size.z);
+            var s = longX ? new Vector3(sl, sy, 1f) : new Vector3(1f, sy, sl);
+            var go = Act7BakedKit.PlaceLocal(row, mesh, Vector3.zero, q, 1f, collider: false, batchStatic: true);
+            go.transform.localScale = s;
+            go.transform.localPosition = bottomCenter - q * Vector3.Scale(s, new Vector3(b.center.x, b.min.y, b.center.z));
+            return b.size.y * sy;
         }
 
         private static GameObject PG(Transform parent, string mesh, float x, float z, float yaw, bool col = true)

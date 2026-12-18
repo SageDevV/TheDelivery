@@ -128,6 +128,32 @@ namespace TheDelivery.EditorTools
         public static Mesh GetMesh(string meshName) => Meshes.TryGetValue(meshName, out var m) ? m : null;
         public static Material GetMaterial(string meshName) => Mats.TryGetValue(meshName, out var m) ? m : null;
 
+        /// <summary>2026-12-17: peça Meshy sem equivalente no kit (Models/Act7/Meshy/&lt;Nome&gt;/&lt;Nome&gt;_Fit.asset + _Mat.mat,
+        /// encaixada pelo Act7MeshyFit na caixa do box.txt). Devolve null se a peça não existir.</summary>
+        public static bool HasMeshyPart(string name) =>
+            AssetDatabase.LoadAssetAtPath<Mesh>($"{MeshyDir}/{name}/{name}_Fit.asset") != null &&
+            AssetDatabase.LoadAssetAtPath<Material>($"{MeshyDir}/{name}/{name}_Mat.mat") != null;
+
+        public static GameObject PlaceMeshyPart(Transform parent, string name, Vector3 localPos, Quaternion localRot, Vector3 localScale,
+            string customName = null, bool batchStatic = false)
+        {
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>($"{MeshyDir}/{name}/{name}_Fit.asset");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>($"{MeshyDir}/{name}/{name}_Mat.mat");
+            if (mesh == null || mat == null) return null;
+            var go = new GameObject(string.IsNullOrEmpty(customName) ? name : customName);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot;
+            go.transform.localScale = localScale;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.On;
+            mr.receiveShadows = true;
+            if (batchStatic) GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
+            return go;
+        }
+
         public static GameObject Place(
             Transform parent,
             string meshName,

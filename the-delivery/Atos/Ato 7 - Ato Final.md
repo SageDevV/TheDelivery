@@ -218,9 +218,69 @@ Continuidade direta da fuga de carro da [[Personagens#Clear|Clear]] no encerrame
 - Não refeitos (falta de créditos): janela da moradora, pórtico, garrafas C, bolas, monte de sucata, contêineres C/40'/aberto, cerca de tela, balança, prensados C, fileiras de carcaças, baias, porta-palete B.
 - Fotos: `Act7AssetShots` (marcador com lista de nomes → Temp/Act7AssetsNew). Vídeo: Act7_AssetsMeshy_BarFerroVelho (Drive 1gjXvNiB1OKCecEIiZJDq44aS6of7Zjcy).
 
-### PENDÊNCIA — assets que faltam refazer na Meshy (registrada 2026-12-12)
+### PENDÊNCIA — assets que faltam refazer na Meshy (registrada 2026-12-12; resolvida em 2026-12-17, ver abaixo)
 Bloqueio: créditos da Meshy (saldo 10; precisa ~345 = 23 × 15). Fotos atuais em `Act7AssetShots` (números abaixo).
 - **Cortiço/bar (5):** 11 Janela da moradora (só a moldura; o vidro aceso é efeito do jogo) · 13 Pórtico do ferro-velho · 22 Engradado amarelo (rejeitado na 1ª) · 25 Fileira de garrafas C · 26 Bolas de sinuca
 - **Ferro-velho (18):** 27 Monte de sucata (13 m) · 31 Contêiner 20' C · 34 Contêiner 40' · 35 Contêiner aberto/abrigo (tem que continuar oco — a Clear entra) · 38 Cerca de tela · 40 Balança rodoviária · 44 Prensados C · 45–48 Fileiras de carcaças A–D · 49–52 Baias (alumínio, cobre, ferro, mista) · 53 Pilha de rodas (rejeitada) · 58 Porta-palete B · 60 Gaiola de botijões (rejeitada)
 - **Recomendação:** fileiras (11–16 m), monte de sucata e pilha de rodas → gerar peças soltas (carro abandonado, roda) e montar com cópias variadas, em vez de pedir a peça gigante inteira (sai deformada e esticada).
 - **Como retomar:** jobs no `batch.py` → `clean.py` → `Models/Act7/Meshy/<NomeDaMalha>/` → `Temp/Act7MeshyFit.pending` → rebuild do Ato 7. Pedir aprovação do custo antes.
+
+### 2º lote Meshy (2026-12-17): 19 dos 23 feitos
+- Créditos: 21 gerações × 15 = **315** (saldo 1.010 → 695). Incluem 3 refeitas (balança v1 virou esteira, engradado v2 torto, gaiola v2 meio fechada), a janela e o contêiner-abrigo rejeitados.
+- **Trocados pela Meshy (15):** engradado amarelo (recolor do vermelho aprovado, 0 cr) · fileira de garrafas C (fileira dobrada em profundidade) · bolas de sinuca (8 escolhidas de 26) · monte de sucata (montado com núcleo + topo + anel de 7 montes) · contêiner 20' C · contêiner 40' · balança rodoviária (v2: laje com faixas zebradas) · prensados C · baias ferro/alumínio/cobre (tingida de cobre)/mista · pilha de rodas (montada: pilhas de 10/6/4/2 + rodas soltas e em pé) · porta-palete B · gaiola de botijões (v3: duas unidades lado a lado, grade na frente).
+- **Fileiras de carcaças A–D (4, 0 cr):** `Act7DepotDressing.BuildStackRow` monta cada fileira com cópias das pilhas de prensados A/B/C da Meshy (semente pelo nome; sem repetir variante vizinha; 0–2 andares; giro 0/180 ± 2,5°). Mesmo colisor de antes; rota do NavMesh conferida.
+- **Ficaram com o modelo antigo (4):** janela da moradora (gerada e rejeitada: sem peitoril/verga, buracos, artefato diagonal) · contêiner aberto/abrigo (gerado e rejeitado: a versão Meshy é oca e perde o colchão, as velas e a **lona azul** onde a Clear se esconde) · pórtico (tem o texto "DEPÓSITO DE ENTREGAS — LOTE 04"; a Meshy embaralha letras) · cerca de tela (a Meshy não faz tela vazada).
+- Mais fracos (aceitáveis): monte de sucata (parece montes agrupados), baias de alumínio (fardos parecem tijolos) e mista (blocos brancos).
+- Rejeitados guardados em `MeshyRaw/Act7_lote2/_rejeitados`. `Act7MeshyFit` agora importa pasta nova à força, aceita `_Emission.png` e pula FBX não importado.
+- Vídeo: prep `act7meshy2` (`Act7MeshyShow2`; no pátio, luz extra presa à câmera só na gravação). Drive Act7_MeshyLote2 (1Oged78rGu4ai0o19mHj2_FHZsMGHcgNZ); HQ no Desktop.
+- Não commitado.
+
+### Quadro de disjuntores aberto de novo + alavanca animada (2026-12-17)
+- Problema: a troca pela Meshy (lote 1) pôs uma caixa **fechada** por cima do quadro; não dava para ver as 3 chaves nem as etiquetas.
+- Quadro de disjuntores e caixa de força do portão (onde vai o fusível) **voltaram ao modelo original aberto**, com porta escancarada, etiquetas 1: OFICINA / 2: POSTE / 3: PLACA e a placa "QUADRO GERAL … 2: POSTE (CHUVA)". As versões Meshy fechadas estão em `MeshyRaw/Act7_lote2/_rejeitados`.
+- `Act7BreakerPanel`: a alavanca agora **desce** ao desligar e **sobe** ao religar, com curso animado de 0,28 s e tranco no batente (antes só pulava de posição). O LED troca verde/vermelho e a luz do circuito apaga ou acende.
+- O CIRC. 2 (poste) continua travado para baixo depois do corte (de propósito, para não re-energizar o cabo da poça).
+- Vídeo: prep `act7breakerlever` (`Act7BreakerLeverShow`). Drive Act7_QuadroDisjuntores_Alavanca (1A5OY8KmhV7tw_GNEHUqk5dxuFLvHvV2j); HQ no Desktop.
+- Não commitado.
+
+### Quadro de disjuntores refeito na Meshy, aberto (2026-12-17, noite)
+- Pedido: versão aberta na Meshy com as alavancas interativas. Custo **54 créditos**: imagem de referência do gabinete aberto (nano-banana-pro, 9) → 3D por imagem (meshy-t2.5, 15) + disjuntor (15) + alavanca (15).
+- Montagem por peças (`Act7SlumsBuilder.BuildBreakerPanel`):
+  - **Gabinete aberto** `Act7_BreakerCabinet`: porta escancarada à esquerda, chapa galvanizada e trilho DIN. O `box.txt` encaixa só o **corpo** (0,96 × 0,78 × 0,20 m) e deixa a porta para fora.
+  - **3 disjuntores** `Act7_BreakerModule`: bloco de baquelite com rasgo, frente em z 0,155.
+  - **Alavancas** `Act7_BreakerLever`: substituem as do kit automaticamente. A peça da Meshy veio com punho numa ponta e cubo + eixo na outra; o giro ficou no centro do cubo e o eixo fica escondido dentro do disjuntor. Continuam interativas e animadas: descem ao desligar e sobem ao religar.
+  - **Texto do original:** `Act7BreakerLabels` recorta da malha antiga só a placa QUADRO GERAL, as etiquetas 1/2/3, os conduítes e os aros dos LEDs (`Models/Act7/Act7_BreakerLabels.asset`). Etiquetas e LEDs ficam em suportes de baquelite (cópias do disjuntor).
+- `Act7MeshyFit` aceita `box.txt` (caixa-alvo para peça nova sem original no kit). `Act7BakedKit.PlaceMeshyPart` coloca peça Meshy avulsa.
+- Caixa do fusível do portão continua com o modelo original aberto (opcional, não pedida).
+- Vídeo: prep `act7breakerlever`. Drive Act7_QuadroMeshyAberto_Alavancas (11FeCADF2wCBrV6HFQ2uaj0A1z6AARryz); HQ no Desktop.
+- Não commitado.
+
+### Móveis da delegacia refeitos na Meshy (2026-12-18)
+- Pedido: trocar os assets do interior da delegacia. Até aqui só a estante do arquivo (lote 1) e o corpo do revólver eram da Meshy. Feitos agora os **10 móveis comuns** (10 × 15 = **150 créditos**, saldo 761 → 611): balcão do saguão, mesa de escritório, cadeira giratória, longarina de espera, arquivo de aço, monitor CRT + teclado, objetos de mesa (pastas, telefone, caneca), calha fluorescente, beliche de concreto das celas e armários do vestiário.
+- **Ficaram com o modelo original (8 peças de jogo):** armário de aço e mesa do Delegado (esconderijos), porta de aço e batente (amassados dos socos), grades e porta da cela, armário de armas e o revólver do armário. Só entram se a versão Meshy mantiver o que o jogo precisa (mesma regra do quadro de disjuntores).
+- Frente de todas as peças no +Z local, igual às originais (fotos de frente e costas: `Act7AssetShots` com `+costas` no marcador). `yaw.txt` = 0 em todas.
+- Ajustes:
+  - **Balcão:** a Meshy pôs uma divisória alta e uma estante em cima; cortadas no Blender (`cut_above.py`, corte em z −0,105). O balcão é esconderijo ("Agachar atrás do balcão"): o lado do policial tem vão e a vista agachada ficou livre (conferido no vídeo).
+  - **Cadeira e monitor:** `uniform.txt` (novo no `Act7MeshyFit`: mantém a proporção da Meshy, escala pela altura e centra na pegada original), para não alargar nem achatar.
+  - **Objetos de mesa:** `box.txt` menor (0,70 × 0,10 × 0,43 m) para caber na mesa ao lado do monitor sem flutuar para fora.
+  - **Armários:** um vértice solto 4 cm acima do topo (ponta) abaixado (`snap_top.py`).
+  - **Texturas:** papéis e monitor sem a saturação dourada/laranja (`tone.py`); beliche vinha marcado como metal (0,43) e num cinza escuro que ficava preto na cela — metálico zerado (`nometal.py`) e cor clareada para concreto (média 0,43 → 0,62).
+- **Correção de layout:** no Registro de Ocorrências os 4 monitores estavam de costas para quem senta (giro 180°); agora 0° (`Act7PrecinctInteriorBuilder`).
+- Rebuild: "55 peças trocadas pela versão Meshy". Brutos em `MeshyRaw/Act7_delegacia` (gitignored; `_full.glb` = original antes do corte).
+- Vídeo: prep `act7delegaciaprops` (`Act7PrecinctPropsShow`): Registro → Delegado → cela 1 → vestiário → arsenal → calhas → saguão → agachar atrás do balcão. Drive Act7_DelegaciaMoveisMeshy (1vPS_JP5YFAwv6nMr7JjZcT78xr8fqy3q); HQ no Desktop.
+- Não commitado.
+
+### Bebedouro de garrafão no saguão da delegacia (2026-12-18)
+- O usuário notou na gravação uma "bombona de água" que não era da Meshy: era o `WaterFilter` (filtro de barro no banquinho, `build_condo_detail.py`, kit do condomínio do Ato 6), único objeto de água da delegacia, no saguão ao sul da porta do Delegado.
+- Feito na Meshy um **bebedouro de coluna com garrafão de 20 L** (`PI_WaterCooler`, text-to-3d meshy-t2.5 + refine PBR, **15 créditos**, saldo 611 → 596). Entra **só no saguão**: o filtro de barro continua nos barracos, no boteco e na guarita do ferro-velho do Ato 7 e nas casas/guaritas do Ato 6.
+- Peça sem original no kit: `box.txt` = 0,34 × 1,45 × 0,42 m (escala 1,43/1,52/1,13), `yaw.txt` 0. No `Act7PrecinctInteriorBuilder` entra por `PlaceMeshyPart` ("Bebedouro") em (55,70; F; 415,6), giro −90° (frente para o saguão), com BoxCollider; fora da passagem da porta (z 416,4..417,6). Se a pasta Meshy faltar, volta o `WaterFilter`.
+- Ajustes: a Meshy pôs uma terceira torneira no próprio garrafão; removida no Blender (`del_islands.py`, 14 partes soltas). Cor levemente dessaturada/escurecida (`tone.py` 0,85/0,88) para o azul não saltar no saguão escuro.
+- Vídeo: prep `act7bebedouro` (`Act7PrecinctPropsShow.ShowCooler`): de longe → de frente a ~2 m → de lado → passa pela porta do Delegado → volta. Correção no script do vídeo: com `CanMove = false` o PlayerController não reaplica a câmera, então `Look`/`Walk`/`Teleport` agora inclinam o `CameraHolder` direto (antes a inclinação pedida era ignorada). Drive Act7_DelegaciaBebedouro (1zNrBv99VgNkEKVB-Bkqa0XUD3cvVCzN-); HQ no Desktop.
+- Brutos em `MeshyRaw/Act7_delegacia/PI_WaterCooler` (`_full.glb` = original com a torneira extra). Não commitado.
+
+### Auditoria das malhas do Ato 7 (2026-12-18)
+- Ferramenta nova, só de leitura: `Act7MeshAudit` (marcador `Temp/Act7MeshAudit.pending` → `Temp/Act7MeshAudit.txt`). Lista cada malha da Finale com origem (Meshy / FBX / gerada / primitiva), instâncias, triângulos e área.
+- Resultado: 59 malhas Meshy (161 instâncias); 298 malhas de FBX ainda originais (1.040 instâncias); ~1.110 malhas geradas (paredes/caixas do cortiço e prédios BCG) e primitivas = arquitetura.
+- O mapeamento de 12/12 só cobriu as peças "complexas" dos packs do próprio Ato 7. Ficaram de fora: (1) móveis simples e miúdos do bar (balcão do bar, banquetas, cadeiras, mesas, armário do fundo, barris, ventilador, luminárias, copos, garrafas…; a **fileira de garrafas B** nunca entrou, A e C são Meshy); (2) 6 peças do ferro-velho (bancada, guincho, luminárias, refletores, pilha de motores, pilha de radiadores); (3) ~85 peças emprestadas dos kits do Ato 6 (Highway) e da rua (Street), que no Ato 7 passam pelo `Act7BakedKit` (a troca por nome vale só no Ato 7); (4) ~16 peças colocadas direto por código (carga do navio, lixo, barris de fogo, fliperama, geladeira, postes do pack, pontos de ônibus); (5) 7 veículos compartilhados com outros atos.
+- Seguem fora por regra: casas/arquitetura, personagens, peças com texto (placas, rótulos, letreiros, pórtico, quadro de avisos), peças de jogo (8 da delegacia, caixa do fusível, teclado do portão, pé de cabra, fusíveis, janela, contêiner-abrigo, cerca de tela, peças móveis do revólver), vegetação.
+- Não commitado.

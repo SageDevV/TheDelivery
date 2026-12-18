@@ -33,24 +33,57 @@ namespace TheDelivery.Act7
         [SerializeField] private AudioClip switchClunkClip;
         [SerializeField] private AudioClip distantMetalCrashClip;
 
-        [Header("Ângulos da Alavanca")]
-        [SerializeField] private float onEulerX = -28f;
-        [SerializeField] private float offEulerX = 32f;
+        [Header("Ângulos da Alavanca (ligado = para cima, desligado = para baixo)")]
+        [SerializeField] private float onEulerX = -38f;
+        [SerializeField] private float offEulerX = 40f;
+        [Tooltip("Duração do curso da alavanca ao ser acionada (s).")]
+        [SerializeField] private float leverTravelTime = 0.28f;
 
         public bool IsAlleyPowerCut { get; private set; }
         public event Action AlleyPowerCut;
 
         private bool firstCutAnnouncementDone;
         private MaterialPropertyBlock mpb;
+        private float[] leverFrom, leverTo, leverT;
 
         private void Awake()
         {
             mpb = new MaterialPropertyBlock();
             if (circuits != null)
             {
-                for (int i = 0; i < circuits.Length; i++)
+                int n = circuits.Length;
+                leverFrom = new float[n]; leverTo = new float[n]; leverT = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    leverTo[i] = leverFrom[i] = circuits[i].isOn ? onEulerX : offEulerX;
+                    leverT[i] = 1f;
+                    SetLeverAngle(i, leverTo[i]);
                     ApplyCircuitState(i, playSound: false);
+                }
             }
+        }
+
+        /// <summary>Curso da alavanca: desce (desligar) ou sobe (religar) com um tranco no fim de curso.</summary>
+        private void Update()
+        {
+            if (circuits == null || leverT == null) return;
+            for (int i = 0; i < circuits.Length; i++)
+            {
+                if (leverT[i] >= 1f) continue;
+                leverT[i] = Mathf.Min(1f, leverT[i] + Time.deltaTime / Mathf.Max(0.05f, leverTravelTime));
+                float t = leverT[i];
+                // começa devagar (mola segurando), estala no meio e bate no batente com um leve repique
+                float k = t < 0.85f ? Mathf.SmoothStep(0f, 1.06f, t / 0.85f) : Mathf.Lerp(1.06f, 1f, (t - 0.85f) / 0.15f);
+                SetLeverAngle(i, Mathf.LerpUnclamped(leverFrom[i], leverTo[i], k));
+            }
+        }
+
+        private void SetLeverAngle(int index, float eulerX)
+        {
+            Transform p = circuits[index].leverPivot;
+            if (p == null) return;
+            Vector3 e = p.localEulerAngles;
+            p.localEulerAngles = new Vector3(eulerX, e.y, e.z);
         }
 
         public bool IsCircuitOn(int index)
@@ -122,8 +155,19 @@ namespace TheDelivery.Act7
 
             if (slot.leverPivot != null)
             {
-                Vector3 e = slot.leverPivot.localEulerAngles;
-                slot.leverPivot.localEulerAngles = new Vector3(slot.isOn ? onEulerX : offEulerX, e.y, e.z);
+                float target = slot.isOn ? onEulerX : offEulerX;
+                if (playSound && leverT != null && Application.isPlaying)
+                {
+                    // anima a partir do ângulo atual (pode inverter no meio do curso)
+                    float cur = slot.leverPivot.localEulerAngles.x;
+                    if (cur > 180f) cur -= 360f;
+                    leverFrom[index] = cur; leverTo[index] = target; leverT[index] = 0f;
+                }
+                else
+                {
+                    if (leverT != null) { leverFrom[index] = leverTo[index] = target; leverT[index] = 1f; }
+                    SetLeverAngle(index, target);
+                }
             }
 
             if (slot.ledRenderer != null)

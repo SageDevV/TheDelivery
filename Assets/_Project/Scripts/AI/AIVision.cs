@@ -39,6 +39,19 @@ namespace TheDelivery.AI
         [Tooltip("Ângulo de visão para a LUZ (bem mais aberto que o normal: uma luz no escuro chama atenção de lado).")]
         [SerializeField] private float lightViewAngle = 220f;
 
+        [Tooltip("Meio-ângulo do facho (graus). Com valor > 0, a luz só denuncia de longe (lightSpotRadius) quando o facho aponta para ele; fora do facho vale lightSpotRadius × offBeamFactor (só o brilho). 0 = desligado.")]
+        [SerializeField] private float beamHalfAngle = 0f;
+        [Tooltip("Fração do alcance da luz quando o facho NÃO aponta para ele.")]
+        [SerializeField, Range(0f, 1f)] private float offBeamFactor = 0.5f;
+
+        /// <summary>Afinação por ato (Ato 5, no breu): alcance sem luz e regra do facho.</summary>
+        public void TuneForDark(float darkViewRadius, float beamHalf, float offBeam)
+        {
+            viewRadius = Mathf.Max(0.5f, darkViewRadius);
+            beamHalfAngle = Mathf.Max(0f, beamHalf);
+            offBeamFactor = Mathf.Clamp01(offBeam);
+        }
+
         /// <summary>Viu a jogadora por causa da luz acesa (fora do alcance/ângulo normal).</summary>
         public bool SawByLight { get; private set; }
 
@@ -145,7 +158,15 @@ namespace TheDelivery.AI
             Vector3 target = PlayerTransform.position + Vector3.up * 1.3f;     // a luz está na mão, à altura do peito
             Vector3 to = target - origin;
             float d = to.magnitude;
-            if (d > lightSpotRadius) return false;
+            float radius = lightSpotRadius;
+            if (beamHalfAngle > 0f)
+            {
+                // o facho sai da câmera: apontado para ele, a luz o cega de longe; virado para outro lado, só o brilho
+                var cam = Camera.main;
+                if (cam != null && Vector3.Angle(cam.transform.forward, origin - cam.transform.position) > beamHalfAngle)
+                    radius *= offBeamFactor;
+            }
+            if (d > radius) return false;
             Vector3 dir = to / Mathf.Max(d, 0.0001f);
             if (Vector3.Angle(transform.forward, dir) > lightViewAngle * 0.5f) return false;
             if (Physics.Raycast(origin, dir, out RaycastHit hit, d + 0.5f, obstacleMask | playerMask, QueryTriggerInteraction.Ignore))

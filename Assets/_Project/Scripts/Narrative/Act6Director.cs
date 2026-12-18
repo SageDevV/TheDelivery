@@ -649,6 +649,7 @@ namespace TheDelivery.Narrative
             u.Used += Take;
             while (!got) yield return null;
             u.Used -= Take; u.Usable = false;
+            TheDelivery.Items.JourneyItems.Pick("phone", chargingPhone != null ? chargingPhone : phoneModel, "Celular");
             if (chargingPhone != null) chargingPhone.SetActive(false);
             Play(phoneTap, 0.7f);
             charging = false;
@@ -882,6 +883,8 @@ namespace TheDelivery.Narrative
         {
             if (hasGas) return;
             hasGas = true; u.Usable = false;
+            TheDelivery.Items.JourneyItems.Pick("jerrycan", jerrycanInVillage != null ? jerrycanInVillage : jerrycanItem != null ? jerrycanItem.HeldPrefab : u.gameObject,
+                jerrycanItem != null ? jerrycanItem.DisplayName : "Galão de gasolina");
             if (jerrycanInVillage != null) jerrycanInVillage.SetActive(false);
             HoldJerrycan(true);
             Play(canPickup, 0.9f);
@@ -923,6 +926,7 @@ namespace TheDelivery.Narrative
             if (car != null && car.Driver != null) { car.ScriptedInput = Vector2.zero; yield return car.ExitDriver(); }
             if (playerController != null) playerController.CanMove = true;
             if (!hasGas) { hasGas = true; if (jerrycanInVillage != null) jerrycanInVillage.SetActive(false); }
+            TheDelivery.Items.JourneyItems.Grant("jerrycan");   // retomada/salto: o galão já está com ela
             HoldJerrycan(true);
             if (!stormOn) StartStorm();
 

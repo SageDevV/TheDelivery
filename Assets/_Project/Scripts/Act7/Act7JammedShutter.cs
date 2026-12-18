@@ -146,6 +146,7 @@ namespace TheDelivery.Act7
                 if (blockingCollider != null) blockingCollider.enabled = false;
                 if (navObstacle != null) navObstacle.enabled = false;
                 ThoughtSystem.Instance?.ShowImmediate("Abriu! Passa por dentro do bar agora!");
+                TheDelivery.Items.JourneyItems.Consume("crowbar");
                 FullyOpened?.Invoke();
             }
 

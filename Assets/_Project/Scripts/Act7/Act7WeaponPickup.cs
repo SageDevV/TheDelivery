@@ -61,6 +61,7 @@ namespace TheDelivery.Act7
         public void Interact(PlayerInteraction source)
         {
             if (!CanInteract) return;
+            TheDelivery.Items.JourneyItems.Pick("revolver", worldModel != null ? worldModel : gameObject, "Revólver .38");
             Take();
         }
 

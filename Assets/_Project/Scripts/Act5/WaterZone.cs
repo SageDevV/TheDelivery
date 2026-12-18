@@ -30,6 +30,25 @@ namespace TheDelivery.Act5
         private bool canRun0, inside;
         private PlayerController.FootstepSnapshot steps0;
 
+        private static readonly System.Collections.Generic.List<WaterZone> active = new System.Collections.Generic.List<WaterZone>();
+        private Collider zoneCollider;
+
+        /// <summary>Quanto a água desacelera quem anda nela (o mesmo fator vale para a Clear e para o Lenin).</summary>
+        public float SpeedFactor => speedFactor;
+
+        private void OnEnable() { zoneCollider = GetComponent<Collider>(); if (!active.Contains(this)) active.Add(this); }
+        private void OnDisable() => active.Remove(this);
+
+        /// <summary>A zona de água que contém o ponto (pés de quem anda), ou null.</summary>
+        public static WaterZone At(Vector3 point)
+        {
+            foreach (var z in active)
+                if (z != null && z.zoneCollider != null && z.zoneCollider.bounds.Contains(point + Vector3.up * 0.3f)
+                    && (z.zoneCollider.ClosestPoint(point + Vector3.up * 0.3f) - (point + Vector3.up * 0.3f)).sqrMagnitude < 1e-4f)
+                    return z;
+            return null;
+        }
+
         private void Reset() => GetComponent<Collider>().isTrigger = true;
 
         private void OnTriggerEnter(Collider other)

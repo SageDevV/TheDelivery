@@ -84,6 +84,17 @@ namespace TheDelivery.EditorTools
             ("Act7DepotProps.fbx", "DP_TireWall", "Parede de pneus"),
             ("Act7DepotProps.fbx", "DP_GasCage", "Gaiola de botijões"),
             ("Act7PrecinctInterior.fbx", "PI_ArchiveShelf", "Estante do arquivo (delegacia)"),
+            // lote 3 (2026-12-18): móveis comuns do interior da delegacia
+            ("Act7PrecinctInterior.fbx", "PI_Counter", "Balcão do saguão (delegacia)"),
+            ("Act7PrecinctInterior.fbx", "PI_OfficeDesk", "Mesa de escritório (delegacia)"),
+            ("Act7PrecinctInterior.fbx", "PI_OfficeChair", "Cadeira de escritório (delegacia)"),
+            ("Act7PrecinctInterior.fbx", "PI_WaitingBench", "Banco de espera (delegacia)"),
+            ("Act7PrecinctInterior.fbx", "PI_FilingCabinet", "Arquivo de aço (delegacia)"),
+            ("Act7PrecinctInterior.fbx", "PI_CrtMonitor", "Monitor CRT (delegacia)"),
+            ("Act7PrecinctInterior.fbx", "PI_DeskClutter", "Objetos de mesa (delegacia)"),
+            ("Act7PrecinctInterior.fbx", "PI_LampHousing", "Calha fluorescente (delegacia)"),
+            ("Act7PrecinctInterior.fbx", "PI_Bunk", "Beliche da cela (delegacia)"),
+            ("Act7PrecinctInterior.fbx", "PI_LockerBank", "Armários do vestiário (delegacia)"),
         };
 
         static Act7AssetShots() { EditorApplication.update += Poll; }
@@ -167,18 +178,24 @@ namespace TheDelivery.EditorTools
                     Bounds b = rends[0].bounds;
                     foreach (var r in rends) b.Encapsulate(r.bounds);
                     // vista 3/4 de frente (−Z é a frente na maioria dos kits), um pouco de cima
-                    Vector3 dir = Quaternion.Euler(18f, it.mesh == "Act7_PrecinctFacade" ? 215f : 35f, 0f) * Vector3.back;
-                    float radius = b.extents.magnitude;
-                    float dist = radius / Mathf.Sin(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 0.92f;
-                    cam.transform.position = b.center - dir.normalized * -dist;
-                    cam.transform.LookAt(b.center);
-                    cam.Render();
-                    RenderTexture.active = rt;
-                    tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-                    tex.Apply();
-                    RenderTexture.active = null;
+                    // "+costas" no marcador: também fotografa o lado +Z (para saber onde fica a frente da peça)
                     string safe = new string(it.label.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-                    File.WriteAllBytes($"{OutDir}/{n:00}_{safe}.png", tex.EncodeToPNG());
+                    float baseYaw = it.mesh == "Act7_PrecinctFacade" ? 215f : 35f;
+                    int views = filter.Contains("+costas") ? 2 : 1;
+                    for (int v = 0; v < views; v++)
+                    {
+                        Vector3 dir = Quaternion.Euler(18f, baseYaw + v * 180f, 0f) * Vector3.back;
+                        float radius = b.extents.magnitude;
+                        float dist = radius / Mathf.Sin(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 0.92f;
+                        cam.transform.position = b.center - dir.normalized * -dist;
+                        cam.transform.LookAt(b.center);
+                        cam.Render();
+                        RenderTexture.active = rt;
+                        tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                        tex.Apply();
+                        RenderTexture.active = null;
+                        File.WriteAllBytes($"{OutDir}/{n:00}_{safe}{(v == 1 ? "_costas" : "")}.png", tex.EncodeToPNG());
+                    }
                     int faces = rends.Sum(r => { var m = r is SkinnedMeshRenderer s ? s.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh; return m != null ? (int)(m.triangles.Length / 3) : 0; });
                     log.AppendLine($"{n:00}|{it.label}|{it.fbx}|{it.mesh ?? "(inteiro)"}|{faces} tri|{b.size.x:0.00}x{b.size.y:0.00}x{b.size.z:0.00} m");
                     Object.DestroyImmediate(go);

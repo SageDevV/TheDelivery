@@ -59,6 +59,8 @@ namespace TheDelivery.Items
                 // PEGAR: a comida sai da bancada e vai pro inventário.
                 if (inventory != null && targetItem != null)
                     inventory.Add(targetItem);
+                if (targetItem != null)
+                    JourneyItems.Pick(targetItem, placedVisual != null ? placedVisual : targetItem.HeldPrefab);
                 if (placedVisual != null)
                     placedVisual.SetActive(false);
             }

@@ -623,7 +623,15 @@ namespace TheDelivery.EditorTools
             Place(hall, "PI_WaitingBench", new Vector3(45.5f, F, 413.05f), 0f);
             Place(hall, "PI_WaitingBench", new Vector3(54.5f, F, 413.05f), 0f);
             Place(hall, "PI_WaitingBench", new Vector3(44.45f, F, 419.4f), 90f);
-            Place(hall, "WaterFilter", new Vector3(55.6f, F, 415.6f), -90f, collider: false);
+            // 2026-12-18: bebedouro de garrafão (Meshy, PI_WaterCooler) só aqui — o filtro de barro segue nos barracos, no
+            // boteco e no Ato 6. Encostado na parede oeste da sala do Delegado (x 56,0), ao sul da porta (z 416,4..417,6).
+            if (Act7BakedKit.HasMeshyPart("PI_WaterCooler"))
+            {
+                var wc = Act7BakedKit.PlaceMeshyPart(hall, "PI_WaterCooler", hall.InverseTransformPoint(new Vector3(55.70f, F, 415.6f)),
+                    Quaternion.Inverse(hall.rotation) * Quaternion.Euler(0f, -90f, 0f), Vector3.one, "Bebedouro", batchStatic: true);
+                wc.AddComponent<BoxCollider>();   // não atravessa o bebedouro; fica fora da passagem da porta
+            }
+            else Place(hall, "WaterFilter", new Vector3(55.6f, F, 415.6f), -90f, collider: false);
             Place(hall, "NoticeBoard", new Vector3(47.6f, F + 1.45f, 420.88f), 180f, collider: false);
             Place(hall, "PI_FilingCabinet", new Vector3(52.6f, F, 420.55f), 180f);
 
@@ -633,7 +641,8 @@ namespace TheDelivery.EditorTools
             {
                 Place(reg, "PI_OfficeDesk", new Vector3(x, F, z), 0f);
                 Place(reg, "PI_OfficeChair", new Vector3(x + 0.1f, F, z + 0.78f), 180f + Random.Range(-25f, 25f), collider: false);
-                Place(reg, "PI_CrtMonitor", new Vector3(x - 0.25f, F + 0.75f, z - 0.02f), 180f, collider: false);
+                // tela no +Z local: 0° vira para quem senta (cadeira em z+0,78); antes estava de costas (2026-12-18)
+                Place(reg, "PI_CrtMonitor", new Vector3(x - 0.25f, F + 0.75f, z - 0.02f), 0f, collider: false);
                 Place(reg, "PI_DeskClutter", new Vector3(x + 0.28f, F + 0.75f, z + 0.02f), 180f + Random.Range(-15f, 15f), collider: false);
             }
             Place(reg, "PI_FilingCabinet", new Vector3(36.72f, F, 413.4f), 90f);

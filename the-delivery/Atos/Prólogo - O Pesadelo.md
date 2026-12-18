@@ -126,6 +126,9 @@ Arquivos:
 - `Narrative/NightmareCorridorAmbient.cs`.
 - Preps de vídeo `nightmaretourvideo` e `nightmarechasevideo`, em `Editor/NightmareTourDemo.cs`.
 
+## Mixagem (decisão de 16/12/2026)
+A risada ensurdecedora (76–82 s) e o rosnado (34 s) estouram de propósito: o usuário decidiu manter **sem limitador**.
+
 ## Como termina
 No impacto. O pesadelo não trata o despertar: quem recebe é o [[Ato 1 - A Cafeteria]], com o beat `Awakening`. O corte cai no escuro **entre** as duas cenas.
 

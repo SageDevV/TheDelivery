@@ -1,14 +1,13 @@
 using System;
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace TheDelivery.Act5
 {
     /// <summary>
     /// Inventário do Ato 5 (2026-11-26): só o que a Clear carrega para os puzzles (barra, arame, gancho, chave).
-    /// Estático e simples; zerado ao começar o ato (<see cref="Clear"/>). A lista aparece no canto da tela.
+    /// Estático e simples; zerado ao começar o ato (<see cref="Clear"/>). Sem lista no HUD (2026-12-17, a pedido):
+    /// o que ela carrega aparece no inventário da jornada (tecla I).
     /// </summary>
     public static class Act5Inventory
     {
@@ -31,41 +30,25 @@ namespace TheDelivery.Act5
         }
         public static void Remove(string id)
         {
-            if (items.RemoveAll(i => i.id == id) > 0) Changed?.Invoke();
+            if (items.RemoveAll(i => i.id == id) > 0) { TheDelivery.Items.JourneyItems.Consume(id); Changed?.Invoke(); }
         }
         public static void Clear() { items.Clear(); Changed?.Invoke(); }
-    }
 
-    /// <summary>A lista do inventário no canto superior esquerdo (monta o próprio Canvas).</summary>
-    public sealed class Act5InventoryUI : MonoBehaviour
-    {
-        private TextMeshProUGUI label;
-        private CanvasGroup group;
-
-        private void Awake()
+        // 2026-12-17: o gancho é COMBINADO no inventário da jornada (barra + arame): a lista do ato acompanha
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Listen()
         {
-            var canvasGo = new GameObject("Act5InventoryCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup));
-            canvasGo.transform.SetParent(transform, false);
-            var c = canvasGo.GetComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 50;
-            var sc = canvasGo.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080);
-            group = canvasGo.GetComponent<CanvasGroup>(); group.interactable = false; group.blocksRaycasts = false;
-            var t = new GameObject("Items", typeof(RectTransform), typeof(TextMeshProUGUI));
-            t.transform.SetParent(canvasGo.transform, false);
-            label = t.GetComponent<TextMeshProUGUI>();
-            var rt = label.rectTransform; rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(40f, -36f); rt.sizeDelta = new Vector2(600f, 300f);
-            label.fontSize = 26; label.color = new Color(0.86f, 0.84f, 0.78f, 0.9f); label.raycastTarget = false;
-            Refresh();
+            TheDelivery.Items.JourneyItems.Combined -= OnCombined;
+            TheDelivery.Items.JourneyItems.Combined += OnCombined;
         }
-        private void OnEnable() => Act5Inventory.Changed += Refresh;
-        private void OnDisable() => Act5Inventory.Changed -= Refresh;
-        private void Refresh()
+
+        private static void OnCombined(TheDelivery.Items.JourneyRecipe r)
         {
-            if (label == null) return;
-            var sb = new System.Text.StringBuilder();
-            foreach (var (_, l) in Act5Inventory.Items) sb.AppendLine("• " + l);
-            label.text = sb.ToString();
-            group.alpha = Act5Inventory.Items.Count > 0 ? 1f : 0f;
+            if (!Has(r.A) && !Has(r.B)) return;
+            items.RemoveAll(i => i.id == r.A || i.id == r.B);
+            var res = TheDelivery.Items.JourneyItems.Find(r.Result);
+            if (!Has(r.Result)) items.Add((r.Result, res != null ? res.Name : r.Result));
+            Changed?.Invoke();
         }
     }
 }

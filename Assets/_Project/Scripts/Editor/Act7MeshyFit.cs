@@ -30,19 +30,39 @@ namespace TheDelivery.EditorTools
             File.WriteAllText("Temp/Act7MeshyFit.txt", log.ToString());
         }
 
+        private static Bounds? ReadBox(string path)
+        {
+            if (!File.Exists(path)) return null;
+            var v = File.ReadAllText(path).Trim().Split(new[] { ' ', '\t', '\n', '\r' }, System.StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            if (v.Length < 6) return null;
+            var b = new Bounds(); b.SetMinMax(new Vector3(v[0], v[1], v[2]), new Vector3(v[3], v[4], v[5]));
+            return b;
+        }
+
         public static void Run(StringBuilder log)
         {
             string root = Act7BakedKit.MeshyDir;
             if (!Directory.Exists(root)) { log.AppendLine("sem pasta Meshy"); return; }
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);   // fbx/texturas regravados pelo Blender
             Act7BakedKit.LoadAll(null);
             foreach (var d in Directory.GetDirectories(root))
             {
                 string name = Path.GetFileName(d);
                 string dir = $"{root}/{name}";
                 var orig = name == "Revolver38Frame" ? RevolverFrame() : Act7BakedKit.GetOriginalMesh(name);
-                if (orig == null) { log.AppendLine($"{name}: sem peça original no kit"); continue; }
+                // 2026-12-17: box.txt ("x0 y0 z0 x1 y1 z1", espaço local da peça) define a caixa-alvo — serve para peças
+                // novas sem original no kit (gabinete/disjuntor do quadro) e para encaixar só o corpo (porta aberta fora)
+                Bounds? boxTarget = ReadBox($"{dir}/box.txt");
+                if (orig == null && boxTarget == null) { log.AppendLine($"{name}: sem peça original no kit"); continue; }
                 string fbx = $"{dir}/{name}.fbx";
                 if (!File.Exists(fbx)) { log.AppendLine($"{name}: sem fbx"); continue; }
+                // peça recém-copiada: importa já (a pasta pode ter chegado depois do último refresh)
+                if (AssetImporter.GetAtPath(fbx) == null)
+                {
+                    foreach (var f in Directory.GetFiles(dir).Where(f => !f.EndsWith(".meta")))
+                        AssetDatabase.ImportAsset(f.Replace('\\', '/'), ImportAssetOptions.ForceSynchronousImport);
+                }
                 if (AssetImporter.GetAtPath(fbx) is ModelImporter mi)
                 {
                     bool dirty = false;
@@ -57,6 +77,7 @@ namespace TheDelivery.EditorTools
 
                 // malha da Meshy no espaço da raiz do fbx
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+                if (prefab == null) { log.AppendLine($"{name}: fbx não importou"); continue; }
                 var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
                 foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
                 {
@@ -75,7 +96,7 @@ namespace TheDelivery.EditorTools
                 if (verts.Count == 0) { log.AppendLine($"{name}: fbx sem malha"); continue; }
 
                 // giro: yaw.txt manda; senão o que melhor casa a pegada (x,z) com a original
-                Bounds ob = orig.bounds;
+                Bounds ob = boxTarget ?? orig.bounds;
                 float yaw = 0f;
                 string yawFile = $"{dir}/yaw.txt";
                 if (File.Exists(yawFile)) float.TryParse(File.ReadAllText(yawFile).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out yaw);
@@ -99,6 +120,8 @@ namespace TheDelivery.EditorTools
                 else if (name == "Revolver38Frame") rot = BestAxisRotation(verts, ob.size);
                 var nb = BoundsOf(verts, rot);
                 Vector3 k = new Vector3(ob.size.x / Mathf.Max(1e-4f, nb.size.x), ob.size.y / Mathf.Max(1e-4f, nb.size.y), ob.size.z / Mathf.Max(1e-4f, nb.size.z));
+                // 2026-12-18: uniform.txt = mantém a proporção da Meshy (escala pela altura, centrada na pegada original)
+                if (File.Exists($"{dir}/uniform.txt")) k = Vector3.one * k.y;
                 Vector3 kInvT = new Vector3(1f / k.x, 1f / k.y, 1f / k.z);
                 var outV = new Vector3[verts.Count]; var outN = new Vector3[verts.Count];
                 for (int i = 0; i < verts.Count; i++)
@@ -125,8 +148,19 @@ namespace TheDelivery.EditorTools
                 var ms = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{name}_MetallicSmoothness.png");
                 if (ms != null) { mat.SetTexture("_MetallicGlossMap", ms); mat.SetFloat("_Smoothness", 1f); mat.EnableKeyword("_METALLICSPECGLOSSMAP"); }
                 if (File.Exists($"{dir}/doublesided.txt")) mat.SetFloat("_Cull", 0f);
+                // 2026-12-17: partes que brilham (ex.: vidro aceso da janela da moradora) — máscara feita no Blender
+                string emPath = $"{dir}/{name}_Emission.png";
+                if (File.Exists(emPath))
+                {
+                    Tex(emPath, srgb: true, normal: false);
+                    mat.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(emPath));
+                    mat.SetColor("_EmissionColor", new Color(1.0f, 0.68f, 0.32f) * 0.9f);
+                    mat.EnableKeyword("_EMISSION");
+                    mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                }
                 EditorUtility.SetDirty(mat);
-                log.AppendLine($"{name}: giro {yaw}°, escala ({k.x:0.00}, {k.y:0.00}, {k.z:0.00}), {tris.Count / 3} tri (original {orig.triangles.Length / 3})");
+                log.AppendLine($"{name}: giro {yaw}°, escala ({k.x:0.00}, {k.y:0.00}, {k.z:0.00}), {tris.Count / 3} tri (original {(orig != null ? orig.triangles.Length / 3 : 0)})"
+                    + (boxTarget != null ? $", caixa {mesh.bounds.min.ToString("F3")}..{mesh.bounds.max.ToString("F3")}, x médio da frente {outV.Where(q => q.z > mesh.bounds.max.z - 0.15f * mesh.bounds.size.z).Average(q => q.x):0.000}" : ""));
             }
             AssetDatabase.SaveAssets();
         }

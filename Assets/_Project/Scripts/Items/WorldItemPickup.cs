@@ -37,6 +37,8 @@ namespace TheDelivery.Items
             }
 
             inventory.Add(item);
+            // vitrine de item novo: o modelo gira no centro da tela (copiado antes de o objeto sumir)
+            JourneyItems.Pick(item, gameObject);
 
             if (deactivateInsteadOfDestroy)
                 gameObject.SetActive(false);

@@ -36,7 +36,7 @@ atualizado: 2026-11-26
 Contagem dos geradores (pensamentos): "Um... faltam quatro." / "Dois. Esse barulho todo..." / "N... faltam M."
 
 ## O puzzle da cela
-Inventário próprio do ato ([[Inventário e itens]]): os itens aparecem no canto da tela.
+Inventário próprio do ato ([[Inventário e itens]]): desde 17/12/2026 não há mais lista no canto da tela (a pedido); o que ela carrega aparece no inventário da jornada (I), onde o gancho é combinado (barra + arame).
 1. **Colchão**: "Nada... só mofo e manchas. Quanto tempo eu fiquei aqui?"
 2. **Chapa solta** na parede, que esconde a **Barra de ferro**: "Tinha uma barra de ferro atrás da chapa... curta demais para a chave."
 3. **Balde**, com o **Arame**: "Um pedaço de arame... dá para dobrar."
@@ -85,7 +85,12 @@ O Lenin, o estranho que chamou "Mulher... venha aqui" no Interlúdio, é quem a 
 - [ ] Ato 6 (o gancho do "Continua...").
 - [ ] Lore: o motivo do sequestro e quem é o Lenin de verdade.
 - [ ] Mais variações de som: gotas (2 de 4) e gemido do casco (1 de 2).
-- [ ] Afinar a dificuldade da caçada (velocidade e alcance do Lenin no breu).
+- [x] Afinar a dificuldade da caçada (feito em 16/12/2026):
+  - **Breu:** sem lanterna, ele só a vê a 4,5 m (antes 8 m).
+  - **Facho:** com o celular apontado para ele (até 40° do facho), a luz a denuncia a 22 m; virada para outro lado, só o brilho, a 11 m (antes 22 m em 220°).
+  - **Água:** ele desacelera 0,55× na área inundada, como ela (`WaterWader`); antes só ela ficava lenta.
+  - **Corrida:** 3,5 → 3,8 m/s; ela corre 4,5 com ~5 s de fôlego.
+  - Valores no Inspector do `Act5Director` ("Afinação da caçada"). Demo `act5hunttune`; vídeo Act5_CacadaAfinada (Drive 1CqBqNu561VECXBxpBFe7JvSpY3UsJrZf).
 - [ ] A cena Boot ficou com luz alterada no editor durante o setup: **não salvar a Boot** se o editor perguntar.
 
 ## Arquivos-chave

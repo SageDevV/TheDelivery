@@ -925,6 +925,8 @@ namespace TheDelivery.Narrative
 
             // O entregador ENTREGA a sacolinha de comida na mão do protagonista — vai pro
             // inventário (e aparece na mão, se o item tiver HeldPrefab e houver handAnchor).
+            // 2026-12-17: ele ESTENDE a sacola e a Clear a pega (F); a sacola vai para a vitrine de item novo
+            yield return OfferDeliveryFood();
             GiveDeliveryFood();
             PlaySound(foodBagSound);
 
@@ -1015,6 +1017,41 @@ namespace TheDelivery.Narrative
         /// Null-safe e idempotente (o inventário ignora item repetido); avisa no Console se
         /// faltar referência, sem travar a entrega.
         /// </summary>
+        /// <summary>
+        /// A sacola estendida entre os dois (cópia do HeldPrefab do item, na altura do peito, ~0,55 m à frente da
+        /// Clear): espera ela apertar F, mostra a vitrine e some (o inventário põe a sacola na mão em seguida).
+        /// </summary>
+        private IEnumerator OfferDeliveryFood()
+        {
+            if (deliveryFoodItem == null || deliveryFoodItem.HeldPrefab == null || playerController == null) yield break;
+            Camera cam = Camera.main;
+            Transform eye = cam != null ? cam.transform : playerController.transform;
+            Vector3 fwd = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+            if (deliveryman != null)
+            {
+                Vector3 toHim = Vector3.ProjectOnPlane(deliveryman.transform.position - eye.position, Vector3.up);
+                if (toHim.sqrMagnitude > 0.01f) fwd = toHim.normalized;
+            }
+            var bag = Instantiate(deliveryFoodItem.HeldPrefab);
+            bag.name = "OfferedFoodBag";
+            bag.transform.SetPositionAndRotation(eye.position + fwd * 0.55f + Vector3.down * 0.42f, Quaternion.LookRotation(-fwd, Vector3.up));
+            bool took = false;
+            TheDelivery.Interaction.ScriptedItemPrompt.On(bag, "Pegar a sacola", () => took = true, 0.3f);
+            // a entrega trava a interação durante o diálogo: libera só para pegar a sacola (ela ainda pode olhar)
+            bool lookWas = playerController.CanLookOverride;
+            playerController.CanLookOverride = true;
+            bool interWas = playerInteraction == null || playerInteraction.InteractionEnabled;
+            if (playerInteraction != null) playerInteraction.InteractionEnabled = true;
+            while (!took && bag != null) yield return null;
+            if (bag != null)
+            {
+                yield return TheDelivery.Items.JourneyItems.PickAndWait(TheDelivery.Items.JourneyItems.IdFor(deliveryFoodItem) ?? "food_bag", bag, deliveryFoodItem.DisplayName);
+                Destroy(bag);
+            }
+            if (playerInteraction != null) playerInteraction.InteractionEnabled = interWas;
+            playerController.CanLookOverride = lookWas;
+        }
+
         private void GiveDeliveryFood()
         {
             if (deliveryFoodItem == null)

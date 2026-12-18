@@ -67,6 +67,10 @@ O Ato 3 e o Ato 4 vivem na cena **Apartment**. Cada diretor só roda se o `GameM
 ## Como termina
 A Clear dorme e o [[Ato 4 - A Caçada]] começa na mesma cena.
 
+## Texturas corrigidas (16/12/2026)
+- Vizinho: o mapa metálico original (apagado no commit b79090e) voltou para `Textures/Neighbor/Neighbor_Metallic.png` com o GUID de antes; o `Neighbor.mat` liga o mapa. O mapa é quase todo preto (roupa e pele não são metal), então a aparência quase não muda: o material só deixou de apontar para um arquivo que não existia.
+- Luz da cama (`Bed_Light_mat`, pacote GeniusCrate): o mapa de emissão nunca veio no pacote; a referência quebrada foi limpa. Esse objeto só aparece na cena de demonstração do pacote, não no jogo.
+
 ## Arquivos-chave
 - `Assets/Scenes/Apartment.unity`
 - `Scripts/Narrative/Act3Director.cs`

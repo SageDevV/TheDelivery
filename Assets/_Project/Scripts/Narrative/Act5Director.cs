@@ -59,6 +59,16 @@ namespace TheDelivery.Narrative
         [Tooltip("Onde ele fica parado, olhando, no fim (no vão do portão).")]
         [SerializeField] private Transform leninWatchPoint;
 
+        [Header("Afinação da caçada (no breu)")]
+        [Tooltip("Sem lanterna, até onde ele a enxerga no breu (m). Era 8: no escuro total ele a via quase como de dia.")]
+        [SerializeField] private float leninDarkViewRadius = 4.5f;
+        [Tooltip("Meio-ângulo do facho (graus): apontado para ele, a luz denuncia a 22 m; fora do facho, só o brilho.")]
+        [SerializeField] private float leninBeamHalfAngle = 40f;
+        [Tooltip("Fração do alcance da luz quando o facho não aponta para ele (22 m × 0,5 = 11 m).")]
+        [SerializeField, Range(0f, 1f)] private float leninOffBeamFactor = 0.5f;
+        [Tooltip("Corrida dele (m/s). Ela corre 4,5 com fôlego para ~5 s: escapa correndo, mas o fôlego importa.")]
+        [SerializeField] private float leninChaseSpeed = 3.8f;
+
         [Header("Sinais (antes da caçada)")]
         [SerializeField] private AudioClip[] signalClips;
         [SerializeField] private Vector2 signalInterval = new Vector2(22f, 38f);
@@ -108,10 +118,12 @@ namespace TheDelivery.Narrative
                 captureShot.attackLoop = captureAttackLoop;
                 captureShot.impact = captureImpact;
                 var ai0 = lenin.GetComponent<AntagonistAI>(); if (ai0 != null) ai0.SuspendForDirector();
+                if (ai0 != null) ai0.ChaseSpeed = leninChaseSpeed;
+                var vision0 = lenin.GetComponentInChildren<AIVision>(true); if (vision0 != null) vision0.TuneForDark(leninDarkViewRadius, leninBeamHalfAngle, leninOffBeamFactor);
+                if (lenin.GetComponent<WaterWader>() == null) lenin.AddComponent<WaterWader>();   // a água o freia como a ela
                 lenin.SetActive(false);
             }
-            Act5Inventory.Clear();
-            if (GetComponent<Act5InventoryUI>() == null) gameObject.AddComponent<Act5InventoryUI>();
+            Act5Inventory.Clear();   // sem lista no HUD (2026-12-17): o que ela carrega fica no inventário (I)
             var go = new GameObject("Act5Signals"); signalSource = go.AddComponent<AudioSource>();
             signalSource.spatialBlend = 1f; signalSource.maxDistance = 45f; signalSource.rolloffMode = AudioRolloffMode.Linear;
             AdvanceToBeat(startBeat);
@@ -247,16 +259,22 @@ namespace TheDelivery.Narrative
         private IEnumerator BeatCellPuzzle()
         {
             // The two materials can be collected in either order, even during the end of Wake.
+            // 2026-12-17: o gancho é COMBINADO no inventário (I, depois C: a barra com o arame). Com as duas partes
+            // na mão ela pensa nisso uma vez e aparece a dica das teclas; o inventário do ato acompanha a
+            // combinação (Act5Inventory ouve JourneyItems.Combined) e a chave pede o gancho como antes.
+            bool hinted = false;
             while (!cellOpen)
             {
-                if (Act5Inventory.HasHookMaterials)
+                if (!hinted && Act5Inventory.HasHookMaterials)
                 {
+                    hinted = true;
                     yield return WaitThought();
-                    Think("Se eu dobrar o arame na ponta da barra... vira um gancho.");
-                    yield return new WaitForSeconds(0.7f);
-                    Act5Inventory.Remove("rod");
-                    Act5Inventory.Remove("wire");
-                    Act5Inventory.Add("hook", "Gancho improvisado");
+                    if (Act5Inventory.HasHookMaterials)
+                    {
+                        var recipe = TheDelivery.Items.JourneyItems.RecipeMaking("hook");
+                        Think(recipe != null ? recipe.Hint : "Se eu dobrar o arame na ponta da barra... vira um gancho.");
+                        TheDelivery.UI.InventoryMenu.Hint(TheDelivery.UI.InventoryMenu.CombineHint);
+                    }
                 }
                 yield return null;
             }

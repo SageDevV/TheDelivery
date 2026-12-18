@@ -106,6 +106,7 @@ namespace TheDelivery.Items
                 heldVisuals.Remove(item);
             }
 
+            JourneyItems.Consume(item);   // inventário da jornada: saiu da mão = foi usado
             ItemRemoved?.Invoke(item);
             return true;
         }

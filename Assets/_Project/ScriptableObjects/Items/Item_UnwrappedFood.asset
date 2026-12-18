@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 994c00bf646980c48b69cae92731b231, type: 3}
   m_Name: Item_UnwrappedFood
   m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Items.ItemData
-  displayName: ItemSacolaComidaDesembrulhada
+  displayName: "Hamb\xFArguer"
   description: Comida desembrulhada de clear que o entregador entregou
   icon: {fileID: 0}
   heldPrefab: {fileID: 7489292681389838902, guid: 9c44d276443bfcb48bcfdc0406780c50, type: 3}

@@ -1054,8 +1054,41 @@ namespace TheDelivery.EditorTools
             panelGo.transform.SetParent(parent, false);
             panelGo.transform.SetPositionAndRotation(worldPos, Quaternion.Euler(0f, 90f, 0f));
 
-            // Malha Cycles PBR 2K (caixa aberta c/ porta PERIGO ALTA TENSÃO, barramentos, conduítes, placa fosca!)
-            Act7BakedKit.PlaceLocal(panelGo.transform, "Act7_BreakerPanel", Vector3.zero, Quaternion.identity, 1f, collider: false, batchStatic: true, customName: "QuadroDisjuntoresPBR");
+            // 2026-12-17: montado com peças da Meshy — gabinete ABERTO (porta escancarada, chapa e trilho DIN), 3 disjuntores
+            // e alavancas (Act7_BreakerLever, troca automática do kit). O texto continua o do quadro original (a Meshy
+            // embaralha letras): placa QUADRO GERAL, etiquetas 1/2/3, conduítes e aros dos LEDs recortados por Act7BreakerLabels.
+            bool meshyPanel = Act7BakedKit.HasMeshyPart("Act7_BreakerCabinet") && Act7BakedKit.HasMeshyPart("Act7_BreakerModule");
+            Mesh labelsMesh = meshyPanel ? Act7BreakerLabels.Build(null) : null;
+            if (meshyPanel && labelsMesh != null)
+            {
+                Act7BakedKit.PlaceMeshyPart(panelGo.transform, "Act7_BreakerCabinet", Vector3.zero, Quaternion.identity, Vector3.one, "GabineteAbertoMeshy", batchStatic: true);
+                var lg = new GameObject("PlacaEtiquetasConduites");
+                lg.transform.SetParent(panelGo.transform, false);
+                lg.AddComponent<MeshFilter>().sharedMesh = labelsMesh;
+                lg.AddComponent<MeshRenderer>().sharedMaterial = Act7BakedKit.GetMaterial("Act7_BreakerPanel");
+                GameObjectUtility.SetStaticEditorFlags(lg, StaticEditorFlags.BatchingStatic);
+                // suportes de baquelite onde cada etiqueta e cada LED se apoiam (cópias do disjuntor; caixa do disjuntor:
+                // x ±0,10, y ±0,13, z -0,135..0) — vão da chapa do fundo (z 0,022) até a peça; um por circuito, para o
+                // rasgo do disjuntor ficar escondido atrás da etiqueta/do aro
+                void Mount(string nm, float x, float cy, float w, float h, float front)
+                {
+                    float d = front - 0.022f;
+                    Act7BakedKit.PlaceMeshyPart(panelGo.transform, "Act7_BreakerModule", new Vector3(x, cy, front), Quaternion.identity,
+                        new Vector3(w / 0.20f, h / 0.26f, d / 0.135f), nm, batchStatic: true);
+                }
+                for (int c = 0; c < 3; c++)
+                {
+                    float x = (1 - c) * 0.26f;
+                    Mount($"SuporteEtiqueta_{c + 1}", x, 0.175f, 0.20f, 0.075f, 0.148f);
+                    Mount($"SuporteLED_{c + 1}", x, 0.635f, 0.075f, 0.075f, 0.079f);
+                }
+            }
+            else
+            {
+                meshyPanel = false;
+                // Malha Cycles PBR 2K (caixa aberta c/ porta PERIGO ALTA TENSÃO, barramentos, conduítes, placa fosca!)
+                Act7BakedKit.PlaceLocal(panelGo.transform, "Act7_BreakerPanel", Vector3.zero, Quaternion.identity, 1f, collider: false, batchStatic: true, customName: "QuadroDisjuntoresPBR");
+            }
 
             var audioSrc = panelGo.AddComponent<AudioSource>();
             audioSrc.playOnAwake = false;
@@ -1085,6 +1118,10 @@ namespace TheDelivery.EditorTools
 
                 var col = swGo.AddComponent<BoxCollider>();
                 col.size = new Vector3(0.20f, 0.36f, 0.22f);
+
+                // disjuntor Meshy: frente em z 0,155 do quadro (logo atrás do pivô), corpo até a chapa do fundo
+                if (meshyPanel)
+                    Act7BakedKit.PlaceMeshyPart(swGo.transform, "Act7_BreakerModule", new Vector3(0f, 0f, -0.005f), Quaternion.identity, Vector3.one, "DisjuntorMeshy");
 
                 var pivot = Act7SceneSetup.Group(swGo.transform, "LeverPivot");
                 Act7BakedKit.PlaceLocal(pivot, "Act7_BreakerLever", Vector3.zero, Quaternion.identity, 1f, collider: false, batchStatic: false, customName: "AlavancaPBR");
