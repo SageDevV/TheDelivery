@@ -100,3 +100,21 @@ O Lenin, o estranho que chamou "Mulher... venha aqui" no Interlúdio, é quem a 
 - Editor, nesta ordem: `ShipGreyboxSetup` → `LeninBodySetup` → `ShipFinishSetup` (chama `ShipDripsSetup` e `ShipAudioSetup`)
 - `Blender/build_ship.py` → `Models/Ship/Machines|Cell|Cargo.fbx`; `Models/Lenin.fbx` (cópia humanoide do Leaning)
 - Demos: `act5video`, `leninshow`, `phoneshow`, `dripshow`
+
+## Névoa nova, mais leve que a do Prólogo (2026-12-18)
+
+- Pedido de 18/12/2026: "utilize a mesma lógica de neblina porém com menos intensidade no ato 7, 6, 5". Fica na branch `neblina-volumetrica`, sem commit.
+- Montagem: `ActVolumetricFogSetup` (marcador `Temp/ActVolumetricFog.pending`, conteúdo "5 6 7"). Cria a raiz `ActVolumetricFog` com:
+  - a névoa iluminada (URP Volumetric Fog, Volume global de prioridade 4, perfil `Settings/ActFog/ActNVolumetricFog`);
+  - a rastejante (Pure) sobre um terreno invisível feito por raios para baixo, que segue só o chão andável e passa por baixo de carro e caixote;
+  - o rastro (Clear e Lenin);
+  - `FX/ActFogRuntime`, que faz três coisas em jogo: põe sozinho toda luz pontual ou spot na névoa, inclusive as criadas em jogo; faz a faixa de altura seguir o chão da câmera; e faz a densidade acompanhar a névoa de distância da cena (limitada a 1,5×).
+- Luzes na mão (lanterna do celular, isqueiro) acendem pouco e só a partir de 2,5 m. No primeiro teste viravam um clarão colado na lente.
+- A bruma rastejante (`CreepingFogLightFollow` automático) clareia perto das luzes em volta, puxa a cor delas e dá peso 0,3 às luzes na mão.
+- A névoa de distância (RenderSettings) do ato ficou como estava.
+- Ato 5:
+  - névoa iluminada com densidade 0,25 (o Prólogo usa 0,8), sem lua; rastejante com 0,3 de densidade e 0,9 m de altura;
+  - a névoa de partículas antiga `Maresia` (DreamFog do cais) foi desativada;
+  - no cais, as luzes de sódio ficam com halo laranja.
+- Vídeo: prep `act5fog` (`ActFogShow`, pela Boot), `Ato5_NevoaNova` (Drive 1YIZSTZbSB4QZdxwgMReHTgJ3Bos1mlaS).
+- **Mais leve (2ª rodada, 18/12: "diminua a intensidade um pouco"):** as duas camadas ficaram a ~70% da 1ª versão. Névoa iluminada 0,18 e rastejante 0,21. Vídeo `Ato5_NevoaMaisLeve` (Drive 1oHMvPDgiww3uvpyZzZhlTt_bph0ayHdF).

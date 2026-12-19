@@ -11225,6 +11225,7 @@ GameObject:
   - component: {fileID: 78201058}
   - component: {fileID: 78201059}
   - component: {fileID: 78201060}
+  - component: {fileID: 78201061}
   m_Layer: 9
   m_Name: Lenin
   m_TagString: Antagonist
@@ -11304,6 +11305,8 @@ MonoBehaviour:
     m_Bits: 1
   lightSpotRadius: 22
   lightViewAngle: 220
+  beamHalfAngle: 0
+  offBeamFactor: 0.5
   showVisionGizmos: 1
 --- !u!114 &78201055
 MonoBehaviour:
@@ -11462,6 +11465,21 @@ MonoBehaviour:
   grabSound: {fileID: 8300000, guid: 289b95ca98b5b3c4b8f32097ea312870, type: 3}
   screamSound: {fileID: 8300000, guid: 79649535ec92c284b90b33fed218ef3f, type: 3}
   volume: 1
+--- !u!114 &78201061
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 78201051}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 629e913935858a04281c2a2e47c1cf97, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.FX.FogWakeSource
+  radius: 1.15
+  strength: 1.15
+  fullSpeed: 3.6
 --- !u!1 &82063626
 GameObject:
   m_ObjectHideFlags: 0
@@ -102166,6 +102184,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2838248621878050132, guid: cd2ae528067cdd548b36e554e67a6157, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -124263,6 +124285,78 @@ Transform:
   - {fileID: 1168950495}
   m_Father: {fileID: 1348219921}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &688571411
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 688571413}
+  - component: {fileID: 688571412}
+  m_Layer: 0
+  m_Name: RasteiraTerrainInvisivel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!218 &688571412
+Terrain:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 688571411}
+  m_Enabled: 1
+  serializedVersion: 6
+  m_TerrainData: {fileID: 15600000, guid: 15a7a4cad47d5254fadca449b31b39ca, type: 2}
+  m_TreeDistance: 5000
+  m_TreeBillboardDistance: 50
+  m_TreeCrossFadeLength: 5
+  m_TreeMaximumFullLODCount: 50
+  m_DetailObjectDistance: 80
+  m_DetailObjectDensity: 1
+  m_HeightmapPixelError: 5
+  m_SplatMapDistance: 1000
+  m_HeightmapMinimumLODSimplification: 0
+  m_HeightmapMaximumLOD: 0
+  m_ShadowCastingMode: 0
+  m_DrawHeightmap: 0
+  m_DrawInstanced: 0
+  m_DrawTreesAndFoliage: 0
+  m_StaticShadowCaster: 0
+  m_IgnoreQualitySettings: 0
+  m_ReflectionProbeUsage: 1
+  m_MaterialTemplate: {fileID: 2100000, guid: 594ea882c5a793440b60ff72d896021e, type: 2}
+  m_BakeLightProbesForTrees: 1
+  m_PreserveTreePrototypeLayers: 0
+  m_DeringLightProbesForTrees: 1
+  m_ReceiveGI: 1
+  m_ScaleInLightmap: 0.2549821
+  m_LightmapParameters: {fileID: 15203, guid: 0000000000000000f000000000000000, type: 0}
+  m_GroupingID: 0
+  m_RenderingLayerMask: 1
+  m_AllowAutoConnect: 1
+  m_EnableHeightmapRayTracing: 1
+  m_EnableTreesAndDetailsRayTracing: 0
+  m_TreeMotionVectorModeOverride: 3
+--- !u!4 &688571413
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 688571411}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -26, y: -3, z: -22}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1812642476}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &702646364
 GameObject:
   m_ObjectHideFlags: 0
@@ -142025,6 +142119,149 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1081883885}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1088728950
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1088728953}
+  - component: {fileID: 1088728951}
+  - component: {fileID: 1088728952}
+  m_Layer: 0
+  m_Name: RasteiraPure
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1088728951
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1088728950}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a8a4f589d342f24fbade49a21a154f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BKPureNature.PureVolumetricFog::BKPureNature.PureVolumetricFog
+  settingsVersion: 1
+  terrains:
+  - {fileID: 688571412}
+  findActiveTerrainsAutomatically: 0
+  horizontalPadding: 0.5
+  bottomPadding: 0.5
+  topPadding: 1.2
+  terrainEdgeFade: 1
+  terrainFollow: 1
+  rebuildWhenTerrainChanges: 1
+  density: 0.21
+  groundFogHeight: 0.9
+  topSoftness: 0.12
+  noiseTextureResolution: 64
+  noiseSeed: 1337
+  largeNoiseScale: 4.5
+  detailNoiseScale: 1.8
+  noiseAmount: 1
+  noiseFloor: 0.4
+  noiseContrast: 2
+  noiseStrength: 3
+  noiseCoverage: 0.42
+  noiseHeightDistortion: 0.7
+  verticalNoiseShear: 0.035
+  windDirection: {x: 0.6, y: -0.8}
+  windSpeed: 0.45
+  debugView: 0
+  useSceneDepth: 1
+  depthBias: 0
+  maximumRaySteps: 128
+  minimumRaySteps: 64
+  targetStepLength: 2
+  maximumFogDistance: 26
+  nearFadeDistance: 0.3
+  farFadeStart: 0.6
+  fogColor: {r: 0.7, g: 0.73, b: 0.8, a: 1}
+  followSceneFogColor: 0
+  ambientColor: {r: 0.012, g: 0.014, b: 0.018, a: 1}
+  followSceneAmbientColor: 0
+  ambientStrength: 1
+  ambientShadowStrength: 0
+  sunStrength: 0
+  sunScattering: 0
+  anisotropy: 0.01
+  directionalLight: {fileID: 0}
+  rayJitterStrength: 1
+  noiseMipBias: -1
+  noiseFilterScale: 0.25
+  rayStepSmoothing: 1
+  enableVolumetricShadows: 0
+  terrainCastsFogShadows: 0
+  useUnityRealtimeShadows: 0
+  shadowStrength: 0.7
+  shadowDistance: 900
+  terrainShadowBias: 0
+  fogSelfShadowStrength: 2.25
+--- !u!114 &1088728952
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1088728950}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 020c6e17b31da9c4c86f0ac49d0c540d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.FX.CreepingFogLightFollow
+  lights: []
+  darkAmbient: {r: 0.012, g: 0.014, b: 0.018, a: 1}
+  litAmbient: {r: 0.2, g: 0.21, b: 0.24, a: 1}
+  fullLight: 0.6
+  sampleHeight: -1.2
+  lookAhead: 4
+  smoothing: 0.35
+  autoCollect: 1
+  collectRadius: 32
+  excludeNames:
+  - Orientation
+  - Orientacao
+  - LuzCorpo
+  - LuzRegiao
+  - ScreenGlow
+  - BrilhoDaTela
+  - painel
+  - PanelLed
+  - LedLight
+  - refrigerator
+  - DialogueFaceLight
+  - Capture key
+  - Brilho
+  - Fill
+  - Glow
+  lightColorAmount: 0.5
+  heldWeight: 0.3
+  darkAmbientRed: {r: 0.07, g: 0.012, b: 0.012, a: 1}
+  litAmbientRed: {r: 0.72, g: 0.16, b: 0.13, a: 1}
+  fogColorRed: {r: 0.78, g: 0.22, b: 0.2, a: 1}
+--- !u!4 &1088728953
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1088728950}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1812642476}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1091136107
 GameObject:
   m_ObjectHideFlags: 0
@@ -200979,19 +201216,42 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8608346235461898063, guid: 91d25e844c829db4b8bdf6364bf82a98, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1649052554}
   m_SourcePrefab: {fileID: 100100000, guid: 91d25e844c829db4b8bdf6364bf82a98, type: 3}
 --- !u!114 &1649052552 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5556570876930409936, guid: 91d25e844c829db4b8bdf6364bf82a98, type: 3}
   m_PrefabInstance: {fileID: 1649052551}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 1649052553}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d0c4b79b2b9556e419228612bfe34f7e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Player.PlayerController
+--- !u!1 &1649052553 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8608346235461898063, guid: 91d25e844c829db4b8bdf6364bf82a98, type: 3}
+  m_PrefabInstance: {fileID: 1649052551}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1649052554
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1649052553}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 629e913935858a04281c2a2e47c1cf97, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.FX.FogWakeSource
+  radius: 0.85
+  strength: 1
+  fullSpeed: 2.6
 --- !u!1 &1660606604
 GameObject:
   m_ObjectHideFlags: 0
@@ -243009,6 +243269,126 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1811810725}
   m_Mesh: {fileID: 4300000, guid: 2ae30285f790b6947a9907112d31849c, type: 2}
+--- !u!1 &1812642472
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1812642476}
+  - component: {fileID: 1812642475}
+  - component: {fileID: 1812642474}
+  - component: {fileID: 1812642473}
+  m_Layer: 0
+  m_Name: ActVolumetricFog
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1812642473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812642472}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98ca4bf1a2798364ca202b0759eeedf6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.FX.ActFogRuntime
+  volume: {fileID: 1812642475}
+  creep: {fileID: 1088728951}
+  authoredSceneFog: 0.03
+  densityScaleRange: {x: 0.3, y: 1.5}
+  followCameraHeight: 1
+  eyeHeight: 1.6
+  belowFloor: 2
+  aboveFloor: 12
+  pointScattering: 0.5
+  spotScattering: 0.5
+  anisotropy: 0.35
+  lightRadius: 0.3
+  referenceIntensity: 10
+  maxLightRange: 120
+  heldScattering: 0.12
+  heldAnisotropy: 0.2
+  heldRadius: 2.5
+  excludeNames:
+  - Orientation
+  - Orientacao
+  - LuzCorpo
+  - LuzRegiao
+  - ScreenGlow
+  - BrilhoDaTela
+  - painel
+  - PanelLed
+  - LedLight
+  - refrigerator
+  - DialogueFaceLight
+  - Capture key
+  - Brilho
+  - Fill
+  - Glow
+--- !u!114 &1812642474
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812642472}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9a019e4219118f41b3be5aea365b555, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.FX.FogWakeField
+  mapShader: {fileID: 4800000, guid: fd5dfa003442b0e419db5fbec899a1fb, type: 3}
+  size: 28
+  resolution: 320
+  life: 10
+  diffusion: 3
+  drag: 0.45
+  dragLife: 1.6
+  swirlSpeed: 0.25
+  swirlScale: 0.8
+  edgeRoughness: 0.45
+--- !u!114 &1812642475
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812642472}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
+  m_IsGlobal: 1
+  priority: 4
+  blendDistance: 0
+  weight: 1
+  sharedProfile: {fileID: 11400000, guid: f3f665fda1ebcfe4596ed24178b42978, type: 2}
+--- !u!4 &1812642476
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812642472}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 688571413}
+  - {fileID: 1088728953}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1814940270
 GameObject:
   m_ObjectHideFlags: 0
@@ -256115,6 +256495,10 @@ MonoBehaviour:
   huntDoor: {fileID: 8300000, guid: 6bca29cdebdf4271b809bcef15b94eb1, type: 3}
   huntDoorDepartureDistance: 3
   leninWatchPoint: {fileID: 2036130206}
+  leninDarkViewRadius: 4.5
+  leninBeamHalfAngle: 40
+  leninOffBeamFactor: 0.5
+  leninChaseSpeed: 3.8
   signalClips:
   - {fileID: 8300000, guid: 2b2275f55b75a4e48aecccb4227e75de, type: 3}
   - {fileID: 8300000, guid: 7e283e85560a626479538af32025d744, type: 3}
@@ -256171,6 +256555,7 @@ MonoBehaviour:
   holdAfterLost: 2.5
   fadeOut: 2.5
   fadeOutWhenHidden: 0.8
+  sourcePriority: 0
 --- !u!1 &1990363148
 GameObject:
   m_ObjectHideFlags: 0
@@ -283466,3 +283851,4 @@ SceneRoots:
   - {fileID: 1661455780}
   - {fileID: 1125891692}
   - {fileID: 1987799512}
+  - {fileID: 1812642476}

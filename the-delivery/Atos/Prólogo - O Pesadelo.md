@@ -126,6 +126,85 @@ Arquivos:
 - `Narrative/NightmareCorridorAmbient.cs`.
 - Preps de vídeo `nightmaretourvideo` e `nightmarechasevideo`, em `Editor/NightmareTourDemo.cs`.
 
+## Neblina volumétrica — TESTE (18/12/2026, branch `neblina-volumetrica`)
+Teste **só no Prólogo**, a pedido do usuário. Ainda não aprovado; nada commitado.
+- **1ª tentativa: Pure Volumetric Fog** (BK, Asset Store, grátis; em `Assets/BK`). É neblina rasteira que segue um Terrain e só usa a luz direcional. O usuário achou **longe do Silent Hill: Townfall** sozinho; voltou depois só como camada rastejante (abaixo).
+- **Atual: URP Volumetric Fog** (Cristian Qiu, MIT, v0.5.91), **embutido** em `Packages/com.cqf.urpvolumetricfog`. Foi embutido porque o Unity não acha o `git` e não baixa pacote por URL.
+  - Renderer feature `VolumetricFog` no `PC_Renderer`. Fica inerte em todos os atos; só liga onde um Volume a habilita.
+  - Volume global `NightmareVolumetricFog` (prioridade 20), com perfil `Settings/NightmareFog/NightmareVolumetricFog.asset`:
+    - distância de 42 m, densidade 0,55, atenuação de 11 m, 112 passos;
+    - cheia no piso (180,88) e some a 190,2 (teto 186,18 + 4 m);
+    - sem luz da direcional e sem APV, então onde não há lâmpada ela só escurece.
+  - `VolumetricAdditionalLight` nas 23 calhas (espalhamento 1,6, anisotropia 0,35, raio 0,35). Cada lâmpada acende um halo na névoa, e quando o diretor apaga a calha atrás da Clear o halo some junto.
+  - A raiz entra no `fallHideObjects`. A névoa de distância (Exp² 0,041) continua; a de partículas (DreamFog) foi desligada (abaixo).
+- **Camada rastejante (pedido "combine com aquele plugin"):** o Pure voltou, só como névoa rente ao chão, por baixo da névoa iluminada (o Pure desenha junto dos transparentes e a iluminada vem depois, antes do pós).
+  - Filhos `RasteiraPure` + `RasteiraTerrainInvisivel` (Terrain plano, sem colisor e sem desenho; `Settings/NightmareFog/NightmareCreepTerrain.asset`).
+  - Altura de 1 m, densidade 0,5, vento de 0,9 m/s rumo à beira.
+  - O ruído abre buracos (cobertura 0,3, contraste 2, escala 4,5 m e 1,8 m).
+  - Descoberta: o shader do Pure trava o passo do raio em ≥ 2 m e borra o ruído por ele. Foi preciso alcance curto (28 m), 64 a 128 passos, filtro de ruído 0,25 e mip bias -1; sem isso o véu fica liso e parado. A sonda `Editor/NightmareFogProbe.cs` (marcador `Temp/NightmareFogProbe.pending`) renderiza os modos de depuração Fog, NoisePattern e SolidVolume.
+  - `FX/CreepingFogLightFollow.cs`: o Pure ignora as calhas, então este componente mede a luz das calhas acesas adiante da câmera e reescreve a cor ambiente do plugin a cada quadro. A bruma clareia perto de uma lâmpada e afunda no escuro longe dela ou quando a calha apaga. É uniforme na camada inteira.
+  - **DreamFog desligado (pedido do usuário, 18/12/2026):** os cartões da neblina de partículas antiga cortavam duro no chão e nas paredes (retângulos) e ficaram redundantes. O setup só DESATIVA o objeto `DreamFog`; o `DreamParticle` segue lendo as peças do corredor guardadas nele, e o agarrão já ignora névoa inativa. No vídeo, o SEM liga só a renderização dele, para o antes/depois ser fiel.
+- **Mais densa e mais cinzenta (pedido de 18/12/2026, "principalmente a rastejante"):**
+  - **Rastejante:**
+    - densidade 0,3, que é o TETO do plugin (o `OnValidate` corta acima disso; o 0,5 de antes já virava 0,3);
+    - altura de 1,3 m;
+    - buracos mais raros e nunca vazios (cobertura 0,42, piso do ruído 0,4);
+    - cor cinza neutra 0,68;
+    - o `CreepingFogLightFollow` vai de cinza-chumbo 0,17 no escuro (não some mais) a 0,60 sob a calha.
+  - **Iluminada:** densidade 0,8 e atenuação de 9 m.
+  - **Névoa de distância da cena (RenderSettings):** era azul-escura (0,0015; 0; 0,2) Exp² 0,041 e agora é cinza (0,20; 0,205; 0,215) Exp² 0,055. O mundo vermelho do agarrão guarda e restaura esses valores. No vídeo, o SEM volta à original.
+- **A névoa reage ao movimento (pedido de 18/12/2026, "ao passar pela névoa, ela deve reagir conforme o movimento do personagem"):**
+  - **Componentes:**
+    - `FX/FogWakeSource` marca quem anda: a Clear (raio 0,75 m) e a criatura (raio 1 m, força 1,15).
+    - `FX/FogWakeField`, na `RasteiraPure`, segue cada fonte:
+      - um ponto vivo nos pés, mais forte andando e mais ainda correndo;
+      - um ponto de rastro a cada 0,28 m andados, que vive 5,5 s. Nesse tempo o buraco alarga e enfraquece, o ruído é puxado no sentido do passo e gira em redemoinho, com o sentido alternando de ponto em ponto.
+    - Os pontos vão ao shader como globais (`_FogWakePos/_FogWakeVel/_FogWakeBounds/_FogWakeCount`, até 32). Fora do pesadelo `_FogWakeCount` = 0 e nada muda.
+  - **Shader:** `Assets/_Project/Shaders/FogWake.hlsl`.
+    - **Rastejante (Pure):** abre o buraco (−95%), amontoa névoa num anel em volta (+100% e +12% de altura) e lê o ruído deslocado (arrasto + giro).
+    - **Iluminada (URP Volumetric Fog):** só abre (−85%) na altura das pernas, até ~1,6 m acima dos pés. Sem isso o rastro ficava escondido pela névoa de cima.
+  - **Patches em plugins de terceiros (marcados "TheDelivery"; somem se o plugin for atualizado):**
+    - `Assets/BK/Pure_VolumetricFog/Runtime/Resources/PureVolumetricFog/PureVolumetricFogCommon.hlsl` (include + 3 trechos em `GroundFogDensityAtPosition`);
+    - `Packages/com.cqf.urpvolumetricfog/Shaders/VolumetricFog.hlsl` (include + 1 linha no raymarch);
+    - `Assets/BK/Pure_VolumetricFog/Runtime/PureVolumetricFog.cs`: teto de densidade 0,3 → 1,5. A rastejante agora está em 0,6, de fato mais densa.
+  - **Vídeo:** prep `fogwake` (`NightmareFogWakeShow`): câmera de fora SEM/COM reação, câmera lateral, primeira pessoa nos pés, e ela vira para ver o rastro se fechando. Nas câmeras de fora, o corpo sem cabeça some e o modelo de sombra aparece. Vídeo `Prologo_NeblinaReageAoMovimento` (Drive 1ni-3f-5p8jTvpKHdHxZTNEmRipflzrPe).
+- **Rastro refeito como MAPA (pedido de 18/12/2026, "não está muito evidente o rastro"):**
+  - **Por que trocou:** a 1ª versão (até 32 pontos soltos enviados ao shader) abria um buraco pequeno e mole, que perdia força logo. Também ficava cara: cada passo do raio percorria todos os pontos.
+  - **Agora:** o `FogWakeField` mantém uma textura vista de cima (28 m, 320², ARGBHalf) que segue a câmera, atualizada a cada quadro por `Hidden/TheDelivery/FogWakeMap` (ping-pong com `Graphics.Blit`). Cada fonte é pintada como um segmento entre a posição anterior e a atual, então não fica falha nem correndo.
+  - **Canais do mapa:** R = abrir; A = anel onde a névoa empurrada se amontoa; GB = arrasto do ruído.
+  - **Comportamento:**
+    - o mapa fecha de forma linear em 10 s;
+    - o shader o deixa todo aberto até ~45%, ou seja, nítido por ~4,5 s e depois fechando devagar;
+    - espalha um pouco a cada quadro e é carregado por um campo de giro (curl de ruído), então a névoa volta em redemoinhos;
+    - a borda é irregular, e ficam fiapos dentro do corredor onde a névoa era mais grossa.
+  - **Leitura nos shaders:** os dois plugins leem o mapa com uma amostra por passo (`FogWake.hlsl`).
+  - **Raios:** Clear 0,85 m, criatura 1,15 m.
+  - **Vídeo:** prep `fogwake` com câmera alta atrás (SEM/COM), câmera atrás, lateral, pés, e ela vira para olhar. `Prologo_RastroNaNevoa` (Drive 1bvOSLsNdkSHRnwazSMroF6s4Ce0FK1M3).
+- **Cor anterior de volta (pedido de 18/12/2026, "deixe a névoa na cor anterior"):** o cinza do "mais cinzenta" foi desfeito e as cores azuladas originais voltaram:
+  - rastejante (0,70; 0,73; 0,80), ambiente (0,25; 0,26; 0,31);
+  - acompanhamento de luz de 0,05 no escuro a 0,62 sob a calha;
+  - névoa de distância (0,0015; 0; 0,2).
+  - Ficam a densidade maior (rastejante 0,6, iluminada 0,8, distância Exp² 0,055) e o rastro. Vídeo `Prologo_NevoaCorAnterior` (Drive 1zS3KrrD-_bD-WMm28h8GYQMGr2xrzeDJ).
+- **Vermelho do killer (pedido de 18/12/2026, "quando o killer aparecer, a névoa e as luzes devem assumir um tom de vermelho, porém o vermelho acontece gradualmente"):**
+  - **Gatilho:** `Narrative/NightmareKillerRed`, na raiz `NightmareVolumetricFog`, espera o killer (o `creatureObject` do diretor) ficar ativo, o que acontece no rosnado (`SpawnCreature`).
+  - **Rampa:** 0,4 s depois, leva tudo ao vermelho em 16 s, em curva suave (começa e termina devagar). Muda:
+    - as 23 calhas (luz 1; 0,12; 0,08), e com elas os halos da névoa iluminada, que tinge pela cor da luz;
+    - os tubos das calhas: o `FixtureGlow` agora segue também a COR da luz;
+    - a lua (0,55; 0,06; 0,05);
+    - a rastejante (`CreepingFogLightFollow.Redness`: cor 0,78; 0,22; 0,20 e ambiente vermelho);
+    - a névoa de distância (0,16; 0; 0,012) e o ambiente da cena (0,16; 0,006; 0,02), partindo do valor do momento.
+  - **Limites:** só escreve enquanto sobe. No ataque, agarrão ou corte ele para onde estiver, porque as cutscenes aprovadas (mundo vermelho, lua) salvam e restauram fog/ambiente. Se o pesadelo voltar ao corredor (teclas de debug), as cores voltam ao original.
+  - **Vídeo:** prep `killerred` (`NightmareKillerRedShow`), com o pesadelo rodando de verdade e gamepad virtual: começa 7 m antes do rosnado, o killer aparece e ela foge por 21 s. Log com o vermelho por segundo. `Prologo_VermelhoDoKiller` (Drive 1VJTDGC2O9IJwoYwSvh_J9_5MR4LWDIuy).
+- **Killer aparece mais adiante (pedido de 18/12/2026, "o killer deve spawnar um pouco mais à frente, e não tão cedo"):**
+  - `NightmareGrowlMoveSetup` (marcador `Temp/NightmareGrowlMove.pending`) leva o rosnado (`GrowlPoint`) de 44,7 m para 75 m do início da caminhada (z 760,1), já na zona 2.
+  - O ponto onde o killer nasce (`CreatureSpawnPoint`) vai junto e mantém os 13,6 m atrás dela (z 773,7). O ponto do rosnado está livre de colisores; a fuga até a beira fica com 444 m.
+  - No ritmo de caminhada, o killer agora vem aos ~49 s (antes, ~28 s).
+  - Vídeo: prep `killerspawn` (o `killerred` desde o início, sem teletransporte), `Prologo_KillerMaisAdiante` (Drive 16E05XSA59N_tz9IMCLkcBMxbsMYEoqGq).
+- Arquivos:
+  - setup: `Editor/NightmareVolumetricFogSetup.cs`, menu "Nightmare - Neblina volumétrica (teste)", marcador `Temp/NightmareVolumetricFog.pending`;
+  - vídeo: prep `nightmarefog` em `Editor/NightmareFogShow.cs`, com SEM/COM em 6 pontos;
+  - `Editor/PackageResolveMarker.cs`: marcador `Temp/PackageResolve.pending`, que força o Package Manager a reler o manifest.
+
 ## Mixagem (decisão de 16/12/2026)
 A risada ensurdecedora (76–82 s) e o rosnado (34 s) estouram de propósito: o usuário decidiu manter **sem limitador**.
 

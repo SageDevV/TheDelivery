@@ -138,3 +138,23 @@ Ela abastece o carro com o galão da vila, dá partida e foge pela estrada; os f
   - a drone do ato cai para 25% durante a perseguição e volta em 4 s;
   - fora do beat Vila, e com ela no carro, a perseguição fica bloqueada.
   Montado no HighwayLocations; prep hwychase; vídeo Ato6_PerseguicaoVila.
+
+## Névoa nova, mais leve que a do Prólogo (2026-12-18)
+
+- Pedido de 18/12/2026: "utilize a mesma lógica de neblina porém com menos intensidade no ato 7, 6, 5". Fica na branch `neblina-volumetrica`, sem commit.
+- Montagem: `ActVolumetricFogSetup` (marcador `Temp/ActVolumetricFog.pending`, conteúdo "5 6 7"). Cria a raiz `ActVolumetricFog` com:
+  - a névoa iluminada (URP Volumetric Fog, Volume global de prioridade 4, perfil `Settings/ActFog/ActNVolumetricFog`);
+  - a rastejante (Pure) sobre um terreno invisível feito por raios para baixo, que segue só o chão andável e passa por baixo de carro e caixote;
+  - o rastro (Clear e Lenin);
+  - `FX/ActFogRuntime`, que faz três coisas em jogo: põe sozinho toda luz pontual ou spot na névoa, inclusive as criadas em jogo; faz a faixa de altura seguir o chão da câmera; e faz a densidade acompanhar a névoa de distância da cena (limitada a 1,5×).
+- Luzes na mão (lanterna do celular, isqueiro) acendem pouco e só a partir de 2,5 m. No primeiro teste viravam um clarão colado na lente.
+- A bruma rastejante (`CreepingFogLightFollow` automático) clareia perto das luzes em volta, puxa a cor delas e dá peso 0,3 às luzes na mão.
+- A névoa de distância (RenderSettings) do ato ficou como estava.
+- Ato 6:
+  - névoa iluminada com densidade 0,18; a lua também acende a névoa;
+  - rastejante com 0,15 de densidade e lua 0,35, sobre o terreno real mais as estradas e pisos;
+  - o rastro também vale para o carro;
+  - a névoa de partículas antiga `Neblina` (Act6Mist) foi desativada;
+  - a tempestade da vila engrossa as duas camadas junto com a névoa de distância, até 1,5×.
+- Vídeo: prep `act6fog`, `Ato6_NevoaNova` (Drive 1NS4ehqP_752Ke7h0nTz5PqSb6yJEhbqP).
+- **Mais leve (2ª rodada, 18/12: "diminua a intensidade um pouco"):** as duas camadas ficaram a ~70% da 1ª versão. Névoa iluminada 0,13 e rastejante 0,11. Vídeo `Ato6_NevoaMaisLeve` (Drive 1QwwqeYRaxxW41PtZIzLJ_7nqvJyqZx8h).

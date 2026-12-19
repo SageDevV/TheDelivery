@@ -284,3 +284,21 @@ Bloqueio: créditos da Meshy (saldo 10; precisa ~345 = 23 × 15). Fotos atuais e
 - O mapeamento de 12/12 só cobriu as peças "complexas" dos packs do próprio Ato 7. Ficaram de fora: (1) móveis simples e miúdos do bar (balcão do bar, banquetas, cadeiras, mesas, armário do fundo, barris, ventilador, luminárias, copos, garrafas…; a **fileira de garrafas B** nunca entrou, A e C são Meshy); (2) 6 peças do ferro-velho (bancada, guincho, luminárias, refletores, pilha de motores, pilha de radiadores); (3) ~85 peças emprestadas dos kits do Ato 6 (Highway) e da rua (Street), que no Ato 7 passam pelo `Act7BakedKit` (a troca por nome vale só no Ato 7); (4) ~16 peças colocadas direto por código (carga do navio, lixo, barris de fogo, fliperama, geladeira, postes do pack, pontos de ônibus); (5) 7 veículos compartilhados com outros atos.
 - Seguem fora por regra: casas/arquitetura, personagens, peças com texto (placas, rótulos, letreiros, pórtico, quadro de avisos), peças de jogo (8 da delegacia, caixa do fusível, teclado do portão, pé de cabra, fusíveis, janela, contêiner-abrigo, cerca de tela, peças móveis do revólver), vegetação.
 - Não commitado.
+
+## Névoa nova, mais leve que a do Prólogo (2026-12-18)
+
+- Pedido de 18/12/2026: "utilize a mesma lógica de neblina porém com menos intensidade no ato 7, 6, 5". Fica na branch `neblina-volumetrica`, sem commit.
+- Montagem: `ActVolumetricFogSetup` (marcador `Temp/ActVolumetricFog.pending`, conteúdo "5 6 7"). Cria a raiz `ActVolumetricFog` com:
+  - a névoa iluminada (URP Volumetric Fog, Volume global de prioridade 4, perfil `Settings/ActFog/ActNVolumetricFog`);
+  - a rastejante (Pure) sobre um terreno invisível feito por raios para baixo, que segue só o chão andável e passa por baixo de carro e caixote;
+  - o rastro (Clear e Lenin);
+  - `FX/ActFogRuntime`, que faz três coisas em jogo: põe sozinho toda luz pontual ou spot na névoa, inclusive as criadas em jogo; faz a faixa de altura seguir o chão da câmera; e faz a densidade acompanhar a névoa de distância da cena (limitada a 1,5×).
+- Luzes na mão (lanterna do celular, isqueiro) acendem pouco e só a partir de 2,5 m. No primeiro teste viravam um clarão colado na lente.
+- A bruma rastejante (`CreepingFogLightFollow` automático) clareia perto das luzes em volta, puxa a cor delas e dá peso 0,3 às luzes na mão.
+- A névoa de distância (RenderSettings) do ato ficou como estava.
+- Ato 7:
+  - névoa iluminada com densidade 0,22 mais a lua; rastejante com 0,27 de densidade e 1 m de altura;
+  - a névoa de partículas antiga `NeblinaUrbana` (Act6Mist) foi desativada;
+  - dentro da delegacia não há rastejante, e a névoa iluminada fica a 30% (override de densidade no `Act7PrecinctInteriorVolume`).
+- Vídeo: prep `act7fog` (Finale direto), `Ato7_NevoaNova` (Drive 1C1QDc1IGAxBD-RFJkRxIdjkZhOikEBjj).
+- **Mais leve (2ª rodada, 18/12: "diminua a intensidade um pouco"):** as duas camadas ficaram a ~70% da 1ª versão. Névoa iluminada 0,16 e rastejante 0,19. Vídeo `Ato7_NevoaMaisLeve` (Drive 14kzdtrRWKSgiVV1H-RsaoETOW4kvN54m).

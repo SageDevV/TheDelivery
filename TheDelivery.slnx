@@ -3,7 +3,11 @@
   <Project Path="BCG_BuildingGen.Editor.csproj" />
   <Project Path="BCG_BuildingGen.Runtime.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="com.cqf.urpvolumetricfog.runtime.csproj" />
+  <Project Path="BKPureNature.PureVolumetricFog.Editor.csproj" />
   <Project Path="BCG_BuildingGen.Tests.csproj" />
   <Project Path="BCG_BuildingGen.Demo.csproj" />
+  <Project Path="BKPureNature.PureVolumetricFog.csproj" />
+  <Project Path="com.cqf.urpvolumetricfog.editor.csproj" />
   <Project Path="MeshyAssembly.csproj" />
 </Solution>
