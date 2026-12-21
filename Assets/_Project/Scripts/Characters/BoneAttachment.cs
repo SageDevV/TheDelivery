@@ -56,6 +56,18 @@ namespace TheDelivery.Characters
             set => bone = value;
         }
 
+        /// <summary>Encaixe em relação ao bone (metros, no giro dele). Lido pelo <see cref="CupFaceGuard"/> para prever onde a xícara vai ficar.</summary>
+        public Vector3 PositionOffset => positionOffset;
+        public Vector3 RotationOffset => rotationOffset;
+        public bool FollowRotation => followRotation;
+
+        /// <summary>Onde este objeto fica com o bone na pose atual (a mesma conta do LateUpdate).</summary>
+        public void Predict(out Vector3 position, out Quaternion rotation)
+        {
+            rotation = followRotation ? bone.rotation * Quaternion.Euler(rotationOffset) : transform.rotation;
+            position = bone.position + bone.rotation * positionOffset;
+        }
+
         /// <summary>
         /// LateUpdate, não Update: o Animator escreve a pose do esqueleto durante o Update,
         /// então ler o bone antes disso pegaria a pose do frame ANTERIOR — a xícara ficaria

@@ -64,6 +64,19 @@ Arquivos:
 - `Editor/CafeteriaProbe.cs`: diagnóstico. Mapeou o balcão em U e a cadeira da Clear.
 - Prep de vídeo `cafeteriatourvideo`. O `cafefullvideo` agora grava em 1080p.
 
+### Xícara do senhor no gole (2026-12-21)
+Pedido: "a xícara tá posicionada bem, porém quando o senhor vai tomar o café, a xícara entra na face dele".
+- **Causa:** na animação Mixamo do senhor (esqueleto genérico, 8,87 s), a mão leva a borda da xícara à boca por volta de 31% do ciclo e continua subindo. A xícara, presa ao `mixamorig:LeftHand` pelo `BoneAttachment`, escorregava pelo rosto e entrava até **6,8 cm** entre o nariz e os olhos, de 33% a 53% do ciclo.
+- **Correção:** `CupFaceGuard` no senhor. Ele roda depois do Animator e antes do `BoneAttachment`.
+  - No primeiro toque na faixa da boca, aquele ponto da borda fica **preso ao lábio** durante o gole. A xícara inclina como a animação manda, mas em volta da boca.
+  - Quando a animação afasta a xícara, ela se solta em 0,3 s.
+  - O que ainda encostar na pele sai para fora.
+  - Tudo é feito girando o braço no ombro. A pega na mão não muda e o braço desloca no máximo 5,3 cm, só no gole.
+- **Rosto:** mapa de profundidade montado no Editor a partir da malha (9.142 vértices da cabeça; nariz a 13 cm à frente do osso da cabeça; boca a uns 2 cm de altura). Montado por `Editor/CupFaceGuardSetup.cs` (marcador `Temp/CupFaceGuard.pending` ou menu *Ato 1 - Xícara não entra no rosto do senhor*), que salva na cena.
+- **Medido:** antes, até 6,8 cm dentro do rosto; depois, 0,0 cm, com a borda a 0–4 mm do lábio do início ao fim do gole.
+- **Teste:** prep `oldmancup` (com a correção) e `oldmancup-off` (sem), em `Editor/OldManCupFilm.cs`: perfil e três-quartos de um ciclo inteiro, com log em `Temp/OldManCupFilm.txt`.
+- Vídeo: Drive `Ato1_XicaraNaBoca.mp4` (16Ql0KtK5kZsm2Qzt0bAy9uBdCrTAkXVL), Área de Trabalho `Ato1_XicaraNaBoca_HQ.mp4`. Não commitado.
+
 ## Como termina
 A Clear sai da cafeteria e o `GameManager` carrega a Road: [[Interlúdio - A Caminhada]].
 
