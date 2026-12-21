@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 370678be6a268c744ab4a85f8d78a51a, type: 3}
+  m_Name: NpcTalk_Atendente
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.NpcTalkBank
+  exchanges:
+  - lines:
+    - speaker: Atendente
+      text: "Acordou, querida? Voc\xEA apagou em cima dos livros."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Voc\xEA"
+      text: Desculpa... dormi muito?
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Atendente
+      text: "Uma horinha. N\xE3o tive coragem de te chamar."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: Atendente
+      text: "Quer mais um caf\xE9? Esse a\xED j\xE1 esfriou faz tempo."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Voc\xEA"
+      text: "T\xF4 bem, obrigada."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Atendente
+      text: "Depois das seis eu fecho. Ningu\xE9m fica na rua at\xE9 tarde mais."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: "Voc\xEA"
+      text: "T\xE1 vazio hoje."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Atendente
+      text: "Desde que aquela mo\xE7a sumiu, o pessoal vai pra casa cedo."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Atendente
+      text: Saiu no jornal de hoje.
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: Atendente
+      text: Esses aplicativos de entrega acabaram com o meu movimento.
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Atendente
+      text: Agora todo mundo pede tudo pelo celular. Nem sai mais de casa.
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Voc\xEA"
+      text: "\xC9... \xE9 pr\xE1tico."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Atendente
+      text: "Pr\xE1tico. At\xE9 o dia em que bate na porta quem voc\xEA n\xE3o chamou."
+      extraHold: 0
+      sfx: {fileID: 0}
+  cooldown: 4
+  noRepeat: 2

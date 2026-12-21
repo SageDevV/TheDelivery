@@ -96,7 +96,7 @@ namespace TheDelivery.EditorTools
                 // o celular da mesa: interativo
                 var dp = phoneT.GetComponent<DeadPhone>(); if (dp == null) dp = phoneT.gameObject.AddComponent<DeadPhone>();
                 var dso = new SerializedObject(dp);
-                dso.FindProperty("interactionPrompt").stringValue = "Ligar para a Marina";
+                dso.FindProperty("interactionPrompt").stringValue = "Pegar o celular";   // (2026-12-21) a ligação é pelo inventário (Usar)
                 dso.ApplyModifiedPropertiesWithoutUndo();
                 var bc = phoneT.GetComponent<BoxCollider>(); if (bc == null) bc = phoneT.gameObject.AddComponent<BoxCollider>();
                 var mf = phoneT.GetComponent<MeshFilter>();

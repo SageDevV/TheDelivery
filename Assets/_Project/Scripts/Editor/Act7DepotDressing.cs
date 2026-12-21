@@ -72,12 +72,8 @@ namespace TheDelivery.EditorTools
             for (int i = 0; i < 6; i++)
                 Act7PbrFactory.TiledBox(shop, "TercaGalpao", new Vector3(19.6f + i * 3.0f, 4.88f, 295.0f), new Vector3(0.10f, 0.08f, 21.2f), pal.darkIron, 0.8f, collider: false);
             Act7PbrFactory.TiledBox(shop, "TelhaGalpao", new Vector3(26.85f, 4.95f, 295.0f), new Vector3(17.6f, 0.05f, 22.0f), pal.corrugatedTin, 0.35f, collider: false);
-            n += PC(shop, "DP_ShedLamp", 24.0f, 290.0f, 0f, 4.86f, col: false, alignTop: true);
-            n += PC(shop, "DP_ShedLamp", 24.0f, 300.0f, 0f, 4.86f, col: false, alignTop: true);
-            n += PC(shop, "DP_ShedLamp", 31.5f, 295.0f, 0f, 4.86f, col: false, alignTop: true);
-            Light(shop, "LuzGalpaoA", new Vector3(24.0f, 3.95f, 290.0f), new Color(1.0f, 0.80f, 0.52f), 11f, 7.5f);
-            Light(shop, "LuzGalpaoB", new Vector3(24.0f, 3.95f, 300.0f), new Color(1.0f, 0.80f, 0.52f), 11f, 6.0f).gameObject.AddComponent<TheDelivery.FX.FlickeringLight>();
-            Light(shop, "LuzGalpaoC", new Vector3(31.5f, 3.95f, 295.0f), new Color(1.0f, 0.80f, 0.52f), 12f, 7.0f);
+            // 2026-12-20: luminárias amarelas penduradas do galpão (DP_ShedLamp + LuzGalpaoA/B/C) retiradas a pedido —
+            // "retire as luzes amarelas suspensas" do ferro-velho (Act7NightDarken). O galpão fica no breu do isqueiro.
             n += OnWall(shop, "DP_Workbench", new Vector3(WallW, 0f, 301.6f), Vector3.right, 0f, col: true);
             n += PC(shop, "DP_EngineHoist", 21.9f, 292.2f, 90f);
             n += OnWall(shop, "DP_GasCage", new Vector3(WallW, 0f, 304.3f), Vector3.right, 0f, col: true);

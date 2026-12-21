@@ -158,13 +158,17 @@ namespace TheDelivery.AI
             PlayAt(screamSound, cam.position);
 
             Vector3 grabPos = transform.TransformPoint(grabOffset);
+            // 2026-12-19: esconderijo baixo com ponto de passagem (vão sob a mesa): arrastada rente ao chão até
+            // fora do vão e só então erguida — a reta até as mãos dele cortaria o tampo.
+            Transform via = spot.CameraOnlyMode ? spot.InteriorWaypoint : null;
+            Vector3[] path = via != null ? new[] { camStart, via.position, grabPos } : null;
             float seed = Random.value * 100f;
             for (float t = 0f; t < pullDuration; t += Time.deltaTime)
             {
                 float u = t / pullDuration;
                 float k = u * u * (3f - 2f * u); // smoothstep, com arranque
                 k = Mathf.Lerp(u * u, k, 0.5f);  // mais "arrancado" no começo
-                cam.position = Vector3.Lerp(camStart, grabPos, k);
+                cam.position = path != null ? PlayerHiding.AlongPath(path, k) : Vector3.Lerp(camStart, grabPos, k);
 
                 Quaternion look = Quaternion.LookRotation((head - cam.position).normalized, Vector3.up);
                 Quaternion roll = Quaternion.AngleAxis(pullRoll * k, Vector3.forward);

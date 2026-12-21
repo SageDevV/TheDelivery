@@ -118,7 +118,7 @@ namespace TheDelivery.Interaction
             {
                 // GetComponentInParent: collider pode estar num filho (mesh),
                 // script na raiz do prefab (ex: pivô da porta).
-                found = hit.collider.GetComponentInParent<IInteractable>();
+                found = Pick(hit.collider);
                 if (found is LoreNote)
                 {
                     // A máscara do foco inclui só Default e Interactable. Uma parede
@@ -127,6 +127,14 @@ namespace TheDelivery.Interaction
                     if (!CanRead || Physics.Raycast(cam.position, toPage, toPage.magnitude - 0.01f,
                         Physics.DefaultRaycastLayers & ~(1 << gameObject.layer), QueryTriggerInteraction.Ignore))
                         found = null;
+                }
+                // Um GATILHO do roteiro já gasto (ex.: "Falar com o morador" depois da conversa) na frente de um NPC
+                // não esconde a conversa livre dele. Só atravessa gatilhos sem interação disponível — parede, móvel ou
+                // qualquer collider sólido continua bloqueando.
+                if ((found == null || !found.CanInteract) && hit.collider.isTrigger)
+                {
+                    var npc = NpcBehindSpentTriggers(ray);
+                    if (npc != null) found = npc;
                 }
             }
 
@@ -142,6 +150,52 @@ namespace TheDelivery.Interaction
                 // Objeto foi destruído/desativado enquanto estava em foco.
                 ClearFocus();
             }
+        }
+
+        private readonly System.Collections.Generic.List<IInteractable> candidates = new System.Collections.Generic.List<IInteractable>(4);
+        private readonly RaycastHit[] behind = new RaycastHit[12];
+
+        /// <summary>O NPC de conversa livre disponível logo atrás de gatilhos sem interação disponível (o primeiro collider
+        /// sólido ou interativo disponível no caminho encerra a busca).</summary>
+        private NPCInteractable NpcBehindSpentTriggers(Ray ray)
+        {
+            int n = Physics.SphereCastNonAlloc(ray, castRadius, behind, range, interactableMask, QueryTriggerInteraction.Collide);
+            System.Array.Sort(behind, 0, n, HitDistance.Instance);
+            for (int i = 0; i < n; i++)
+            {
+                var c = behind[i].collider;
+                if (c == null) continue;
+                var npc = c.GetComponentInParent<NPCInteractable>();
+                if (npc != null) return npc.CanInteract ? npc : null;
+                if (!c.isTrigger) return null;                       // parede / móvel
+                var other = c.GetComponentInParent<IInteractable>();
+                if (other != null && other.CanInteract) return null; // outro interativo disponível vem antes
+            }
+            return null;
+        }
+
+        private sealed class HitDistance : System.Collections.Generic.IComparer<RaycastHit>
+        {
+            public static readonly HitDistance Instance = new HitDistance();
+            public int Compare(RaycastHit a, RaycastHit b) => a.distance.CompareTo(b.distance);
+        }
+
+        /// <summary>
+        /// O interativo do collider mirado. Com mais de um no mesmo personagem (2026-12-20: a conversa livre do
+        /// <see cref="NPCInteractable"/> ao lado de uma fala do roteiro, ex.: "Falar com o policial"), o do ROTEIRO tem
+        /// prioridade quando está disponível; a conversa livre só vale quando ele não está; sem nenhum disponível, fica o
+        /// primeiro (comportamento antigo: o prompt some sozinho). Sem conversa livre na hierarquia, nada muda: vale o
+        /// interativo mais próximo do collider, como sempre.
+        /// </summary>
+        private IInteractable Pick(Collider c)
+        {
+            c.GetComponentsInParent(false, candidates);
+            if (candidates.Count == 0) return null;
+            NPCInteractable npc = null;
+            foreach (var i in candidates) if (i is NPCInteractable n) { npc = n; break; }
+            if (npc == null || candidates.Count == 1) return candidates[0];
+            foreach (var i in candidates) if (!(i is NPCInteractable) && i.CanInteract) return i;
+            return npc.CanInteract ? npc : candidates[0];
         }
 
         private bool CanRead => InteractionEnabled && !PauseMenu.IsPaused &&

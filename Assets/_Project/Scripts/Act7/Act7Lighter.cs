@@ -42,6 +42,8 @@ namespace TheDelivery.Act7
         // 2026-12-11: quanto o espaço em volta é fechado (1 = aberto). A luz de região (feita para ler chão molhado a 3–5 m)
         // estourava em espaço apertado (contêiner, banheiro): paredes a 1 m recebiam ~20x mais luz
         private float openness = 1f, openTarget = 1f, openTimer;
+        private int interactMask = -1;
+        private float nearK = 1f, nearTarget = 1f;   // 2026-12-19: superfície logo à frente (<4 m) — baixa a luz para não estourar o que está perto
         private static readonly Vector3[] OpenDirs = BuildOpenDirs();
         private Material outerMat, innerMat;
 
@@ -262,12 +264,13 @@ namespace TheDelivery.Act7
                     flick *= Mathf.Lerp(1f, 0.55f * gutter, dread);
                 }
                 openTimer -= Time.deltaTime;
-                if (openTimer <= 0f) { openTimer = 0.12f; openTarget = MeasureOpenness(); }
+                if (openTimer <= 0f) { openTimer = 0.12f; openTarget = MeasureOpenness(); nearTarget = MeasureNear(); }
+                nearK = Mathf.MoveTowards(nearK, nearTarget, Time.deltaTime * 2.0f);
                 openness = Mathf.MoveTowards(openness, openTarget, Time.deltaTime * 2.5f);
                 float tight = Mathf.Lerp(0.2f, 1f, openness * openness);
-                flameLight.intensity = 7.0f * flick * Mathf.Lerp(0.55f, 1f, openness);
+                flameLight.intensity = 7.0f * flick * Mathf.Lerp(0.55f, 1f, openness) * Mathf.Sqrt(nearK);
                 flameLight.range = 8.0f + 1.0f * n;
-                if (regionLight != null) regionLight.intensity = 22f * (0.85f + 0.15f * flick) * tight;   // chão molhado escuro (albedo ~0,1): precisa de força para ler a 3–5 m
+                if (regionLight != null) regionLight.intensity = 22f * (0.85f + 0.15f * flick) * tight * nearK;   // chão molhado escuro (albedo ~0,1): precisa de força para ler a 3–5 m
                 if (bodyFill != null) bodyFill.intensity = 0.02f * flick;
                 float lean = moving ? (player.IsRunning ? 35f : 18f) : 0f;
                 flameRoot.rotation = Quaternion.Slerp(flameRoot.rotation,
@@ -306,6 +309,25 @@ namespace TheDelivery.Act7
 
         /// <summary>Distância média até as superfícies em volta da cabeça (8 horizontais + teto + para onde olha),
         /// mapeada para 0 (cubículo, ~0,8 m) .. 1 (rua, 3,5 m ou mais).</summary>
+        /// <summary>2026-12-19: o que está logo à frente da câmera (cone estreito, até 4 m). Perto de uma parede, caixa ou
+        /// peça, a luz larga de 22 (decaimento quadrático) estourava tudo em branco; abaixa até 8% colado e volta ao normal a 4 m.</summary>
+        private float MeasureNear()
+        {
+            const float Max = 4.0f;
+            if (interactMask == -1) { int l = LayerMask.NameToLayer("Interactable"); interactMask = l >= 0 ? 1 << l : 0; }
+            Vector3 o = cam.position, f = cam.forward;
+            float d = Max;
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 dir = i == 0 ? f : (f + (i == 1 ? cam.right : i == 2 ? -cam.right : i == 3 ? cam.up : -cam.up) * 0.25f).normalized;
+                if (Physics.Raycast(o, dir, out var h, Max, ~0, QueryTriggerInteraction.Ignore)) d = Mathf.Min(d, h.distance);
+                // peças de puzzle (caixa de força, teclado…) só têm o colisor de interação: conta a camada Interactable também
+                if (interactMask != 0 && Physics.Raycast(o, dir, out var hi, Max, interactMask, QueryTriggerInteraction.Collide)) d = Mathf.Min(d, hi.distance);
+            }
+            float k = d / Max;
+            return Mathf.Lerp(0.08f, 1f, k * k);
+        }
+
         private float MeasureOpenness()
         {
             const float Max = 5f;

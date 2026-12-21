@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 370678be6a268c744ab4a85f8d78a51a, type: 3}
+  m_Name: NpcTalk_Estivador
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.NpcTalkBank
+  exchanges:
+  - lines:
+    - speaker: Estivador
+      text: "Vai pra casa, mo\xE7a? Vai logo, que j\xE1 t\xE1 escurecendo."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Voc\xEA"
+      text: "Por qu\xEA? Aconteceu alguma coisa?"
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Estivador
+      text: Nada. Ainda.
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: Estivador
+      text: No porto mandaram todo mundo embora mais cedo hoje.
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Estivador
+      text: "Ningu\xE9m explicou nada. S\xF3 mandaram."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: "Voc\xEA"
+      text: "T\xE1 tudo t\xE3o vazio..."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Estivador
+      text: "De noite fica pior. At\xE9 o \xF4nibus para de passar."
+      extraHold: 0
+      sfx: {fileID: 0}
+  cooldown: 4
+  noRepeat: 2

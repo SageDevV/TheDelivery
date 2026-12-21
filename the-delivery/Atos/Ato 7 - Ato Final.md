@@ -283,11 +283,119 @@ Bloqueio: créditos da Meshy (saldo 10; precisa ~345 = 23 × 15). Fotos atuais e
 - Resultado: 59 malhas Meshy (161 instâncias); 298 malhas de FBX ainda originais (1.040 instâncias); ~1.110 malhas geradas (paredes/caixas do cortiço e prédios BCG) e primitivas = arquitetura.
 - O mapeamento de 12/12 só cobriu as peças "complexas" dos packs do próprio Ato 7. Ficaram de fora: (1) móveis simples e miúdos do bar (balcão do bar, banquetas, cadeiras, mesas, armário do fundo, barris, ventilador, luminárias, copos, garrafas…; a **fileira de garrafas B** nunca entrou, A e C são Meshy); (2) 6 peças do ferro-velho (bancada, guincho, luminárias, refletores, pilha de motores, pilha de radiadores); (3) ~85 peças emprestadas dos kits do Ato 6 (Highway) e da rua (Street), que no Ato 7 passam pelo `Act7BakedKit` (a troca por nome vale só no Ato 7); (4) ~16 peças colocadas direto por código (carga do navio, lixo, barris de fogo, fliperama, geladeira, postes do pack, pontos de ônibus); (5) 7 veículos compartilhados com outros atos.
 - Seguem fora por regra: casas/arquitetura, personagens, peças com texto (placas, rótulos, letreiros, pórtico, quadro de avisos), peças de jogo (8 da delegacia, caixa do fusível, teclado do portão, pé de cabra, fusíveis, janela, contêiner-abrigo, cerca de tela, peças móveis do revólver), vegetação.
+- Commitado em db1fe386 (main).
+
+### Bar do cortiço refeito na Meshy (2026-12-18, noite)
+- Pedido: "comece pelo bar" (1º grupo da auditoria). 11 gerações text-to-3d meshy-t2.5 + refine PBR = **165 créditos** (saldo 596 → 431). A fileira B travou no limite de 10 tarefas simultâneas da Meshy; refeito só o refine.
+- **Trocadas pela Meshy (10 nomes do kit):** banqueta, cadeira de ferro (dobrável, assento vermelho), mesa de ferro, barril de chope, luminária da sinuca, pendente aceso e pendente queimado (mesma peça), ventilador de parede, caixa registradora, fileira de garrafas B.
+- **Ficaram com o modelo antigo:** balcão (a Meshy fez em L, com parede de azulejo solta atrás) e armário de pia (saiu com 1,3 m em vez de 3,6 m; esticar deformaria as portas). Alternativa possível: imagem de referência + image-to-3d (~24 créditos cada).
+- Ajustes no Blender (`proc_bar.py`): luminária sem as correntes da Meshy, fios das cúpulas encurtados, escala proporcional (haste 1,34 m; correntes do jogo agora em ±0,6 m desde 2,05 m em `Act7BarDressing`); pendente com a cúpula na largura original e só o fio esticado até 1,39 m, lâmpada com emissão (máscara pelas faces da lâmpada) — o queimado usa a mesma malha sem emissão; garrafas B: a Meshy pôs o rótulo "PBR" (marca real) — texto apagado na textura (`labelfix.py`: papel preenchido com a cor média do próprio rótulo) e fileira duplicada espelhada (18 garrafas, proporção certa).
+- `uniform.txt` na cadeira, na caixa registradora e nas garrafas B (o encaixe por eixo achatava); `box.txt` na luminária.
+- Rebuild: "65 peças trocadas pela versão Meshy".
+- **Correção junto:** a reconstrução do Ato 7 (`Act7SceneSetup`) apaga todas as raízes da cena e levava junto a névoa volumétrica nova; agora ela pede a remontagem da névoa no fim (`Temp/ActVolumetricFog.pending` "7"). Conferido: terreno invisível igual (2369 pontos de interior).
+- Vídeo: prep `act7barmeshy` (`Act7BarMeshyShow`; "depois" em tela cheia com o "antes" no canto; luz extra presa à câmera só na gravação). Drive Act7_BarMeshy (11_nOuEi6rW14sUylmKHPNly3_gvmYL2f); HQ no Desktop (Act7_BarMeshy_HQ.mp4).
+- Brutos em `MeshyRaw/Act7_bar` e processados em `MeshyRaw/Act7_bar_proc` (gitignored). Não commitado.
+- Restam do bar (miúdos, ~15 créditos cada): engradado verde vazio, copos, garrafas 600, garrafa quebrada, tampinhas, balde de gelo, porta-copos, chopeira, display de cigarro, relógio, tapete, taco, ventilador de teto, aparador; placas com texto ficam.
+- **Bebedouro no bar (2026-12-18, noite):** o usuário viu o filtro de barro no fundo do bar; trocado pelo bebedouro de garrafão da delegacia (`PI_WaterCooler`, 0 crédito, `Act7SlumsBuilder`), encostado na parede do fundo entre a geladeira e a porta do banheiro, de frente para o salão, com colisor. O filtro de barro segue no barraco e na guarita do Ato 7 e no Ato 6. Parada "BEBEDOURO" no prep `act7barmeshy`. Vídeo: Drive Act7_BarBebedouro (1g2zOrjoPOzSJ8x-4XshDOC-1Ys3jmm4Y); HQ no Desktop. Não commitado.
+- **Levantamento do bar (2026-12-18, noite):** ferramenta só de leitura `Act7BarMeshProbe` (marcador `Temp/Act7BarMeshProbe.pending` → `.txt`; abre a Finale ao lado sem mexer na cena ativa). Dentro do bar: 23 malhas Meshy (42 instâncias) e 46 tipos de peça que não são Meshy, sem contar a estrutura: 26 do kit do boteco (5 com texto), 18 emprestados dos kits do Ato 6 e da rua (3 com texto) e 2 importados de pacote (geladeira vintage, fliperama). Não commitado.
+
+### Bar do cortiço — lote 2 na Meshy (2026-12-19)
+- **O que mudou:** 10 tipos de peça do bar viraram Meshy (183 créditos, saldo 431 → 248):
+  - por imagem de referência + imagem→3D (nano-banana-pro + meshy-t2.5): balcão de azulejo branco com faixa verde e tampo de granito, e armário de pia de madeira com pia de inox;
+  - por texto: geladeira vintage, fliperama, ventilador de teto, mesa e cadeira de plástico, engradado verde vazio, chopeira e balde de gelo.
+- **Cadeira caída:** reaproveita a cadeira de plástico deitada de costas (`rot.txt` + `box.txt`), sem custo. A antiga ficava 43 cm enterrada no piso.
+- **Balcão e armário alongados sem esticar a textura:** o modo `extend` do proc_bar corta uma fatia entre módulos e a repete.
+  - Balcão: fatia central de 0,41 repetida 2×, de 0,95 para 1,78 (5,48 m no jogo).
+  - Armário: 2 módulos de porta repetidos, de 4 para 6 portas (3,62 m).
+- **Ventilador:** um modelo só, dividido pelo raio (modo `fan`): o motor fica parado e as pás continuam com o `Act7SlowSpin`. As duas caixas (`box.txt`) usam a mesma escala uniforme de 1,39, e o topo do motor encosta no teto.
+- **Geladeira e fliperama:** não são peças do kit (vinham de prefabs). Agora entram por `PlaceBarMeshy` no `Act7SlumsBuilder` (BB_Fridge / BB_Arcade, com a caixa do prefab antigo e BoxCollider); sem a pasta Meshy, voltam os prefabs.
+- **Sem texto inventado:**
+  - fliperama: letreiro "REAME ARTELS" apagado na cor, nas normais e na rugosidade (`rectfix.py`);
+  - geladeira: o logotipo era geometria (letras em relevo, 54 ilhas soltas), removido com o modo `dropbits`.
+- **Recusado:** o display de cigarro da Meshy copiava a embalagem de uma marca real (o "V" vermelho) com texto inventado. Fica o original do kit.
+- **Medidas:** `Act7BarMeshProbe` agora também lista a caixa local, a posição e o giro de peças escolhidas.
+- Bar agora: 35 tipos de peça Meshy (57 objetos) contra 35 tipos de outra origem (quase todos miúdos e peças com texto).
+- **Vídeo:** prep `act7barmeshy2` (`Act7BarMeshy2Show`). Drive: Act7_BarMeshyLote2.mp4. HQ: Desktop/Act7_BarMeshyLote2_HQ.mp4.
 - Não commitado.
+- **Levantamento da delegacia (2026-12-19):** o `Act7BarMeshProbe` agora aceita outra região no marcador ("cx cy cz sx sy sz"; vazio = bar). Interior (x 36,3..63,7, z 412,6..428,4): 12 tipos Meshy (76 objetos). Fora da Meshy: as 8 peças de jogo (grades e portas das celas, porta de aço e batente, armário de armas, 3 armários-esconderijo, mesa do delegado), 6 luzes de emergência feitas de cubo, 32 tubos fluorescentes (cilindros, ficam) e o quadro de avisos (texto). Frente: porta de vidro de entrada montada com 26 cubos e 4 cilindros, 4 frades (bollards) e 2 câmeras do kit do Ato 6, 2 viaturas importadas (adesivos com texto ficam). A fachada conta como casa e fica. Nada gerado; aguardando escolha.
+### Delegacia — peças de jogo na Meshy (2026-12-19)
+O usuário pediu "tudo que levantou, principalmente celas"; o armário de armas virou só cenário (a arma agora vem do agente morto). 12 gerações text-to-3d (180 cr, saldo 248 → 68), tratadas no Blender (`proc2.py` no scratchpad meshy10) e encaixadas pelo `Act7MeshyFit`:
+- **Grades das celas (PI_CellBars):** um módulo de grade da Meshy repetido 4× (3 à esquerda do vão, 1 à direita) + verga sobre o vão — montagem com as mesmas medidas da original (4,30 × 2,70 m, vão em x local −1,30..−0,40).
+- **Portas das celas (PI_CellDoor):** grade com cadeado; cortadas as varetas soltas acima e abaixo. **Defeito antigo corrigido:** o código punha as portas como se o vão estivesse do outro lado (a malha vem espelhada do Blender) — a porta 1 ficava sobre a grade e a porta 2 "trancada" em cima da divisória, deixando a cela 2 com o vão aberto. Agora a dobradiça fica no lado −0,40 do vão (`CellGapHinge`): porta 1 aberta para dentro da cela, porta 2 fechando o vão de verdade (escala 0,79 × 0,90/0,91).
+- **Porta de aço (PI_SecurityDoor):** tirados batentes/verga que vieram juntos, frente espelhada para trás (igual dos dois lados, puxador e visor no lado livre), placa no meio tapando a junta central, malha subdividida (≈40 mil tri) para os socos amassarem — testado, amassa e abre.
+- **Batente (PI_SecurityFrame), armário de armas fechado (PI_GunCabinet, box.txt só do corpo), 3 armários-esconderijo (PI_SteelWardrobe), mesa do delegado (PI_DelegadoDesk, giro 180°)** — a mesa veio sem painel de modéstia: as costas do gaveteiro foram copiadas e esticadas sobre o vão (por fora e por dentro).
+- **Luzes de emergência (PI_EmergencyLight, 6):** a 1ª versão veio aberta (caixa vazada, rejeitada, 15 cr); a 2ª é fechada com lente vermelha. Máscara de emissão da lente; acende no apagão pelo mesmo `emergencyLamps` (cubo antigo fica de reserva).
+- **Porta de vidro da entrada (PI_GlassDoorLeaf):** caixilho da Meshy com o painel do meio apagado no Blender (vão 0,20..2,14 m) e o vidro de sempre dentro; as peças de cubo ficam de reserva.
+- **Frades (Bollard) e câmeras (CCTVCam)** da fachada — trocam em todo o Ato 7 (também ferro-velho e guarita).
+- Ficam como estão: quadro de avisos (texto), tubos fluorescentes, viaturas (pacote importado, adesivos com texto).
+- Notado: o esconderijo "sob a mesa" punha a câmera na altura dos olhos (acima da mesa) — já era assim; corrigido logo depois (seção abaixo).
+- Armário de armas veio verde-limão: base escurecida para verde-oliva (prep `act7arsenalcor`). Vídeo Act7_DelegaciaPecasDeJogo (chat, Drive, Desktop HQ).
+- Prep de vídeo `act7delegaciajogo` (`Act7PrecinctGamePiecesShow`). `Act7BarMeshProbe` agora lista as colunas de vértices das grades a meia altura. Não commitado.
+
+### Esconderijo sob a mesa do delegado: câmera debaixo do tampo (2026-12-19)
+O usuário aprovou ("Sim, abaixe"). Antes o corpo inteiro era levado para o vão e a câmera ficava na altura do olho, acima do tampo.
+- **Vão medido** (`Act7DeskProbe`, só leitura, `Temp/Act7DeskProbe.pending`): largura x −0,38..0,38 entre os gaveteiros, livre até ~0,6 m, painel de modéstia em z local +0,38, boca do vão em z −0,43, tampo a 0,775 m.
+- **Esconderijo agora é "só câmera"** (o mesmo modo do "embaixo da cama" do Ato 3/4). A câmera fica a 0,45 m do chão, encostada no painel e virada para fora do vão; o olhar fica limitado a 50° para os lados e 24° para cima e para baixo.
+- **Ponto de passagem "SaidaDoVao"** (rente ao chão, logo fora da mesa): a câmera entra por ele (na altura do olho até em cima do ponto, desce, entra deslizando), sai pelo mesmo caminho, e o Lenin a arrasta por ele antes de erguê-la (`HideSpotPullOut`). Assim ela nunca corta o tampo, nem quando entra pelo lado da visita (passa por cima da mesa).
+- `PlayerHiding`: o caminho com ponto de passagem só vale para esconderijos "só câmera" que têm o ponto (só esta mesa). Enquanto a câmera está num vão baixo, o plano de corte baixa para 0,05 m e volta ao sair; isso também vale para os esconderijos baixos do Apartamento.
+- A cadeira do delegado, que ficava encostada na boca do vão, foi afastada e girada para o lado (60,75; 418,65; 215°).
+- Vídeo: prep `act7mesaesconderijo` (lado da cadeira, olhar em volta, sai; lado da visita; Lenin na boca do vão e arrancada). Drive Act7_EsconderijoMesaDelegado (13uSi266SKQdixU7yX9yx4VL0Q0Fe9vC2); HQ no Desktop. Não commitado.
+
+### Viaturas da frente da delegacia refeitas na Meshy (2026-12-19)
+O usuário aprovou ("Sim, faça isso"). As duas viaturas da 4ª DP (`Viatura_4DP_Oeste` e `Viatura_4DP_Leste`) usavam o Interceptor importado e eram a última lacuna do mapeamento da delegacia.
+- **Modelo:** `Act7_PoliceCar`, gerado por texto na Meshy (meshy-t2.5 + PBR, 15 cr, saldo 53). É um sedã preto e branco genérico, sem marca, com giroflex no teto, quebra-mato e vidros escuros opacos (ninguém dentro). Tem 11.629 triângulos e mede 4,61 × 1,90 × 1,62 m.
+- **Textura limpa** (script `fixtex_used.py` em `MeshyRaw/Act7_precinct2/Act7_PoliceCar/`; os originais ficam lá como `*_orig.png`):
+  - o "POLICE" das duas portas foi apagado na cor, no relevo (normal) e na rugosidade, mantendo a emenda da porta;
+  - o emblema da grade (parecia de marca real, em 3 pedaços da textura) foi escurecido;
+  - foram escurecidos também os selos "Q5" dos para-lamas e os dois selos redondos das portas traseiras.
+- **Fixo no jogo:** o adesivo POLÍCIA CIVIL / 4ª DELEGACIA DE POLÍCIA (`PoliceDoorDecals` em Act7TextureRealism agora acha `ViaturaMeshy`) e as luzes do giroflex (`SirenLightEffect`).
+- **Encaixe e luzes:**
+  - dicas de encaixe `yaw.txt` −90, `uniform.txt` e `box.txt` (−0,95 0 −2,4 … 0,95 1,62 2,4);
+  - máscara de emissão das lentes vermelhas e azuis e das lanternas, com `emissioncolor.txt` 2,4 (dica nova no Act7MeshyFit). Com ela, os cubos de brilho do Interceptor não são criados;
+  - na viatura nova a lente azul é a da direita, então as luzes trocaram de lado: azul em +x, vermelha em −x.
+- **Medidas tiradas da malha:** collider em caixa, altura do giroflex e posição do farol.
+- Sonda `Act7CarProbe` (só leitura) confere: 0 Interceptor, 4 adesivos.
+- Vídeo: prep `act7viaturas`. A Clear chega pela rua, olha as duas viaturas, passa pela porta da oeste, pela frente e pela porta e traseira da leste. Drive Act7_ViaturasMeshy (1EM5SNJx52zuSq4tLksxMG1TljXNbuBpC); HQ no Desktop. Não commitado.
+
+### Estrutura da delegacia sem o atlas único (2026-12-19)
+O usuário achou a textura da estrutura "muito estranha, parece de baixa resolução".
+- **Diagnóstico** (sonda nova `Act7TexelProbe`, só leitura: `Temp/Act7TexelProbe.pending` com uma caixa "cx cy cz sx sy sz"; vazio = delegacia). Ela mede quantos pixels de textura cabem em cada metro (px/m) por material.
+  - A casca do prédio (`Act7Precinct_Mat`: 28 × 16 × 12,6 m num único atlas de 2048) tinha **13 px/m**, cerca de 8 cm por pixel. O resto da cena fica entre 450 e 950 px/m.
+  - As paredes, o piso e o forro do interior já tinham boa resolução. O que destoava era o forro: uma foto de caiação descascada e mofada que virava "crateras" escuras no teto do saguão.
+- **Fachada:** `Blender/build_act7_assets.py` ganhou o modo `precinct_tiled`. A geometria é a mesma, mas sem atlas: UV em metros (projeção de caixa por face, com v = altura nas paredes) e uma malha por material (`Act7_PrecinctFacade__<chave>`), em `Models/Act7/Act7PrecinctTiled.fbx`.
+  - `Act7PrecinctTiled.cs` monta o prédio no lugar do antigo (Act7SlumsBuilder; volta ao atlas se o FBX faltar). Os materiais ficam em `Materials/Act7/Precinct`:
+    - concreto: parede pintada 4K (`Textures/BuildingWall`) a cada 3 m, **683 px/m**;
+    - faixa azul: a mesma parede pintada em azul-marinho, **788 px/m**;
+    - granito: `CorridorGranite`, em placas de 60 cm, **853 px/m**;
+    - alumínio, inox, galvanizado, vidros, luminárias, letreiro e LED: materiais próprios, sem textura.
+  - Concreto, azul e granito recebem a sujeira em grande escala do Act7TextureRealism (MacroPeriod).
+- **Forro do saguão:** agora é laje pintada lisa (a tinta da Recepção, a cada 2 m).
+- Testei a sujeira em grande escala no interior e **tirei**: com a luz das fluorescentes ela escurecia e manchava paredes, forro e piso. O construtor agora limpa o mapa de detalhe desses 4 materiais.
+- Vídeo: prep `act7delegaciatextura` (fachada, coluna/granito, janela com peitoril, brises e faixa azul, saguão). Drive Act7_DelegaciaTexturas (1tgrlfZhTUBeDhtFUcWHWk5lz6M3LxMHm); HQ no Desktop. Não commitado.
+
+### Ferro-velho: lote 3 na Meshy + bebedouro na guarita (2026-12-19)
+Levantamento (Act7BarMeshProbe na Zona 3, só leitura): já eram Meshy 29 tipos / 52 peças. Faltavam 6 do kit do ferro-velho e as peças emprestadas do Ato 6/rua. Com o saldo de 53 créditos, o usuário aprovou as 3 maiores (45 cr; saldo agora 8) e a troca de graça do filtro de barro da guarita.
+- **Bancada da oficina** (`DP_Workbench`): bancada com morsa, esmeril, caixas e painel de ferramentas na parede.
+  - Cortei 10 vértices de pontas que desciam abaixo dos pés.
+  - Escala única: tampo a ~0,92 m, total 2,09 × 0,98 m (`box.txt` + `uniform.txt`). Encosta no muro pela traseira (OnWall).
+- **Talha de motor** (`DP_EngineHoist`): a Meshy pôs o motor flutuando sob o gancho, sobre uma bandeja também flutuando.
+  - Corrigido no Blender (`fix_glb.py`): o motor subiu até o gancho, a bandeja desceu ao chão (bandeja de óleo) e as faces que se esticaram foram apagadas.
+  - Veio cinza-escura, não vermelha, e é fina de perfil (0,45 m). Giro 90°, escala única.
+- **Pilha de motores** (`DP_EnginePile`): dois motores no palete. Escala única, 1,04 m de altura.
+- **Guarita do vigia:** o bebedouro de garrafão da delegacia (`PI_WaterCooler`) no lugar do filtro de barro, encostado na parede leste (x 76,58; z 299,4; giro −90°; colisor).
+- Bruto em `MeshyRaw/Act7_depot3` (glb original guardado como `*_orig.glb`). Rebuild: 87 peças trocadas pela Meshy; a sonda mostra 33 tipos Meshy no ferro-velho.
+- **Regra nova do usuário:** item de puzzle sempre na Meshy (aberto e por peças quando precisa de interior). Substitui a regra de manter original.
+- **Ainda originais no ferro-velho:**
+  - radiadores, luminária do galpão, refletor de parede;
+  - com texto: placas, pórtico, rótulos das baias;
+  - contêiner-abrigo, cerca de tela;
+  - puzzle (pela regra nova, vão para a Meshy): caixa de força, motor e teclado do portão, fusível, comprovante 0413;
+  - ~26 tipos emprestados do Ato 6/rua.
+- Vídeo: prep `act7ferrovelho3` (bancada, talha, motores, guarita). Drive Act7_FerroVelhoMeshy3 (19MmPa6MLtziCrNFDYLp0oAMnZTAZtQGz); HQ no Desktop. Não commitado.
 
 ## Névoa nova, mais leve que a do Prólogo (2026-12-18)
 
-- Pedido de 18/12/2026: "utilize a mesma lógica de neblina porém com menos intensidade no ato 7, 6, 5". Fica na branch `neblina-volumetrica`, sem commit.
+- Pedido de 18/12/2026: "utilize a mesma lógica de neblina porém com menos intensidade no ato 7, 6, 5". Commitado em 294e1705 (main, com push em 18/12).
 - Montagem: `ActVolumetricFogSetup` (marcador `Temp/ActVolumetricFog.pending`, conteúdo "5 6 7"). Cria a raiz `ActVolumetricFog` com:
   - a névoa iluminada (URP Volumetric Fog, Volume global de prioridade 4, perfil `Settings/ActFog/ActNVolumetricFog`);
   - a rastejante (Pure) sobre um terreno invisível feito por raios para baixo, que segue só o chão andável e passa por baixo de carro e caixote;
@@ -302,3 +410,122 @@ Bloqueio: créditos da Meshy (saldo 10; precisa ~345 = 23 × 15). Fotos atuais e
   - dentro da delegacia não há rastejante, e a névoa iluminada fica a 30% (override de densidade no `Act7PrecinctInteriorVolume`).
 - Vídeo: prep `act7fog` (Finale direto), `Ato7_NevoaNova` (Drive 1C1QDc1IGAxBD-RFJkRxIdjkZhOikEBjj).
 - **Mais leve (2ª rodada, 18/12: "diminua a intensidade um pouco"):** as duas camadas ficaram a ~70% da 1ª versão. Névoa iluminada 0,16 e rastejante 0,19. Vídeo `Ato7_NevoaMaisLeve` (Drive 14kzdtrRWKSgiVV1H-RsaoETOW4kvN54m).
+
+## Pendências — troca para a Meshy (aguardando créditos)
+Marcado em 19/12/2026. O saldo da Meshy é 8 créditos e renova em 17/01/2027. A geração simples custa 15; uma peça aberta ou por partes custa de 24 a 40 (imagem de referência + image-to-3d). Casas, sobrados, barracos e muros ficam como estão.
+Medido com a sonda `Act7BarMeshProbe` (só leitura): ferro-velho na caixa "51 6 300 66 14 76"; favela na caixa "50 6 180.5 64 14 66".
+
+### Ferro-velho (Zona 3)
+**Puzzle do portão.** Pela regra nova, item de puzzle vai para a Meshy, aberto e por partes quando precisa mostrar o interior.
+- [x] (Tripo, 19/12) Caixa de força do portão (`Act7_GatePowerBox`): aberta, com porta e encaixe do fusível por partes (~24–40 cr).
+- [x] (Tripo, 19/12) Motor do portão (`Act7_GateMotor`, 15 cr).
+- [x] (Tripo, 19/12) Teclado blindado (`Act7_GateKeypad`, 15 cr).
+- [x] (Tripo, 19/12) Fusível de cartucho (`FuseCartridge`), o encaixado na caixa e o do pickup (15 cr).
+- [x] (Tripo, 19/12) Comprovante do pedido 0413 (`LogBook` / LoreNote, 15 cr). O texto continua sendo o do jogo, por cima.
+
+**Kit do ferro-velho (15 cr cada):**
+- [x] (Tripo, 19/12) pilha de radiadores (`DP_RadiatorStack`);
+- [ ] (sem crédito) luminária do galpão (`DP_ShedLamp` ×3);
+- [ ] (sem crédito) refletor de parede (`DP_WallFlood` ×2).
+
+**Ficaram antigas de propósito; decidir se trocam:**
+- [x] (Tripo, 19/12) contêiner-abrigo (`DP_ContainerOpen`): aberto, com colchão e cobertor dentro; esconderijo mantido;
+- [ ] (sem crédito) cerca de tela (`DP_FenceMesh` ×4, vazada).
+
+**Com texto** (o texto fica como textura gasta; a peça pode ir para a Meshy sem o letreiro):
+- [ ] (sem crédito) pórtico `DP_SignMain`;
+- [ ] (sem crédito) rótulos das baias (Ferro, Alumínio, Cobre, Mista);
+- [ ] (sem crédito) placas EPI, Pesagem, Empilhadeira, Restrito, Alta Tensão.
+
+**Emprestadas do Ato 6, da rua e do navio** (~26 tipos):
+- [x] (Tripo, 19/12) caixa d'água, cancela, entulho — [ ] postes de refletor e cabine (sem crédito);
+- [x] (Tripo, 19/12) grade ×20, tanque de diesel, gerador, carretel de cabo, pilha de pneus, tábuas, pallet — [ ] carga sob lona, sacos, barril (prefabs do píer, sem crédito);
+- [x] (Tripo, 19/12) guarita: bancada, cadeira, rádio, quadro de chaves, mural, janela, arandela — [ ] placa 10 km/h (sem crédito);
+- [x] (Tripo, 19/12) cabos no chão, manchas de óleo — [ ] caixa de ferramentas (sem crédito);
+
+**Compartilhadas com a Road:**
+- [ ] (sem crédito) ônibus, sedã, hatch, barril de fogo, saco de lixo.
+
+**Decisão:** trocar só no Ato 7.
+
+### Favela em frente ao bar (pátio do cortiço, Zona 2, x 20–80 · z 148–214)
+Hoje só a mesa e as cadeiras de plástico são da Meshy.
+
+**Puzzle e jogo (regra nova):**
+- [ ] pé de cabra (`Act7_Crowbar`, pickup, 15 cr);
+- [ ] porta de aço emperrada + caixa do rolo (`Act7_JammedShutter` / `Act7_ShutterHood`, por partes, ~24–40 cr);
+- [ ] janela da moradora + cortina (`Act7_ResidentWindow` / `Act7_ResidentCurtain`): a Meshy fechada foi rejeitada no lote 2; refazer aberta, por partes;
+- [ ] casinha-esconderijo (`Outhouse`, HideSpot_Z2_Banheiro): precisa do interior (~24 cr).
+
+**Kit da favela `Act7FavelaParts`** (13 tipos, ~195 cr, ~330 peças na cena):
+- [ ] portas: aço ×34, madeira ×31;
+- [ ] janelas: grade ×74 (+1 acesa), veneziana ×28, basculante ×19;
+- [ ] caixa de luz ×39, caixa d'água ×18, calha/cano ×24, vergalhões ×34, antena ×13, ar-condicionado ×10, feixe de fios ×6, botijão ×3.
+- **Decidir antes:** portas e janelas são da fachada dos barracos. Contam como "casa" (ficam) ou como peça (trocam)?
+
+**Emprestadas do Ato 6, da rua e do navio** (~28 tipos):
+- [ ] caixa d'água, poste ×3, varal ×2, abrigo de lixo, casinha de cachorro, carrinho de mão, sacos ×3, orelhão, bicicleta, pallets ×7, carga sob lona, tambores, pilha de pneus, gaiola de gás, tanque de lavar, banco de madeira, barril, tampa de bueiro, grelha, vasos ×6, pneus velhos ×8;
+- [ ] suportes de fiação ×54 e arandelas ×13 nas fachadas;
+- [ ] com texto: cartazes ×2 e pichação (texto como textura).
+
+**Compartilhadas com a Road:**
+- [ ] perua (CarWagon), barris de fogo A/B, sacos de lixo, caixa de papelão.
+
+**Fachadas que ficam (são casa):** sobrado A, casa C, lojas Mercadinho e Chaveiro, letreiro neon do bar (texto).
+
+### Teste do Tripo: pilha de radiadores (2026-12-19)
+- Conectei o Tripo Studio pelo MCP oficial e gerei a pilha de radiadores (`DP_RadiatorStack`): Smart Mesh Nexus v2, PBR 2K, 19.714 triângulos.
+- Pipeline: export GLB → `tripo_prep.py` (separa as texturas embutidas no formato da Meshy) → `clean.py` → MeshyFit (uniform + box 1,24 × 1,25 × 1,19 m) → rebuild (88 peças trocadas).
+- Ajustes: o metal saiu espalhado (0,27 de média até na madeira) e foi limpo (fica só onde é claramente metálico). O albedo saiu claro e lavado e foi escurecido (0,32 → 0,135).
+- Problemas que ficaram: a peça ficou mais alta e estreita que a original (torre de 1,25 m, a original tinha 0,7 m), e a textura lembra madeira. Ainda fica clara demais perto do isqueiro.
+- A gravação trava depois de ~9 s (no teleporte para a lateral). O vídeo ficou só com a vista da frente.
+- Prep `act7tripo1`. Vídeo: `Act7_TripoRadiadores` (chat, Drive e Desktop HQ).
+- Custo real: confirmar no saldo do site do Studio.
+- **Retextura (opção 1):** refiz a textura no Tripo, sem delight e pedindo metal escuro e engordurado (task 01a29018). No render ficou bem melhor, com cara de radiador de metal sujo. Esse export não traz mapa de metal/rugosidade, então ficou dielétrico com rugosidade 0,8.
+- **No jogo a peça continua clara e quase sem textura**, com qualquer textura, até com as da Meshy. Conferi pela sonda `MeshNormalProbe` (só leitura): malha, UV, material e textura batem com os da pilha de motores. O ponto recebe luz forte do pátio (`RefletorPatioEntrada`, ponto quente de intensidade 28 e alcance 36; `FloodSpot_Centro`, de intensidade 52). Ainda falta provar a causa.
+- Vídeo: `Act7_TripoRadiadores2` (chat, Drive e Desktop HQ).
+
+### Puzzle do portão no Tripo (2026-12-19)
+- Pedido do usuário: "faça o que falta de puzzle". As 5 peças foram feitas no Tripo, Smart Mesh Nexus v2 com PBR 2K e sem delight: caixa de força com a porta aberta e o porta-fusível de cobre por dentro, motor do portão com giroflex e pinhão, teclado blindado, fusível de cartucho e o caderno do comprovante 0413.
+- A frente dos modelos do Tripo vem em +X do Blender. `tripo3/orient.py` gira -90° para ficar como na Meshy, e tira a alça lateral que veio no fusível.
+- Ajuste: `yaw.txt` 0 nas quatro primeiras, o fusível com `uniform`. Rebuild: 93 peças trocadas. Prep `act7tripopuzzle`. Vídeo `Act7_TripoPuzzlePortao` (chat, Drive e Desktop HQ).
+- O comprovante continua com o texto do jogo (LoreNote). A placa "FORÇA / FUSÍVEL 60A" voltou em 19/12 como tinta gasta no fundo da caixa (`Textures/Act7/PowerBoxLabel.png`, prep `act7powerlabel`).
+- Achado sobre o brilho: o palete original do fusível também sai estourado perto do isqueiro e da `LuzFusivel`. O clarão da pilha de radiadores vem da luz da cena, não do Tripo.
+- A gravação para sozinha depois de ~13–18 s. A vista de perto da caixa ficou de fora.
+
+### Ferro-velho: peças comuns no Tripo (2026-12-19)
+
+- 20 peças comuns trocadas no Tripo (prep `act7tripodepot`): caixa d'água, entulho, cancela, grade ×20, janela e arandela da guarita (a arandela vale para as 24 do ato), contêiner-abrigo, tanque de diesel, cabos no chão, tábuas, gerador, manchas de óleo, pneus, bancada, pallet, carretel, cadeira, mural, rádio e quadro de chaves.
+- Valem só no Ato 7 (troca pelo nome no kit do ato).
+- Luz: o isqueiro baixa sozinho perto de uma superfície (até 8% colado). O refletor do portão caiu de 44 para 24. Peças perto da luz não estouram mais de branco.
+- O Tripo ficou sem saldo depois de 21 gerações. Faltam: luminária do galpão, refletor de parede, cerca de tela, postes de refletor, cabine, caixa de ferramentas, placa 10 km/h, as placas com texto (pórtico, baias, avisos) e os prefabs (ônibus, carros, barril de fogo, saco de lixo, carga do píer).
+
+### Desempenho: memória da placa de vídeo (2026-12-19)
+
+- No build, o Ato 7 enchia a placa (RTX 3050 Laptop, 4 GB). O jogo usava 2.946 MB e mais 805 MB transbordavam para a memória comum.
+- Correção (`Act7RenderBudget`):
+  - ligado o carregamento de texturas sob demanda (orçamento de 1280 MB);
+  - mapas de metal, brilho e emissão limitados a 1024 e normais a 2048, sem mexer nas cores;
+  - malhas geradas por script com a medida de UV recalculada.
+- Depois: 1.897 MB e sem transbordo; o build caiu de 5,7 para 4,6 GB.
+- Se o kit do ato for regenerado, rodar o `Act7RenderBudget` de novo.
+- Peças da Meshy e do Tripo simplificadas no Blender (2026-12-19):
+  - 69 peças com metade dos triângulos (ou 70%); 33 voltaram ao original porque deformavam (contêineres, engradados, celas, portas, bancadas);
+  - originais guardados em `MeshyRaw/Act7_hipoly`;
+  - peças: 2,39 → 1,53 milhão de triângulos; cena inteira: 8,55 → 7,69 milhões (−10%);
+  - memória e fps quase iguais: o peso do ato está nas texturas, não na malha.
+- Corrigidos dois scripts que desfaziam os limites de textura (`Act7MeshyFit` e `RoadCarModelsSetup`); o limite agora fica marcado na textura.
+
+### Noite mais escura e ferro-velho sem luzes suspensas (2026-12-20)
+
+- Ferro-velho: saíram as luzes amarelas suspensas.
+  - o refletor que flutuava sem poste na entrada do pátio (a bola amarela no céu);
+  - as 3 luminárias penduradas do galpão da oficina.
+- Ato inteiro mais escuro:
+  - lua com metade da força (0,42 → 0,22);
+  - ambiente, névoa e reflexos cerca de 40% mais escuros;
+  - postes, refletores e janelas a 60%;
+  - névoa iluminada e rasteira mais apagadas.
+- Mantidos: o isqueiro, as luzes que os scripts acendem (fogo, faíscas, sinalizadores, cutscene da batida) e o interior da delegacia, que é o refúgio iluminado da cena.
+- Script `Act7NightDarken`: pode rodar de novo depois de remontar o ato sem escurecer duas vezes.
+- No teste A/B no build, o escurecimento não mudou o desempenho.

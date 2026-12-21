@@ -258,6 +258,10 @@ namespace TheDelivery.EditorTools
                         if (Mathf.Max(w, h) > 2048) targetSize = 4096;
                     }
             }
+            // 2026-12-19: limite gravado pelo Act7RenderBudget (userData "budgetCap:N") vence — sem isto cada
+            // reconstrução devolvia os atlases a 4096 e o Ato 7 voltava a estourar a memória da placa.
+            if (ti.userData != null && ti.userData.StartsWith("budgetCap:") && int.TryParse(ti.userData.Substring(10), out int cap) && cap > 0)
+                targetSize = Mathf.Min(targetSize, cap);
             if (ti.textureType == type && ti.sRGBTexture == srgb && ti.maxTextureSize == targetSize &&
                 ti.textureCompression == compression && ti.anisoLevel == 8 &&
                 ti.filterMode == filter && ti.mipmapEnabled == mips)

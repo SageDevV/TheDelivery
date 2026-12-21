@@ -363,16 +363,26 @@ namespace TheDelivery.EditorTools
                 var leaf = new GameObject("Folha").transform;
                 leaf.SetParent(h, false);
                 float d = -side;   // direção da folha a partir da dobradiça (para o centro)
-                Box(leaf, "Montante_Dobradica", new Vector3(d * 0.035f, H * 0.5f, 0f), new Vector3(0.07f, H, 0.045f), alu);
-                Box(leaf, "Montante_Encontro", new Vector3(d * (W - 0.035f), H * 0.5f, 0f), new Vector3(0.07f, H, 0.045f), alu);
-                Box(leaf, "Travessa_Topo", new Vector3(d * W * 0.5f, H - 0.05f, 0f), new Vector3(W, 0.10f, 0.045f), alu);
-                Box(leaf, "Rodape", new Vector3(d * W * 0.5f, 0.10f, 0f), new Vector3(W, 0.20f, 0.045f), alu);
-                Box(leaf, "Vidro", new Vector3(d * W * 0.5f, 0.20f + (H - 0.30f) * 0.5f, 0f), new Vector3(W - 0.14f, H - 0.30f, 0.012f), glass, shadows: false);
-                foreach (float zs in new[] { -1f, 1f })
+                // 2026-12-19: caixilho da Meshy (PI_GlassDoorLeaf: quadro, rodapé e puxadores; o painel do meio foi tirado
+                // no Blender — vão de 0,20 a 2,14 m) com o vidro de sempre dentro; sem ele, as peças de cubo de antes
+                if (Act7BakedKit.HasMeshyPart("PI_GlassDoorLeaf"))
                 {
-                    var bar = Cyl(leaf, "Puxador", new Vector3(d * (W - 0.17f), 1.15f, zs * 0.065f), 0.018f, 0.72f, chrome);
-                    Box(leaf, "PuxadorApoio", new Vector3(d * (W - 0.17f), 0.85f, zs * 0.043f), new Vector3(0.025f, 0.025f, 0.045f), chrome);
-                    Box(leaf, "PuxadorApoio", new Vector3(d * (W - 0.17f), 1.45f, zs * 0.043f), new Vector3(0.025f, 0.025f, 0.045f), chrome);
+                    Act7BakedKit.PlaceMeshyPart(leaf, "PI_GlassDoorLeaf", Vector3.zero, Quaternion.Euler(0f, d > 0f ? 0f : 180f, 0f), Vector3.one, "Caixilho");
+                    Box(leaf, "Vidro", new Vector3(d * W * 0.5f, 0.19f + 1.97f * 0.5f, 0f), new Vector3(W - 0.14f, 1.97f, 0.012f), glass, shadows: false);
+                }
+                else
+                {
+                    Box(leaf, "Montante_Dobradica", new Vector3(d * 0.035f, H * 0.5f, 0f), new Vector3(0.07f, H, 0.045f), alu);
+                    Box(leaf, "Montante_Encontro", new Vector3(d * (W - 0.035f), H * 0.5f, 0f), new Vector3(0.07f, H, 0.045f), alu);
+                    Box(leaf, "Travessa_Topo", new Vector3(d * W * 0.5f, H - 0.05f, 0f), new Vector3(W, 0.10f, 0.045f), alu);
+                    Box(leaf, "Rodape", new Vector3(d * W * 0.5f, 0.10f, 0f), new Vector3(W, 0.20f, 0.045f), alu);
+                    Box(leaf, "Vidro", new Vector3(d * W * 0.5f, 0.20f + (H - 0.30f) * 0.5f, 0f), new Vector3(W - 0.14f, H - 0.30f, 0.012f), glass, shadows: false);
+                    foreach (float zs in new[] { -1f, 1f })
+                    {
+                        var bar = Cyl(leaf, "Puxador", new Vector3(d * (W - 0.17f), 1.15f, zs * 0.065f), 0.018f, 0.72f, chrome);
+                        Box(leaf, "PuxadorApoio", new Vector3(d * (W - 0.17f), 0.85f, zs * 0.043f), new Vector3(0.025f, 0.025f, 0.045f), chrome);
+                        Box(leaf, "PuxadorApoio", new Vector3(d * (W - 0.17f), 1.45f, zs * 0.043f), new Vector3(0.025f, 0.025f, 0.045f), chrome);
+                    }
                 }
                 var bc = leaf.gameObject.AddComponent<BoxCollider>();
                 bc.center = new Vector3(d * W * 0.5f, H * 0.5f, 0f); bc.size = new Vector3(W, H, 0.06f);
@@ -497,10 +507,21 @@ namespace TheDelivery.EditorTools
             wallBand = Act7PbrFactory.BuildPhotoMat("Pbr_PrecinctWallBand", $"{Photo}/plaster_base.png", $"{Photo}/plaster_normal.png", null,
                 new Color(0.42f, 0.52f, 0.47f), smoothness: 0.52f, metallic: 0f, bumpScale: 0.45f);   // barra a óleo verde-acinzentada
             lintelMat = wallUpper;
-            ceilingMat = Act7PbrFactory.BuildPhotoMat("Pbr_PrecinctCeiling", $"{Photo}/whitewash_base.png", $"{Photo}/whitewash_normal.png", null,
-                new Color(0.70f, 0.70f, 0.67f), smoothness: 0.15f, metallic: 0f, bumpScale: 0.40f);
+            // 2026-12-19: o forro era a foto de caiação descascada/mofada — virava "crateras" escuras no teto inteiro do saguão.
+            // Agora é laje pintada limpa (a tinta lisa da Recepção), foto a cada ~2 m
+            ceilingMat = Act7PbrFactory.BuildPhotoMat("Pbr_PrecinctCeiling", "Assets/_Project/Materials/Surfaces/ReceptionWallPaint/base_color.png",
+                "Assets/_Project/Materials/Surfaces/ReceptionWallPaint/normal.png", null,
+                new Color(0.86f, 0.86f, 0.84f), smoothness: 0.12f, metallic: 0f, bumpScale: 0.5f,
+                fallbackBase: $"{Photo}/whitewash_base.png", fallbackNormal: $"{Photo}/whitewash_normal.png");
+            ceilingMat.SetTextureScale("_BaseMap", new Vector2(0.83f, 0.83f));   // UV do forro ~0,6/m → foto a cada 2 m
             floorMat = Act7PbrFactory.BuildPhotoMat("Pbr_PrecinctFloor", $"{Photo}/floortile_base.png", $"{Photo}/floortile_normal.png", null,
                 new Color(0.58f, 0.56f, 0.52f), smoothness: 0.62f, metallic: 0f, bumpScale: 0.9f);
+            // sem a sujeira macro (detalhe x2): no interior aceso ela escurecia e manchava paredes, forro e piso
+            foreach (var m in new[] { wallUpper, wallBand, ceilingMat, floorMat })
+            {
+                m.SetTexture("_DetailAlbedoMap", null); m.SetTexture("_DetailNormalMap", null);
+                m.DisableKeyword("_DETAIL_MULX2"); EditorUtility.SetDirty(m);
+            }
             tubeMat = EmissiveMat("Pbr_PrecinctFluorTube", new Color(0.92f, 0.96f, 1f), new Color(2.2f, 2.45f, 2.6f));
             emergencyMat = EmissiveMat("Pbr_PrecinctEmergencyLamp", new Color(0.55f, 0.08f, 0.05f), Color.black);
         }
@@ -623,8 +644,8 @@ namespace TheDelivery.EditorTools
             Place(hall, "PI_WaitingBench", new Vector3(45.5f, F, 413.05f), 0f);
             Place(hall, "PI_WaitingBench", new Vector3(54.5f, F, 413.05f), 0f);
             Place(hall, "PI_WaitingBench", new Vector3(44.45f, F, 419.4f), 90f);
-            // 2026-12-18: bebedouro de garrafão (Meshy, PI_WaterCooler) só aqui — o filtro de barro segue nos barracos, no
-            // boteco e no Ato 6. Encostado na parede oeste da sala do Delegado (x 56,0), ao sul da porta (z 416,4..417,6).
+            // 2026-12-18: bebedouro de garrafão (Meshy, PI_WaterCooler) aqui e no bar do cortiço (Act7SlumsBuilder) — o filtro de barro segue no barraco, na guarita
+            // e no Ato 6. Encostado na parede oeste da sala do Delegado (x 56,0), ao sul da porta (z 416,4..417,6).
             if (Act7BakedKit.HasMeshyPart("PI_WaterCooler"))
             {
                 var wc = Act7BakedKit.PlaceMeshyPart(hall, "PI_WaterCooler", hall.InverseTransformPoint(new Vector3(55.70f, F, 415.6f)),
@@ -652,7 +673,9 @@ namespace TheDelivery.EditorTools
 
             // --- SALA DO DELEGADO (ala leste)
             var del = Act7SceneSetup.Group(props, "SalaDelegado");
-            Place(del, "PI_OfficeChair", new Vector3(59.8f, F, 418.25f), 180f, collider: false);
+            // 2026-12-19: cadeira do delegado afastada e girada para o lado (antes encostada na boca do vão, por onde a
+            // Clear entra para se esconder e o Lenin a arranca)
+            Place(del, "PI_OfficeChair", new Vector3(60.75f, F, 418.65f), 215f, collider: false);
             Place(del, "PI_CrtMonitor", new Vector3(60.35f, F + 0.77f, 417.3f), 0f, collider: false);
             Place(del, "PI_DeskClutter", new Vector3(59.4f, F + 0.77f, 417.15f), 0f, collider: false);
             Place(del, "PI_OfficeChair", new Vector3(59.3f, F, 416.05f), 10f, collider: false);
@@ -662,15 +685,18 @@ namespace TheDelivery.EditorTools
             Place(del, "PI_ArchiveShelf", new Vector3(63.4f, F, 419.4f), -90f);
 
             // --- CARCERAGEM: duas celas (1 aberta, 2 trancada)
+            const float CellGapHinge = -0.40f, CellGapWidth = 0.90f;
             var cells = Act7SceneSetup.Group(props, "Carceragem");
             Place(cells, "PI_CellBars", new Vector3(38.45f, F, 424.6f), 0f, meshCollider: true);
             var cellHinge = Act7SceneSetup.Group(cells, "Cela1_Dobradica");
-            cellHinge.SetPositionAndRotation(new Vector3(38.85f, F, 424.6f), Quaternion.Euler(0f, 105f, 0f));
+            // 2026-12-19: o vão da grade fica em x local -1,30..-0,40 (malha espelhada do Blender) — antes a porta 1 ficava
+            // fora do vão e a porta 2 em cima da divisória, deixando a cela 2 "trancada" aberta. Dobradiça no lado -0,40.
+            cellHinge.SetPositionAndRotation(new Vector3(38.45f + CellGapHinge, F, 424.6f), Quaternion.Euler(0f, 105f, 0f));
             Act7BakedKit.PlaceLocal(cellHinge, "PI_CellDoor", Vector3.zero, Quaternion.identity, 1f, collider: false, batchStatic: true, customName: "Cela1_Porta");
             var c2 = Place(cells, "PI_CellBars", new Vector3(42.3f, F, 424.6f), 0f, meshCollider: true);
             if (c2 != null) c2.transform.localScale = new Vector3(0.79f, 1f, 1f);
-            var door2 = Act7BakedKit.Place(cells, "PI_CellDoor", new Vector3(42.3f + 0.79f * (0.40f - 2.15f), F, 424.6f), 0f, 1f, collider: true, customName: "Cela2_PortaTrancada");
-            if (door2 != null) door2.transform.localScale = new Vector3(0.79f * 0.94f / 0.90f, 1f, 1f);
+            var door2 = Act7BakedKit.Place(cells, "PI_CellDoor", new Vector3(42.3f + 0.79f * CellGapHinge, F, 424.6f), 0f, 1f, collider: true, customName: "Cela2_PortaTrancada");
+            if (door2 != null) door2.transform.localScale = new Vector3(0.79f * CellGapWidth / 0.91f, 1f, 1f);
             Place(cells, "PI_Bunk", new Vector3(38.45f, F, 427.95f), 180f);
             Place(cells, "PI_Bunk", new Vector3(42.3f, F, 427.95f), 180f);
 
@@ -764,13 +790,23 @@ namespace TheDelivery.EditorTools
             {
                 var g = Act7SceneSetup.Group(lights, "Emergencia_" + n);
                 g.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
-                var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Object.DestroyImmediate(box.GetComponent<Collider>());
-                box.name = "Luminaria";
-                box.transform.SetParent(g, false);
-                box.transform.localPosition = new Vector3(0f, 0f, 0.04f);
-                box.transform.localScale = new Vector3(0.34f, 0.10f, 0.07f);
-                var r = box.GetComponent<MeshRenderer>(); r.sharedMaterial = emergencyMat; r.shadowCastingMode = ShadowCastingMode.Off;
+                // 2026-12-19: caixa da Meshy (PI_EmergencyLight, box.txt = a caixa antiga); sem ela, o cubo de antes
+                GameObject box = Act7BakedKit.HasMeshyPart("PI_EmergencyLight")
+                    ? Act7BakedKit.PlaceMeshyPart(g, "PI_EmergencyLight", Vector3.zero, Quaternion.identity, Vector3.one, "Luminaria")
+                    : null;
+                MeshRenderer r;
+                if (box != null) { r = box.GetComponent<MeshRenderer>(); }
+                else
+                {
+                    box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Object.DestroyImmediate(box.GetComponent<Collider>());
+                    box.name = "Luminaria";
+                    box.transform.SetParent(g, false);
+                    box.transform.localPosition = new Vector3(0f, 0f, 0.04f);
+                    box.transform.localScale = new Vector3(0.34f, 0.10f, 0.07f);
+                    r = box.GetComponent<MeshRenderer>(); r.sharedMaterial = emergencyMat;
+                }
+                r.shadowCastingMode = ShadowCastingMode.Off;
                 EmergencyLamps.Add(r);
                 var l = MakePointLight(g, "Luz", pos + g.forward * 0.35f + Vector3.down * 0.15f, new Color(1f, 0.12f, 0.07f), 8.5f, 1.6f, LightShadows.None);
                 l.enabled = false;
@@ -802,7 +838,12 @@ namespace TheDelivery.EditorTools
             // 2. sob a mesa do delegado (painel frontal fechado)
             var h2 = Host(hides, "Esconderijo_MesaDelegado", new Vector3(59.8f, F, 417.25f), 180f);
             Act7BakedKit.PlaceLocal(h2, "PI_DelegadoDesk", Vector3.zero, Quaternion.identity, 1f, collider: true, batchStatic: true, customName: "MesaDelegado");
-            AddHideSpot(h2, "Esconder-se sob a mesa", new Vector3(0f, 0.02f, -0.05f), new Vector3(0f, 0.02f, -1.05f), new Vector3(2.2f, 1.4f, 2.2f));
+            // 2026-12-19: só a câmera vai para o vão (antes o corpo era levado para lá e a câmera ficava na altura do
+            // olho, ACIMA do tampo). Vão medido (Act7DeskProbe): x −0,38..0,38, livre até y≈0,6, painel em z +0,38,
+            // aberto em z −0,43. Câmera a 0,45 m do chão, encostada no painel, olhando para fora do vão; entra, sai e é
+            // arrancada pelo ponto "SaidaDoVao" rente ao chão logo fora da mesa, para nunca cortar o tampo.
+            AddHideSpot(h2, "Esconder-se sob a mesa", new Vector3(0f, 0.45f, 0.12f), new Vector3(0f, 0.02f, -1.05f), new Vector3(2.2f, 1.4f, 2.2f),
+                cameraOnly: true, hideYaw: 180f, waypointLocal: new Vector3(0f, 0.45f, -0.62f), maxYaw: 50f, maxPitch: 24f);
 
             // 3. fundo cego entre as estantes do arquivo
             var h3 = Host(hides, "Esconderijo_EstantesArquivo", new Vector3(45.1f, F, 427.15f), 90f);
@@ -830,7 +871,8 @@ namespace TheDelivery.EditorTools
             return h;
         }
 
-        private static void AddHideSpot(Transform host, string prompt, Vector3 hideLocal, Vector3 extractLocal, Vector3 triggerSize)
+        private static void AddHideSpot(Transform host, string prompt, Vector3 hideLocal, Vector3 extractLocal, Vector3 triggerSize,
+            bool cameraOnly = false, float hideYaw = 0f, Vector3? waypointLocal = null, float maxYaw = 52f, float maxPitch = 28f)
         {
             int interactable = LayerMask.NameToLayer("Interactable");
             var tg = new GameObject("HideSpotTrigger");
@@ -838,17 +880,20 @@ namespace TheDelivery.EditorTools
             tg.transform.localPosition = new Vector3(0f, triggerSize.y * 0.5f, 0f);
             if (interactable >= 0) tg.layer = interactable;
             var col = tg.AddComponent<BoxCollider>(); col.isTrigger = true; col.size = triggerSize;
-            var hideTr = Act7SceneSetup.Group(host, "HidePosition"); hideTr.localPosition = hideLocal; hideTr.localRotation = Quaternion.identity;
+            var hideTr = Act7SceneSetup.Group(host, "HidePosition"); hideTr.localPosition = hideLocal; hideTr.localRotation = Quaternion.Euler(0f, hideYaw, 0f);
             var extTr = Act7SceneSetup.Group(host, "ExtractionPoint"); extTr.localPosition = extractLocal;
+            Transform wpTr = null;
+            if (waypointLocal.HasValue) { wpTr = Act7SceneSetup.Group(host, "SaidaDoVao"); wpTr.localPosition = waypointLocal.Value; }
             var hs = tg.AddComponent<HideSpot>();
             var so = new SerializedObject(hs);
             so.FindProperty("interactionPrompt").stringValue = prompt;
             so.FindProperty("hidePosition").objectReferenceValue = hideTr;
-            so.FindProperty("maxYawAngle").floatValue = 52f;
-            so.FindProperty("maxPitchAngle").floatValue = 28f;
-            so.FindProperty("cameraOnlyMode").boolValue = false;
+            so.FindProperty("maxYawAngle").floatValue = maxYaw;
+            so.FindProperty("maxPitchAngle").floatValue = maxPitch;
+            so.FindProperty("cameraOnlyMode").boolValue = cameraOnly;
             so.FindProperty("spotDoor").objectReferenceValue = null;
             so.FindProperty("extractionPoint").objectReferenceValue = extTr;
+            so.FindProperty("interiorWaypoint").objectReferenceValue = wpTr;
             so.ApplyModifiedPropertiesWithoutUndo();
             HideSpots.Add(hs);
         }

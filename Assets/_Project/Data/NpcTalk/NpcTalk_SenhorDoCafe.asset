@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 370678be6a268c744ab4a85f8d78a51a, type: 3}
+  m_Name: NpcTalk_SenhorDoCafe
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.NpcTalkBank
+  exchanges:
+  - lines:
+    - speaker: Senhor
+      text: Boa tarde, mocinha.
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Voc\xEA"
+      text: Boa tarde.
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Senhor
+      text: "Estudando at\xE9 cair no sono, hein? Eu tamb\xE9m era assim."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: Senhor
+      text: "Quarenta anos tomando caf\xE9 nessa mesma mesa."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Senhor
+      text: "O bairro mudou. As pessoas n\xE3o se olham mais na rua."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: "Voc\xEA"
+      text: Tudo bem com o senhor?
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Senhor
+      text: "Tudo. S\xF3 n\xE3o gosto de voltar pra casa depois que escurece."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Senhor
+      text: "Voc\xEA tamb\xE9m n\xE3o devia."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: Senhor
+      text: Minha neta pede comida pelo celular todo santo dia.
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Senhor
+      text: "Eu sempre falo: n\xE3o abre a porta pra quem voc\xEA n\xE3o conhece."
+      extraHold: 0
+      sfx: {fileID: 0}
+  cooldown: 4
+  noRepeat: 2

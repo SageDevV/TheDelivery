@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 370678be6a268c744ab4a85f8d78a51a, type: 3}
+  m_Name: NpcTalk_Morador
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.NpcTalkBank
+  exchanges:
+  - lines:
+    - speaker: Morador
+      text: "Ainda aqui, mo\xE7a? A trilha da torre sai pelos fundos."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Voc\xEA"
+      text: "J\xE1 vou. S\xF3 queria agradecer."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Morador
+      text: "Agradece chegando inteira l\xE1 em cima."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: Morador
+      text: "Isso aqui j\xE1 foi cheio de gente. Depois que abriram a estrada nova,
+        foi todo mundo embora."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Morador
+      text: "Ficou eu e uma senhora l\xE1 no fundo. Ela n\xE3o abre pra ningu\xE9m."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: "Voc\xEA"
+      text: "O senhor viu algu\xE9m passar na estrada hoje?"
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Morador
+      text: "S\xF3 uma camionete. Devagar, de farol apagado."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Morador
+      text: "N\xE3o gostei. Fecha o port\xE3o quando sair."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: Morador
+      text: "A vila velha l\xE1 embaixo t\xE1 abandonada faz anos."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Morador
+      text: "Se puder, n\xE3o passa por l\xE1. Nem de dia."
+      extraHold: 0
+      sfx: {fileID: 0}
+  cooldown: 4
+  noRepeat: 2

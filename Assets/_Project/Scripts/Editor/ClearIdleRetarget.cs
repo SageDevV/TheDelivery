@@ -60,7 +60,7 @@ namespace TheDelivery.EditorTools
             var log = new StringBuilder("[ClearIdleRetarget]\n");
             try
             {
-                var clip = Bake(log);
+                var clip = Bake(ClearFbx, TempFbx, OutClip, "ClearBreathingIdle", log);
                 if (clip != null) Wire(clip, log);
             }
             finally
@@ -84,17 +84,26 @@ namespace TheDelivery.EditorTools
 
         // ---------------------------------------------------------------------------------------------
 
-        private static AnimationClip Bake(StringBuilder log)
+        /// <summary>Assa o Breathing Idle do vizinho no esqueleto Generic de <paramref name="modelFbx"/> (2026-12-20: também os
+        /// figurantes da conversa livre, para ficarem no MESMO idle da Clear enquanto conversam). Apaga o FBX temporário.</summary>
+        public static AnimationClip BakeFor(string modelFbx, string outClip, string clipName, StringBuilder log)
+        {
+            string tmp = System.IO.Path.GetDirectoryName(modelFbx).Replace("\\", "/") + "/_" + System.IO.Path.GetFileNameWithoutExtension(modelFbx) + "HumanoidTmp.fbx";
+            try { return Bake(modelFbx, tmp, outClip, clipName, log); }
+            finally { AssetDatabase.DeleteAsset(tmp); AssetDatabase.DeleteAsset(TempSourceFbx); }
+        }
+
+        private static AnimationClip Bake(string modelFbx, string tempFbx, string outClip, string clipName, StringBuilder log)
         {
             var source = AssetDatabase.LoadAllAssetsAtPath(SourceFbx).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
             if (source == null || !source.humanMotion) { log.AppendLine("ERRO: Breathing Idle humanoide não encontrado em " + SourceFbx); return null; }
             log.AppendLine($"fonte: {source.name}  {source.length:0.00}s  humanMotion={source.humanMotion}");
 
             // 1) cópia humanoide do esqueleto da Clear
-            AssetDatabase.DeleteAsset(TempFbx);
-            if (!AssetDatabase.CopyAsset(ClearFbx, TempFbx)) { log.AppendLine("ERRO: não consegui copiar " + ClearFbx); return null; }
-            var src = (ModelImporter)AssetImporter.GetAtPath(ClearFbx);
-            var imp = (ModelImporter)AssetImporter.GetAtPath(TempFbx);
+            AssetDatabase.DeleteAsset(tempFbx);
+            if (!AssetDatabase.CopyAsset(modelFbx, tempFbx)) { log.AppendLine("ERRO: não consegui copiar " + modelFbx); return null; }
+            var src = (ModelImporter)AssetImporter.GetAtPath(modelFbx);
+            var imp = (ModelImporter)AssetImporter.GetAtPath(tempFbx);
             imp.globalScale = src.globalScale;
             imp.useFileScale = src.useFileScale;
             imp.bakeAxisConversion = src.bakeAxisConversion;
@@ -104,12 +113,12 @@ namespace TheDelivery.EditorTools
             imp.materialImportMode = ModelImporterMaterialImportMode.None;
             imp.isReadable = true;   // para medir o plano da palma na malha
             imp.SaveAndReimport();
-            var avatar = AssetDatabase.LoadAllAssetsAtPath(TempFbx).OfType<Avatar>().FirstOrDefault();
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(tempFbx).OfType<Avatar>().FirstOrDefault();
             if (avatar == null || !avatar.isValid || !avatar.isHuman) { log.AppendLine("ERRO: o esqueleto da Clear não virou avatar humanoide válido."); return null; }
             foreach (var hb in avatar.humanDescription.human.OrderBy(h => h.humanName))
                 log.AppendLine($"  osso {hb.humanName,-22} ← {hb.boneName}");
 
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(TempFbx);
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(tempFbx);
             var inst = Object.Instantiate(model);
             inst.hideFlags = HideFlags.HideAndDontSave;
             GameObject srcInst = null;
@@ -258,7 +267,7 @@ namespace TheDelivery.EditorTools
                 log.AppendLine($"quadros: {frames}  correção dos pés: {minDy * 100f:0.0}..{maxDy * 100f:0.0} cm  deriva dos pés XZ: {(footXZMax - footXZMin).magnitude * 100f:0.0} cm");
 
                 // 3) clipe Generic
-                var clip = new AnimationClip { name = "ClearBreathingIdle", frameRate = Fps };
+                var clip = new AnimationClip { name = clipName, frameRate = Fps };
                 var bindings = new List<EditorCurveBinding>();
                 var outCurves = new List<AnimationCurve>();
                 int keys = 0, animatedBones = 0;
@@ -300,7 +309,7 @@ namespace TheDelivery.EditorTools
                 clip.EnsureQuaternionContinuity();
 
                 // mesmas rotas de ossos que os clipes do Clear.fbx?
-                var refClip = AssetDatabase.LoadAllAssetsAtPath(ClearFbx).OfType<AnimationClip>().FirstOrDefault(c => c.name == "Idle");
+                var refClip = AssetDatabase.LoadAllAssetsAtPath(modelFbx).OfType<AnimationClip>().FirstOrDefault(c => c.name == "Idle") ?? AssetDatabase.LoadAllAssetsAtPath(modelFbx).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
                 if (refClip != null)
                 {
                     var refPaths = new HashSet<string>(AnimationUtility.GetCurveBindings(refClip).Select(x => x.path));
@@ -309,12 +318,12 @@ namespace TheDelivery.EditorTools
                 }
                 log.AppendLine($"ossos que se mexem: {animatedBones}/{bones.Length}  chaves: {keys}");
 
-                var existing = AssetDatabase.LoadAssetAtPath<AnimationClip>(OutClip);
-                if (existing != null) { EditorUtility.CopySerialized(clip, existing); existing.name = "ClearBreathingIdle"; EditorUtility.SetDirty(existing); clip = existing; }
-                else AssetDatabase.CreateAsset(clip, OutClip);
+                var existing = AssetDatabase.LoadAssetAtPath<AnimationClip>(outClip);
+                if (existing != null) { EditorUtility.CopySerialized(clip, existing); existing.name = clipName; EditorUtility.SetDirty(existing); clip = existing; }
+                else AssetDatabase.CreateAsset(clip, outClip);
                 AssetDatabase.SaveAssets();
-                log.AppendLine("salvo: " + OutClip);
-                return AssetDatabase.LoadAssetAtPath<AnimationClip>(OutClip);
+                log.AppendLine("salvo: " + outClip);
+                return AssetDatabase.LoadAssetAtPath<AnimationClip>(outClip);
             }
             finally { Object.DestroyImmediate(inst); if (srcInst != null) Object.DestroyImmediate(srcInst); }
         }

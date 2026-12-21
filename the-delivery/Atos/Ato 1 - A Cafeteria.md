@@ -31,7 +31,7 @@ Com a cabeça explodindo, a Clear decide ir para casa descansar. É a última co
 | # | Beat | O que acontece |
 |---|---|---|
 | 1 | `Awakening` | Desperta no café (a câmera endireita). O primeiro pensamento é o que sobra do pesadelo |
-| 2 | `FreeRoam` | Anda livre até a Marina chegar |
+| 2 | `FreeRoam` | Anda livre; pega o celular da mesa (vitrine de item novo) e, no inventário (I), escolhe o Celular e **Usar** para ligar para a Marina (desde 21/12; ver [[Inventário e itens#Usar itens (2026-12-21)]]) |
 | 3 | `MarinaArrives` | A Marina caminha até a mesa (NavMesh) e senta |
 | 4 | `Conversation` | Conversa com as duas sentadas |
 | 5 | `MarinaLeaves` | A Marina vai embora e some |
@@ -82,3 +82,8 @@ A Clear sai da cafeteria e o `GameManager` carrega a Road: [[Interlúdio - A Cam
 - **Rodada 3 do enquadramento (2026-12-13):** entrada e saída do close com piscar (preto ~0,1 s); corte seco para o plano de reação (mais aberto, ~22° de lado) quando a Clear fala, e de volta ao close; aproximação lenta durante a fala dele (mais rápida em fala com "..."); ângulo por personagem (`shotAngle`: zelador −5°, vizinho −6°, Lenin −8° e sem olhar para a câmera). Diálogos que faltavam: Lenin no cais do Ato 5 ("Pode usar meu carro.", agora com legenda e close; prep `act5pierfacetalk`) e morador do Ato 6 (o zoom antigo foi trocado pelo close; legenda do Ato 6 desce para a barra). Vídeo: Dialogos_CorteAproximacaoAngulo (Drive 1m8rJRItx7vIzJca1hUo9zCJVgShTAWBI).
 - **Entregador na altura dos olhos (2026-12-13):** a regra de "cabeça baixa" (câmera desce para ver o rosto, feita para o estranho) também pegava o entregador e o filmava de baixo; agora o diálogo dele usa `allowTilt: false` (novo parâmetro de `ShowFaceToFace`). O morador do Ato 6 ainda usa a regra. Vídeo: Act3_Entregador_AlturaDosOlhos (Drive 1YDfUacQpViXfldzd65XBoRx6pdDuJd8A).
 - **Morador na altura dos olhos (2026-12-14):** mesma correção do entregador (`Focus(morRoot, false, false)` no Act6Director). Vídeo: Act6_Morador_AlturaDosOlhos (Drive 1fUdQY-WZhh5rMPxw-3weQ4QT1Y56d1RY).
+
+### Conversa livre com NPCs (2026-12-20)
+- [F] Conversar com a atendente, o senhor do café e o estudante do fliperama, fora do roteiro (ver [[Conversa livre com NPCs]]). Na conversa eles param a atividade e ficam no Breathing Idle da Clear (assado no esqueleto de cada um), de frente para ela.
+- O brilho do fliperama saiu de dentro da cabeça do estudante (30 cm para dentro da máquina, intensidade 6,7 → 2,2); o rosto dele não estoura mais.
+- Prep `npctalkcafe`. Vídeo: NPC_ConversaLivre (Drive 1jrcKl6Rz0WcNh6um8cnicSOrnwB-xZqW).

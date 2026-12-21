@@ -1,5 +1,12 @@
 fileFormatVersion: 2
 guid: 40910db503bd7464cbc5ab2ba8d52363
+AssetOrigin:
+  serializedVersion: 1
+  productId: 31644
+  packageName: Street Lights Pack
+  packageVersion: V1.0
+  assetPath: Assets/StreetLightsPack/Models/StreetLights1/Textures/mat2.jpg
+  uploadId: 53085
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -22,7 +29,7 @@ TextureImporter:
     normalMapFilter: 0
     flipGreenChannel: 0
   isReadable: 0
-  streamingMipmaps: 0
+  streamingMipmaps: 1
   streamingMipmapsPriority: 0
   vTOnly: 0
   ignoreMipmapLimit: 0
@@ -115,10 +122,3 @@ TextureImporter:
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 31644
-  packageName: Street Lights Pack
-  packageVersion: V1.0
-  assetPath: Assets/StreetLightsPack/Models/StreetLights1/Textures/mat2.jpg
-  uploadId: 53085

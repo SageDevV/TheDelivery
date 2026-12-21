@@ -73,6 +73,7 @@ O número do enum **não** é a ordem da história: ele é fixo por causa da ser
 - [[Máquina de beats]] — como cada ato é conduzido
 - [[Pensamentos (voz interna)]] — a voz da Clear em texto
 - [[Diálogos (legendas)]] — falas dos outros personagens
+- [[Conversa livre com NPCs]] — [F] Conversar com figurantes fora do roteiro (Atos 1, Interlúdio, 6)
 - [[Inventário e itens]]
 - [[Geradores e portão]] — o objetivo do Ato 5: 5 geradores, em qualquer ordem
 
@@ -85,6 +86,7 @@ O número do enum **não** é a ordem da história: ele é fixo por causa da ser
 - [[Música e ambiente sonoro]]
 - [[Chuva]]
 - [[Tratamento visual (VHS e visão turva)]]
+- [[Realismo dos NPCs]]
 
 ## Matriz ato × mecânica
 ● = central no ato · ○ = presente, mas secundário

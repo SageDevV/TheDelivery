@@ -65,5 +65,11 @@ namespace TheDelivery.Interaction
         {
             armed = false;
         }
+
+        /// <summary>Troca o verbo do prompt (ex.: o celular da Cafeteria: "Pegar o celular" — a ligação é pelo inventário).</summary>
+        public void SetPrompt(string prompt)
+        {
+            if (!string.IsNullOrEmpty(prompt)) interactionPrompt = prompt;
+        }
     }
 }

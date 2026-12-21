@@ -17,6 +17,13 @@ namespace TheDelivery.Narrative
         /// <summary>True enquanto um diálogo está rodando.</summary>
         public bool IsShowing => runner != null;
 
+        /// <summary>Nome de quem fala na legenda AGORA (null fora de diálogo). A conversa livre usa para trocar o NPC
+        /// entre o clipe de fala e o de escuta.</summary>
+        public string CurrentSpeaker { get; private set; }
+
+        /// <summary>A fala é da Clear ("Clear", "Você", "Você (Clear)").</summary>
+        public static bool IsClearSpeaker(string speaker) => IsClear(speaker);
+
         [Header("UI")]
         [Tooltip("CanvasGroup da legenda (fundo + texto). Alpha controla visibilidade.")]
         [SerializeField] private CanvasGroup subtitleGroup;
@@ -101,9 +108,12 @@ namespace TheDelivery.Narrative
 
         // Barras de cinema: com o close dentro, a legenda desce para o centro da barra de baixo
         // (nunca cobre o rosto) e volta à posição original quando o close sai.
+        // 2026-12-20: o centro da barra vira ÂNCORA (fração da altura da tela), não uma posição em unidades calculada pela
+        // Screen.height — no jogo dá o mesmo; na gravação 1080p (Canvas redimensionado) a 2ª linha caía para fora do quadro.
         private RectTransform subtitleRect;
         private Canvas subtitleCanvas;
         private float subtitleRestY;
+        private Vector2 subtitleRestMin, subtitleRestMax;
         private bool subtitleRestKnown;
 
         private void LateUpdate()
@@ -115,13 +125,26 @@ namespace TheDelivery.Narrative
                 subtitleCanvas = subtitleGroup.GetComponentInParent<Canvas>();
                 if (subtitleRect == null) return;
                 subtitleRestY = subtitleRect.anchoredPosition.y;
+                subtitleRestMin = subtitleRect.anchorMin;
+                subtitleRestMax = subtitleRect.anchorMax;
                 subtitleRestKnown = true;
             }
             float w = faceCam != null ? faceCam.Weight : 0f;
-            float scale = subtitleCanvas != null && subtitleCanvas.scaleFactor > 0f ? subtitleCanvas.scaleFactor : 1f;
-            float barY = faceCam != null ? Screen.height * faceCam.LetterboxFraction * 0.5f / scale : subtitleRestY;
             var p = subtitleRect.anchoredPosition;
-            p.y = Mathf.Lerp(subtitleRestY, barY, w);
+            if (Mathf.Approximately(subtitleRestMin.y, subtitleRestMax.y) && faceCam != null)
+            {
+                float barA = faceCam.LetterboxFraction * 0.5f;
+                var mn = subtitleRect.anchorMin; var mx = subtitleRect.anchorMax;
+                mn.y = mx.y = Mathf.Lerp(subtitleRestMin.y, barA, w);
+                subtitleRect.anchorMin = mn; subtitleRect.anchorMax = mx;
+                p.y = Mathf.Lerp(subtitleRestY, 0f, w);
+            }
+            else
+            {
+                float scale = subtitleCanvas != null && subtitleCanvas.scaleFactor > 0f ? subtitleCanvas.scaleFactor : 1f;
+                float barY = faceCam != null ? Screen.height * faceCam.LetterboxFraction * 0.5f / scale : subtitleRestY;
+                p.y = Mathf.Lerp(subtitleRestY, barY, w);
+            }
             subtitleRect.anchoredPosition = p;
         }
 
@@ -219,6 +242,7 @@ namespace TheDelivery.Narrative
         public void CutOff()
         {
             if (runner != null) { StopCoroutine(runner); runner = null; }
+            CurrentSpeaker = null;
             ReleaseFace();
             if (subtitleGroup != null) StartCoroutine(Fade(subtitleGroup, 0f, 0.12f));
         }
@@ -241,6 +265,7 @@ namespace TheDelivery.Narrative
 
             foreach (var line in lines)
             {
+                CurrentSpeaker = line.speaker;
                 // Monta "Nome: fala" (ou só a fala se sem nome).
                 string display = string.IsNullOrEmpty(line.speaker)
                     ? line.text
@@ -285,6 +310,7 @@ namespace TheDelivery.Narrative
                 if (lineGap > 0f)
                     yield return new WaitForSeconds(lineGap);
             }
+            CurrentSpeaker = null;
 
             if (subtitleText != null) subtitleText.maxVisibleCharacters = 99999;
             if (presential && faceCam != null)

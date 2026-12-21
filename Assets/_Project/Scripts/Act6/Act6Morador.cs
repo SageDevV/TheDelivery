@@ -37,6 +37,7 @@ namespace TheDelivery.Act6
         private bool hasSweepClip, hasWalkClip, humanoid, carryOneHand;
         private SkinnedMeshRenderer smr; private int fistIdx = -1;
         private Vector3 sweepHome;
+        private Quaternion sweepHomeRot = Quaternion.identity;   // (2026-12-21) giro de origem: depois de conversar ele volta de frente como estava
         private Coroutine job;
         private bool hasFaceIdle;
         /// <summary>Parado diante da Clear: o mesmo idle do vizinho do Ato 4 (Breathing Idle), em vez do idle da Meshy.</summary>
@@ -52,7 +53,7 @@ namespace TheDelivery.Act6
             an = GetComponent<Animator>();
             humanoid = an.avatar != null && an.avatar.isHuman;
             hasSweepClip = HasClip("Sweep"); hasWalkClip = HasClip("Walk"); hasFaceIdle = an.runtimeAnimatorController != null && an.HasState(0, Animator.StringToHash("FaceIdle"));
-            groundY = transform.position.y; sweepHome = transform.position;
+            groundY = transform.position.y; sweepHome = transform.position; sweepHomeRot = transform.rotation;
             if (humanoid)
             {
                 lHand = an.GetBoneTransform(HumanBodyBones.LeftHand); rHand = an.GetBoneTransform(HumanBodyBones.RightHand);
@@ -136,6 +137,7 @@ namespace TheDelivery.Act6
             fistTarget = 100f; carryOneHand = true;
             yield return Blend(0f, 1f, 0.6f, true);
             yield return WalkTo(sweepHome);
+            if (!SettleBypass) yield return SettleHome(0.55f);   // (2026-12-21, pedido) termina exatamente no ponto e no giro de origem
             carryOneHand = false;
             Play(hasSweepClip ? "Sweep" : "Idle", 0.5f);
             mode = Mode.Sweep;
@@ -157,6 +159,27 @@ namespace TheDelivery.Act6
             }
             if (idleAtEnd) Play("Idle", 0.3f);
         }
+
+        /// <summary>Os últimos centímetros da caminhada e o giro de volta para a frente de origem, juntos.</summary>
+        private IEnumerator SettleHome(float seconds)
+        {
+            Vector3 a = transform.position, b = new Vector3(sweepHome.x, transform.position.y, sweepHome.z);
+            Quaternion ra = transform.rotation;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+                transform.position = Vector3.Lerp(a, b, k);
+                transform.rotation = Quaternion.Slerp(ra, sweepHomeRot, k);
+                yield return null;
+            }
+            transform.position = b; transform.rotation = sweepHomeRot;
+        }
+
+        /// <summary>Para os testes: o ponto e o giro de origem (onde ele varre).</summary>
+        public Vector3 HomePosition => sweepHome;
+        public Quaternion HomeRotation => sweepHomeRot;
+        /// <summary>Testes: grava o "antes" (Temp/NpcReturnHomeOff.flag).</summary>
+        public static bool SettleBypass;
 
         private IEnumerator TurnTo(Vector3 fwd, float seconds)
         {

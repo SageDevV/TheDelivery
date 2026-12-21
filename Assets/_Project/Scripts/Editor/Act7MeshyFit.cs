@@ -133,6 +133,7 @@ namespace TheDelivery.EditorTools
                 var mesh = new Mesh { name = name, indexFormat = verts.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
                 mesh.vertices = outV; mesh.normals = outN; mesh.uv = uvs.ToArray(); mesh.triangles = tris.ToArray();
                 mesh.RecalculateTangents(); mesh.RecalculateBounds();
+                mesh.RecalculateUVDistributionMetrics();   // 2026-12-19: sem isto o mipmap streaming escolhe o mip errado (Act7RenderBudget)
                 string fitPath = $"{dir}/{name}_Fit.asset";
                 var old = AssetDatabase.LoadAssetAtPath<Mesh>(fitPath);
                 if (old != null) { EditorUtility.CopySerialized(mesh, old); EditorUtility.SetDirty(old); }
@@ -154,7 +155,15 @@ namespace TheDelivery.EditorTools
                 {
                     Tex(emPath, srgb: true, normal: false);
                     mat.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(emPath));
-                    mat.SetColor("_EmissionColor", new Color(1.0f, 0.68f, 0.32f) * 0.9f);
+                    // 2026-12-19: emissioncolor.txt ("r g b", HDR) — máscara já colorida (lentes azul/vermelha da viatura)
+                    Color emc = new Color(1.0f, 0.68f, 0.32f) * 0.9f;
+                    string ecFile = $"{dir}/emissioncolor.txt";
+                    if (File.Exists(ecFile))
+                    {
+                        var c = File.ReadAllText(ecFile).Trim().Split(' ').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                        emc = new Color(c[0], c[1], c[2]);
+                    }
+                    mat.SetColor("_EmissionColor", emc);
                     mat.EnableKeyword("_EMISSION");
                     mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
                 }
@@ -199,7 +208,10 @@ namespace TheDelivery.EditorTools
             var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             if (ti.textureType != type) { ti.textureType = type; dirty = true; }
             if (ti.sRGBTexture != srgb) { ti.sRGBTexture = srgb; dirty = true; }
-            if (ti.maxTextureSize != 2048) { ti.maxTextureSize = 2048; dirty = true; }
+            // 2026-12-19: só limita (nunca sobe). Metal/brilho até 1024 — ver Act7RenderBudget (memória da placa no Ato 7)
+            int cap = (!srgb && !normal) ? 1024 : 2048;
+            if (ti.maxTextureSize > cap) { ti.maxTextureSize = cap; dirty = true; }
+            if (ti.mipmapEnabled && !ti.streamingMipmaps) { ti.streamingMipmaps = true; dirty = true; }
             if (dirty) ti.SaveAndReimport();
         }
     }

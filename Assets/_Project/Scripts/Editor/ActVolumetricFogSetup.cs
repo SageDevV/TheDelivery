@@ -71,10 +71,11 @@ namespace TheDelivery.EditorTools
                 dark = new Color(0.035f, 0.04f, 0.05f), lit = new Color(0.22f, 0.22f, 0.22f), lightColor = 0.5f,
                 followRealTerrain = true, cell = 2.4f, oldFog = new[] { "Neblina" } },
             new Act { id = "7", scene = "Assets/Scenes/Finale.unity", label = "Ato 7 (cidade)",
-                distance = 70f, density = 0.16f, attenuation = 24f, mainLight = true, mainScatter = 0.5f, mainAniso = 0.4f,
-                pointScatter = 0.6f, spotScatter = 0.5f,
-                creepDensity = 0.19f, creepHeight = 1f, creepWind = 0.6f, creepDistance = 40f, sunStrength = 0.6f,
-                dark = new Color(0.06f, 0.07f, 0.09f), lit = new Color(0.40f, 0.40f, 0.42f), lightColor = 0.55f,
+                // 2026-12-20 ("muita luz mesmo sendo noite"): luar na névoa 0,5→0,38, luzes 0,6/0,5→0,45/0,4, rasteira mais escura
+                distance = 70f, density = 0.16f, attenuation = 24f, mainLight = true, mainScatter = 0.38f, mainAniso = 0.4f,
+                pointScatter = 0.45f, spotScatter = 0.4f,
+                creepDensity = 0.19f, creepHeight = 1f, creepWind = 0.6f, creepDistance = 40f, sunStrength = 0.42f,
+                dark = new Color(0.04f, 0.046f, 0.06f), lit = new Color(0.28f, 0.28f, 0.30f), lightColor = 0.55f,
                 cell = 0.7f, oldFog = new[] { "NeblinaUrbana" }, maskLocalVolumes = true },
         };
 

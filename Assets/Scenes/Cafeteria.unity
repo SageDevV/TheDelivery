@@ -326,6 +326,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.FX.TVScreen
   videoPlayer: {fileID: 0}
+  frames: []
+  framesPerSecond: 12
+  frameAudio: {fileID: 0}
+  frameAudioSource: {fileID: 0}
+  frameTarget: {fileID: 0}
   screenRenderer: {fileID: 0}
   emissionColor: {r: 0.6, g: 0.7, b: 1, a: 1}
   emissionIntensity: 1.5
@@ -6189,6 +6194,30 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 0}
+--- !u!114 &139659625
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 139659621}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52dcfe7fb3017b74787ce01502d185dc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Interaction.NPCInteractable
+  bank: {fileID: 11400000, guid: 164772dd36f406a4d974d7eead32ac15, type: 2}
+  prompt: Conversar
+  mediumShot: 0
+  allowTilt: 1
+  shotAngle: 0
+  turnToClear: 1
+  idleState: TalkIdle
+  voice: 0
+  hmPitch: 1
+  hmVolume: 0.9
+  colliderRadius: 0.45
+  hostile: 0
 --- !u!4 &164768729 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3878206218555173632, guid: fb7f0b0b882b5f9458c7a4dbef85d606, type: 3}
@@ -9727,6 +9756,43 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 0}
+--- !u!114 &440131240
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 440131236}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52dcfe7fb3017b74787ce01502d185dc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Interaction.NPCInteractable
+  bank: {fileID: 11400000, guid: 5bc957314dfa74a42814c4a4fb235dba, type: 2}
+  prompt: Conversar
+  mediumShot: 0
+  allowTilt: 1
+  shotAngle: 0
+  turnToClear: 1
+  idleState: TalkIdle
+  voice: 0
+  hmPitch: 1
+  hmVolume: 0.9
+  colliderRadius: 0.45
+  hostile: 0
+--- !u!114 &440131241
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 440131236}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 941cea2ae230a7349bb3a8c259aa5b12, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.FX.NpcFaceLightCap
+  cap: 0.7
 --- !u!1001 &443311435
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -10799,7 +10865,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: cab26d8d091168944b89281bf78b2cb3, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 635166b2e4f61764db3f40d443e7a1fb, type: 2}
+      objectReference: {fileID: 9100000, guid: 83237c4824b9b8f4c9b85c1c2774f8bf, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -10807,6 +10873,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: cab26d8d091168944b89281bf78b2cb3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 440131239}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: cab26d8d091168944b89281bf78b2cb3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 440131240}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: cab26d8d091168944b89281bf78b2cb3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 440131241}
   m_SourcePrefab: {fileID: 100100000, guid: cab26d8d091168944b89281bf78b2cb3, type: 3}
 --- !u!1 &542362034
 GameObject:
@@ -11743,12 +11815,39 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 65618d6e465d7374c801254566f46a62, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: b2d128ee9adf11f4ebce185171b3e231, type: 2}
+      objectReference: {fileID: 9100000, guid: c9a79c4026b3fca49bc901bc5170d241, type: 2}
+    - target: {fileID: 6502182839619065283, guid: 65618d6e465d7374c801254566f46a62, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.12479499
+      objectReference: {fileID: 0}
+    - target: {fileID: 6502182839619065283, guid: 65618d6e465d7374c801254566f46a62, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.12230187
+      objectReference: {fileID: 0}
+    - target: {fileID: 6515712193588681746, guid: 65618d6e465d7374c801254566f46a62, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.015958557
+      objectReference: {fileID: 0}
+    - target: {fileID: 6515712193588681746, guid: 65618d6e465d7374c801254566f46a62, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.0029321546
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 65618d6e465d7374c801254566f46a62, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 837043845}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 65618d6e465d7374c801254566f46a62, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 837043846}
   m_SourcePrefab: {fileID: 100100000, guid: 65618d6e465d7374c801254566f46a62, type: 3}
+--- !u!1 &628333090 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 65618d6e465d7374c801254566f46a62, type: 3}
+  m_PrefabInstance: {fileID: 628333089}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &635802924
 GameObject:
   m_ObjectHideFlags: 0
@@ -11853,7 +11952,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 9abbb65035ff82947847a6fca66fe9b4, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 93ea9dd4b4942e5409ab7514b7675628, type: 2}
+      objectReference: {fileID: 9100000, guid: e6c1036d10c130a40b4010a91de69f64, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -11867,6 +11966,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9abbb65035ff82947847a6fca66fe9b4, type: 3}
       insertIndex: -1
       addedObject: {fileID: 139659624}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 9abbb65035ff82947847a6fca66fe9b4, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 139659625}
   m_SourcePrefab: {fileID: 100100000, guid: 9abbb65035ff82947847a6fca66fe9b4, type: 3}
 --- !u!1 &663129575
 GameObject:
@@ -12752,7 +12854,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 973196817222392567, guid: 11741e0c08606534ab0f96073642910d, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.075
+      value: -0.07500172
       objectReference: {fileID: 0}
     - target: {fileID: 973196817222392567, guid: 11741e0c08606534ab0f96073642910d, type: 3}
       propertyPath: m_LocalPosition.y
@@ -12760,7 +12862,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 973196817222392567, guid: 11741e0c08606534ab0f96073642910d, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.755
+      value: 0.27876073
       objectReference: {fileID: 0}
     - target: {fileID: 973196817222392567, guid: 11741e0c08606534ab0f96073642910d, type: 3}
       propertyPath: m_LocalRotation.w
@@ -13659,6 +13761,43 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 65618d6e465d7374c801254566f46a62, type: 3}
   m_PrefabInstance: {fileID: 628333089}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &837043845
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 628333090}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52dcfe7fb3017b74787ce01502d185dc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Interaction.NPCInteractable
+  bank: {fileID: 11400000, guid: 996afae106218a541a68763fac5a1fe8, type: 2}
+  prompt: Conversar
+  mediumShot: 0
+  allowTilt: 1
+  shotAngle: 0
+  turnToClear: 1
+  idleState: TalkIdle
+  voice: 1
+  hmPitch: 1
+  hmVolume: 0.9
+  colliderRadius: 0.4
+  hostile: 0
+--- !u!114 &837043846
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 628333090}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 941cea2ae230a7349bb3a8c259aa5b12, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.FX.NpcFaceLightCap
+  cap: 1.2
 --- !u!1 &845637470
 GameObject:
   m_ObjectHideFlags: 0
@@ -21375,12 +21514,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.FX.TVScreen
   videoPlayer: {fileID: 0}
+  frames: []
+  framesPerSecond: 12
+  frameAudio: {fileID: 0}
+  frameAudioSource: {fileID: 0}
+  frameTarget: {fileID: 0}
   screenRenderer: {fileID: 0}
   emissionColor: {r: 0.6, g: 0.7, b: 1, a: 1}
   emissionIntensity: 1.5
   offScreenColor: {r: 0, g: 0, b: 0, a: 1}
   tvLight: {fileID: 717904388}
-  tvLightIntensity: 6.7
+  tvLightIntensity: 2.2
   flickerGlow: 1
   flickerAmount: 0.15
   flickerSpeed: 12

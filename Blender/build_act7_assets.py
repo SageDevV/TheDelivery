@@ -715,15 +715,74 @@ if GROUP == "closeprops":
     objs = build_closeprops()
 elif GROUP == "largeprops":
     objs = build_largeprops()
-elif GROUP in ("arch", "precinct"):
+elif GROUP in ("arch", "precinct", "precinct_tiled"):
     # 2026-12-08: a delegacia ganhou atlas próprio (28 m de fachada dividindo 2048 px com 3 sobrados virava borrão)
     objs = build_arch()
-    keep = [o for o in objs if (o.name == "Act7_PrecinctFacade") == (GROUP == "precinct")]
+    keep = [o for o in objs if (o.name == "Act7_PrecinctFacade") == (GROUP != "arch")]
     for o in [o for o in objs if o not in keep]:
         bpy.data.objects.remove(o, do_unlink=True)
     objs = keep
 else:
     raise ValueError("Grupo invalido: " + GROUP)
+
+
+def tiled_export(objs, out_fbx):
+    """2026-12-19: delegacia SEM atlas. O prédio inteiro num 2048 dava 13 px/m (cada pixel ~8 cm: reboco borrado,
+    caixilhos sumindo). Aqui cada face ganha UV em METROS (projeção de caixa pelo eixo dominante da normal; nas paredes
+    v = altura, para escorridos ficarem em pé) e o prédio sai separado por material (Act7_PrecinctFacade__<chave>);
+    o Unity aplica fotos repetidas de alta resolução por material (Act7PrecinctTiled.cs)."""
+    key_of = {m.name: k for k, m in M.items()}
+    o = objs[0]
+    me = o.data
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    me.uv_layers.new(name="UVMap")
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uvl = bm.loops.layers.uv.active
+    for f in bm.faces:
+        n = f.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        for l in f.loops:
+            c = l.vert.co
+            if ax == 2:
+                u, v = c.x, (c.y if n.z > 0 else -c.y)
+            elif ax == 0:
+                u, v = (-c.y if n.x > 0 else c.y), c.z
+            else:
+                u, v = (c.x if n.y < 0 else -c.x), c.z
+            l[uvl].uv = (u, v)
+    bm.to_mesh(me)
+    bm.free()
+    bpy.ops.object.select_all(action='DESELECT')
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.separate(type='MATERIAL')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    parts = [p for p in bpy.context.scene.objects if p.type == 'MESH']
+    names = []
+    for p in parts:
+        used = {poly.material_index for poly in p.data.polygons}
+        mat = p.material_slots[min(used)].material if used else None
+        key = key_of.get(mat.name, mat.name) if mat else "none"
+        nm = f"Act7_PrecinctFacade__{key}"
+        p.name = nm
+        p.data.name = nm
+        bpy.ops.object.select_all(action='DESELECT')
+        p.select_set(True)
+        bpy.context.view_layer.objects.active = p
+        bpy.ops.object.material_slot_remove_unused()
+        names.append(f"{nm} ({len(p.data.polygons)} faces)")
+    os.makedirs(os.path.dirname(os.path.abspath(out_fbx)), exist_ok=True)
+    K.export_fbx(out_fbx)
+    print("ACT7 PRECINCT TILED OK:", ", ".join(sorted(names)))
+
+
+if GROUP == "precinct_tiled":
+    tiled_export(objs, OUT_FBX)
+    sys.exit(0)
 
 K.unwrap(objs, margin=0.004)
 K.bake_all(objs, TEX_DIR, size=2048)

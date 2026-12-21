@@ -244,17 +244,22 @@ namespace TheDelivery.Narrative
         // --- Avanço de beats ----------------------------------------------
 
         /// <summary>A coroutine de cada beat (ver <see cref="BeatDirector{TBeat}"/>).</summary>
-        protected override IEnumerator CreateBeatRoutine(Act1Beat beat) => beat switch
+        protected override IEnumerator CreateBeatRoutine(Act1Beat beat)
         {
-            Act1Beat.Awakening     => BeatAwakening(),
-            Act1Beat.FreeRoam      => BeatFreeRoam(),
-            Act1Beat.MarinaArrives => BeatMarinaArrives(),
-            Act1Beat.Conversation  => BeatConversation(),
-            Act1Beat.MarinaLeaves  => BeatMarinaLeaves(),
-            Act1Beat.ClearLeaves   => BeatClearLeaves(),
-            Act1Beat.WaitForMarina => BeatWaitForMarina(),
-            _ => null,
-        };
+            // (2026-12-21) depois da ligação o celular já está na bolsa (retomada pelo save ou salto de beat)
+            if (beat != Act1Beat.Awakening && beat != Act1Beat.FreeRoam && marinaCallPhone != null) GrantPhoneAfterCall();
+            return beat switch
+            {
+                Act1Beat.Awakening     => BeatAwakening(),
+                Act1Beat.FreeRoam      => BeatFreeRoam(),
+                Act1Beat.MarinaArrives => BeatMarinaArrives(),
+                Act1Beat.Conversation  => BeatConversation(),
+                Act1Beat.MarinaLeaves  => BeatMarinaLeaves(),
+                Act1Beat.ClearLeaves   => BeatClearLeaves(),
+                Act1Beat.WaitForMarina => BeatWaitForMarina(),
+                _ => null,
+            };
+        }
 
         // --- BEAT 1: Awakening --------------------------------------------
 
@@ -531,13 +536,19 @@ namespace TheDelivery.Narrative
                 yield break;
             }
 
-            // OBJETIVO: ligar para a Marina e chamá-la ao café. O celular dela fica na mesa (F: "Ligar para a Marina").
-            ShowMarinaPhone(true);
-            bool called = false;
-            marinaCallPhone.Arm(() => called = true);
+            // OBJETIVO: ligar para a Marina e chamá-la ao café.
+            // (2026-12-21, pedido) 1) F no celular da mesa: "Pegar o celular" → vitrine de item novo, ele vai para o
+            // inventário; 2) no inventário (I), escolher o Celular e USAR → a ligação. Usar aqui não equipa o celular na mão.
+            bool picked = TheDelivery.Items.JourneyItems.Found(PhoneItemId);   // retomada no meio do beat: já está na bolsa
+            ShowMarinaPhone(!picked);
+            if (!picked)
+            {
+                marinaCallPhone.SetPrompt("Pegar o celular");
+                marinaCallPhone.Arm(() => picked = true);
+            }
             yield return ShowThoughtAndWait(callMarinaThought);
             float idle = 0f;
-            while (!called)
+            while (!picked)
             {
                 idle += Time.deltaTime;
                 if (callReminderInterval > 0f && idle >= callReminderInterval && callMarinaThought != null &&
@@ -548,9 +559,54 @@ namespace TheDelivery.Narrative
                 }
                 yield return null;
             }
+
+            if (!TheDelivery.Items.JourneyItems.Found(PhoneItemId))
+            {
+                // a vitrine de item novo: "Novo item — Celular", carimbo NA BOLSA
+                bool shown = false;
+                // o modelo do item (o celular da mesa é estático: o Unity junta as malhas e a cópia sairia vazia)
+                var look = Resources.Load<GameObject>("ItemShowcase/" + PhoneItemId);
+                TheDelivery.Items.JourneyItems.Pick(PhoneItemId, look != null ? look : marinaCallPhone.gameObject, "Celular", () => shown = true);
+                ShowMarinaPhone(false);
+                while (!shown) yield return null;
+            }
+            ShowMarinaPhone(false);
+
+            bool called = false;
+            TheDelivery.Items.JourneyItems.SetUse(PhoneItemId, () => called = true);
+            ShowPhoneHint();
+            idle = 0f;
+            while (!called)
+            {
+                idle += Time.deltaTime;
+                if (callReminderInterval > 0f && idle >= callReminderInterval && !InventoryMenu.IsOpen && !ItemShowcase.IsShowing &&
+                    (ThoughtSystem.Instance == null || !ThoughtSystem.Instance.IsShowing))
+                {
+                    idle = 0f;
+                    if (callMarinaThought != null) ShowThought(callMarinaThought);
+                    ShowPhoneHint();
+                }
+                yield return null;
+            }
+            TheDelivery.Items.JourneyItems.SetUse(PhoneItemId, null);
             yield return MarinaPhoneCall();
+            TheDelivery.Items.JourneyItems.MarkUsed(PhoneItemId);
             AdvanceToBeat(Act1Beat.WaitForMarina);
         }
+
+        /// <summary>Id do celular do Ato 1 no inventário da jornada.</summary>
+        public const string PhoneItemId = "phone_cafe";
+
+        private static void ShowPhoneHint() => InventoryMenu.Hint("[I] Inventário   ·   Celular   ·   [F] Usar", 8f);
+
+        /// <summary>Beats depois da ligação (retomada, salto de beat): o celular já está na bolsa, usado.</summary>
+        private static void GrantPhoneAfterCall()
+        {
+            TheDelivery.Items.JourneyItems.Grant(PhoneItemId);
+            TheDelivery.Items.JourneyItems.MarkUsed(PhoneItemId);
+        }
+
+        private void OnDestroy() => TheDelivery.Items.JourneyItems.SetUse(PhoneItemId, null);
 
         /// <summary>
         /// A LIGAÇÃO: trava a Clear, o celular sai da mesa (vai para a mão), a tela de chamada aparece com o tom de
@@ -559,6 +615,8 @@ namespace TheDelivery.Narrative
         /// </summary>
         private IEnumerator MarinaPhoneCall()
         {
+            // (2026-12-21) a ligação agora vem do inventário e pode ser feita sentada: devolve o que estava antes
+            bool couldMove = playerController.CanMove, lookWas = playerController.CanLookOverride;
             playerController.CanMove = false;
             playerController.CanLookOverride = false;
             if (playerInteraction != null) playerInteraction.InteractionEnabled = false;
@@ -581,7 +639,8 @@ namespace TheDelivery.Narrative
                 callCutscene.gameObject.SetActive(false);
             }
 
-            playerController.CanMove = true;
+            playerController.CanMove = couldMove;
+            playerController.CanLookOverride = lookWas;
             if (playerInteraction != null) playerInteraction.InteractionEnabled = true;
             Debug.Log("[Act1Director] Ligação feita: a Marina está a caminho (próximo objetivo: esperar na mesa).", this);
         }

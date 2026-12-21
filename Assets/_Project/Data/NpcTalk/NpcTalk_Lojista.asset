@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 370678be6a268c744ab4a85f8d78a51a, type: 3}
+  m_Name: NpcTalk_Lojista
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.NpcTalkBank
+  exchanges:
+  - lines:
+    - speaker: Lojista
+      text: "J\xE1 vou fechar, querida. Hoje n\xE3o abro depois das sete."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Voc\xEA"
+      text: "T\xE3o cedo?"
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Lojista
+      text: "Do jeito que as coisas andam? Cedo \xE9 o que d\xE1."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: Lojista
+      text: Colaram cartaz de desaparecida no meu poste de novo.
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Lojista
+      text: "Mais uma mo\xE7a. E pol\xEDcia que \xE9 bom, nada."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: Lojista
+      text: Cuidado com quem puxa conversa no caminho.
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Lojista
+      text: "Tem gente que s\xF3 quer saber onde voc\xEA mora."
+      extraHold: 0
+      sfx: {fileID: 0}
+  cooldown: 4
+  noRepeat: 2

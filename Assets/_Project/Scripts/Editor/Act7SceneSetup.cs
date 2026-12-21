@@ -277,10 +277,17 @@ namespace TheDelivery.EditorTools
                 Act7FloatAudit.Fix(log);
                 Act7FloatAudit.ResolveOverlaps(log, "final");
 
+                // ---- 15. Noite mais escura (2026-12-20): luzes do cenário × Act7NightDarken.WorldLightScale (idempotente)
+                Act7NightDarken.ApplyWorldLights(scene, log, false);
+
                 EditorSceneManager.MarkSceneDirty(scene);
                 EditorSceneManager.SaveScene(scene, ScenePath);
                 AssetDatabase.SaveAssets();
                 log.AppendLine("Cena salva com sucesso: " + ScenePath);
+                // 2026-12-18: a reconstrução apaga todas as raízes da cena, inclusive a névoa volumétrica (ActVolumetricFog,
+                // montada depois) — pede para remontá-la logo em seguida (ActVolumetricFogSetup lê o marcador no próximo tick)
+                File.WriteAllText("Temp/ActVolumetricFog.pending", "7");
+                log.AppendLine("Névoa volumétrica do Ato 7: remontagem pedida (Temp/ActVolumetricFog.pending)");
             }
             catch (System.Exception ex)
             {
@@ -308,7 +315,7 @@ namespace TheDelivery.EditorTools
             var moon = moonGo.AddComponent<Light>();
             moon.type = LightType.Directional;
             // 2026-12-08: luar mais presente e azulado — o laranja do fogo e o vermelho do Lenin ganham contraste
-            moon.intensity = 0.42f;
+            moon.intensity = Act7NightDarken.MoonIntensity;   // 2026-12-20: 0,42 → 0,22 ("muita luz mesmo sendo noite")
             moon.color = new Color(0.48f, 0.63f, 1.0f);
             moon.transform.rotation = Quaternion.Euler(28f, 206f, 0f);
             moon.shadows = LightShadows.Soft;
@@ -318,15 +325,15 @@ namespace TheDelivery.EditorTools
             Material skyMat = BuildAct7NightSkybox();
             RenderSettings.skybox = skyMat;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.040f, 0.056f, 0.092f);
+            RenderSettings.ambientLight = Act7NightDarken.Ambient;   // 2026-12-20: era (0,040; 0,056; 0,092)
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = 0.0095f;
-            RenderSettings.fogColor = new Color(0.028f, 0.038f, 0.058f);
+            RenderSettings.fogColor = Act7NightDarken.FogColor;   // 2026-12-20: era (0,028; 0,038; 0,058)
             RenderSettings.sun = moon;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture = null;
-            RenderSettings.reflectionIntensity = 0.14f;
+            RenderSettings.reflectionIntensity = Act7NightDarken.ReflectionIntensity;   // 2026-12-20: era 0,14
 
             // Volume global noturno cinematográfico com ACES Tonemapping, Bloom calibrado (clamp seguro para HDR) e FilmGrain sutil
             AssetDatabase.DeleteAsset(NightVolumePath);
@@ -412,7 +419,7 @@ namespace TheDelivery.EditorTools
             {
                 dst.CopyPropertiesFromMaterial(src);
             }
-            if (dst.HasProperty("_Exposure")) dst.SetFloat("_Exposure", 0.34f);
+            if (dst.HasProperty("_Exposure")) dst.SetFloat("_Exposure", Act7NightDarken.SkyExposure);   // 2026-12-20: era 0,34
             if (dst.HasProperty("_Tint")) dst.SetColor("_Tint", new Color(0.46f, 0.54f, 0.72f, 1f));
             if (dst.HasProperty("_Rotation")) dst.SetFloat("_Rotation", 145f);
             EditorUtility.SetDirty(dst);

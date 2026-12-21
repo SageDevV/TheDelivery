@@ -90,3 +90,7 @@ Ao chegar na entrada do prédio, o ato avança e a cena troca para a [[Ato 2 - A
 - `Scripts/Narrative/JourneyDirector.cs`
 - FX: `NightfallController`, `NightfallCurfew`, `NightfallSoundscape`, `StreetLightNetwork`, `StreetTrafficCar`, `CityWind`, `WindblownPaper`, `BurnBarrelFire`, `AlleyFightDialogue`
 - IA de figurantes: `AmbientWalker`, `BusRider`
+
+## Conversa livre com NPCs (2026-12-20)
+- As duplas da rua (Conversa_C e Conversa_D: estivador, lojista, estudante, moça) aceitam [F] Conversar (ver [[Conversa livre com NPCs]]). A dupla para de conversar entre si, quem fala com a Clear fica no Breathing Idle assado (estado TalkIdle numa cópia do controller) e depois os dois voltam ao papo.
+- Prep `npctalkroad`. Vídeo: NPC_ConversaLivre (Drive 1jrcKl6Rz0WcNh6um8cnicSOrnwB-xZqW).

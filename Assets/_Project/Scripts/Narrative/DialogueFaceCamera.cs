@@ -52,6 +52,29 @@ namespace TheDelivery.Narrative
         [SerializeField] private float letterbox = 0.11f;
         [Tooltip("Intensidade da luz de rosto.")]
         [SerializeField] private float faceLightIntensity = 1.4f;
+        // 2026-12-20: a luz de rosto só completa o que falta — rosto já bem iluminado pela cena (atendente sob a luz do balcão)
+        // recebe pouco ou nada dela, para não estourar.
+        private float faceFill = 1f;
+
+        [Tooltip("Antes do corte, testa (renderizando pequeno) se algo cobre o rosto — inclusive objeto sem colisor — e procura outro ângulo/distância/altura.")]
+        [SerializeField] private bool avoidOcclusion = true;
+        /// <summary>Gravação do "antes" (Temp/DialogueOcclusionOff.flag no Editor): só mede e registra, não desvia.</summary>
+        public static bool OcclusionBypass;
+        /// <summary>Último resultado da escolha do plano (os filmes de validação registram).</summary>
+        public static string LastShotReport { get; private set; } = "";
+
+        private Vector3 listenNormal;
+        private float baseLift;
+        // o segundo Aim (o do piscar) reaproveita a escolha do primeiro
+        private Transform aimedSpeaker;
+        private Vector3 aimedFrom, cachedNormal, cachedListen;
+        private float aimedAt = -10f, cachedDist, cachedLift, cachedSide, cachedListenDist, listenDistance = 1f;
+        // sonda de visibilidade
+        private Camera probe;
+        private RenderTexture probeRT;
+        private Texture2D probeTex;
+        private Material probeMat;
+        private const int PW = 160, PH = 90;
 
         private Camera cam;
         private Transform speaker;
@@ -123,6 +146,8 @@ namespace TheDelivery.Narrative
             medium = mediumShot;
             tiltAllowed = allowTilt;
             head = FindHead(npc, out neck);
+            Vector3 fp = head != null ? head.position + Vector3.up * 0.07f : npc.position + Vector3.up * 1.6f;
+            faceFill = Mathf.Clamp(1f - TheDelivery.FX.NpcFaceLightCap.FaceExposure(fp, npc) / 2f, 0.25f, 1f);
             gaze = head != null && lookAtCamera ? DialogueGaze.For(npc, head, neck) : null;
             angle = shotAngle;
             if (gaze != null) { gaze.Target = transform; gaze.Active = true; }
@@ -150,7 +175,7 @@ namespace TheDelivery.Narrative
         /// </summary>
         public void SetListening(bool clearIsSpeaking, bool heavy = false)
         {
-            if (clearIsSpeaking != listening) push = 0f;   // corte: o plano novo começa do enquadramento base
+            if (clearIsSpeaking != listening) { push = 0f; guardPull = 0f; }   // corte: o plano novo começa do enquadramento base
             listening = clearIsSpeaking;
             pushRate = heavy ? 0.045f : 0.012f;
         }
@@ -213,6 +238,7 @@ namespace TheDelivery.Narrative
                 transform.localRotation = restLocalRot;
                 if (cam != null) cam.fieldOfView = baseFov;
                 ApplyEffects(0f, 1f, 50f);
+                HidePlayer(false);
                 captured = false;
                 speaker = null;
                 return;
@@ -227,6 +253,7 @@ namespace TheDelivery.Narrative
 
             // A DIREÇÃO do plano é decidida uma vez, no início do close; depois só a posição da cabeça é
             // seguida, com suavização — quem gesticula não sacode nem vira a câmera.
+            HidePlayer(true);
             if (needsAim) Aim(natPos);
 
             Vector3 rawFace = FacePoint(aimUp) + aimFwd * 0.03f;
@@ -235,20 +262,39 @@ namespace TheDelivery.Narrative
 
             // Lente longa: distância fixa do plano, e o FOV que dá o quadro desejado nessa distância.
             float frame = (medium ? mediumFrame : closeFrame) * (listening ? 1f + listenWiden : 1f) * (1f - push);
-            float d = shotDistance;
+            float d = listening ? listenDistance : shotDistance;
             float fov = Mathf.Clamp(2f * Mathf.Atan(frame * 0.5f / d) * Mathf.Rad2Deg, 12f, 55f);
 
             float t = Time.time;
-            Vector3 shotNormal = listening
-                ? Quaternion.AngleAxis(-sideSign * listenOrbit, Vector3.up) * aimNormal : aimNormal;
+            Vector3 shotNormal = listening ? listenNormal : aimNormal;
             Vector3 shotPos = face + shotNormal * d
                               + Vector3.up * (Mathf.Sin(t * 0.9f) * 0.005f)
                               + Vector3.Cross(Vector3.up, aimFwd) * (Mathf.Sin(t * 0.6f + 1.3f) * 0.004f);
+
+            // Parede/batente entre o rosto e a câmera (o NPC se mexeu e a câmera, que segue o rosto, entrou na parede —
+            // vizinho do Ato 3 na porta): aproxima NA HORA até ficar na frente do obstáculo e volta devagar quando
+            // libera. A lente compensa (o rosto fica do mesmo tamanho). Só se nem a 45 cm der é que sobe (abaixo).
+            if (!OcclusionBypass)
+            {
+                Vector3 toCam = shotPos + Vector3.up * baseLift - face;
+                float len0 = toCam.magnitude;
+                if (len0 > 0.5f)
+                {
+                    Vector3 dirC = toCam / len0;
+                    float hitD = ObstacleDistance(face, dirC, len0);
+                    float want = Mathf.Clamp(len0 - (hitD - 0.1f), 0f, len0 - 0.45f);
+                    guardPull = want > guardPull ? want : Mathf.Lerp(guardPull, want, 1f - Mathf.Exp(-1.5f * Time.deltaTime));
+                    shotPos -= dirC * guardPull;
+                    d = Mathf.Max(0.45f, d - guardPull);
+                    fov = Mathf.Clamp(2f * Mathf.Atan(frame * 0.5f / d) * Mathf.Rad2Deg, 12f, 55f);
+                }
+            }
 
             // Algo entre a câmera e o rosto? Sobe o mínimo para ver por cima (suavizado).
             float needLift = 0.6f;
             for (int k = 0; k <= 6; k++)
                 if (!Blocked(face, shotPos + Vector3.up * (0.1f * k))) { needLift = 0.1f * k; break; }
+            needLift = Mathf.Max(needLift, baseLift);
             lift = Mathf.Lerp(lift, needLift, 1f - Mathf.Exp(-4f * Time.deltaTime));
             shotPos += Vector3.up * lift;
             // Sem inclinação (quem está atrás de balcão/mesa e se debruça): câmera um pouco acima do rosto,
@@ -267,6 +313,135 @@ namespace TheDelivery.Narrative
             transform.SetPositionAndRotation(Vector3.Lerp(natPos, shotPos, s), Quaternion.Slerp(natRot, shotRot, s));
             if (cam != null) cam.fieldOfView = Mathf.Lerp(baseFov, fov, s);
             ApplyEffects(s, Vector3.Distance(transform.position, face), cam != null ? cam.fieldOfView : fov);
+            Watch();
+        }
+
+        // ------------------------------------------------------------------ vigia durante o plano (2026-12-20)
+        // O plano é escolhido no corte, mas alguém pode passar na frente depois (pedestre, o par da conversa que se
+        // mexe, a Clear). A cada 0,75 s o plano atual é medido de novo; coberto em duas medidas seguidas → novo corte
+        // com piscar, que procura outro ângulo. No máximo um corte destes a cada 3 s.
+        private float watchNext, lastRecut = -10f;
+        private Vis closeVis = new Vis { face = 1f, all = 1f }, listenVis = new Vis { face = 1f, all = 1f };
+        private int watchBad;
+
+        private void Watch()
+        {
+            if (weight < 0.99f || target < 1f || blinkRun != null || speaker == null) { watchBad = 0; return; }
+            float now = Time.unscaledTime;
+            if (now < watchNext) return;
+            watchNext = now + 0.75f;
+            var rends = new System.Collections.Generic.List<Renderer>();
+            foreach (var r in speaker.GetComponentsInChildren<Renderer>())
+                if (r.enabled && (r is SkinnedMeshRenderer || r is MeshRenderer)) rends.Add(r);
+            if (rends.Count == 0 || !EnsureProbe()) return;
+            float dNow = Mathf.Max(0.45f, (listening ? listenDistance : shotDistance) - guardPull);   // onde a câmera está de fato
+            Vis v = Measure(faceSmooth, listening ? listenNormal : aimNormal, dNow, lift, listening, sideSign, rends);
+            Vis b = listening ? listenVis : closeVis;      // como estava no corte
+            bool bad = (v.face < b.face - 0.12f && v.face < 0.9f) || v.all < b.all - 0.2f || v.clutter > b.clutter + 0.15f;
+            watchBad = bad ? watchBad + 1 : 0;
+            if (watchBad < 2 && !(bad && v.face < 0.3f)) return;   // rosto sumido: corta já
+            watchBad = 0;
+            bool avoid = avoidOcclusion && !OcclusionBypass;
+            string msg = $"{speaker.name}: coberto no meio do plano ({(listening ? "reação" : "close")}): {v} — na frente: {WhatCovers(faceSmooth)}";
+            if (avoid && now - lastRecut >= 3f)
+            {
+                lastRecut = now;
+                aimedSpeaker = null;          // nada de reaproveitar o plano guardado
+                if (blinkCut) Blink(1f); else needsAim = true;
+                msg += " → novo corte";
+            }
+            LastShotReport = msg;
+            if (Application.isEditor) Debug.Log("[DialogueFaceCamera] " + msg);
+        }
+
+        // ------------------------------------------------------------------ nada da Clear no quadro (2026-12-21)
+        // A câmera do close É a câmera do jogador, deslocada para a frente do NPC: o que estiver preso nela ou no
+        // Player (item na mão, celular, arma, corpo em 1ª pessoa) vem junto e, com o balanço da mão ou um gesto, entrava
+        // na frente da lente (vizinho do Ato 3). Durante o close tudo do Player fica só sombra: quem projeta sombra
+        // passa a ShadowsOnly; quem não projeta (o corpo de 1ª pessoa, que tem uma cópia só de sombra) some.
+        private readonly System.Collections.Generic.List<Renderer> hiddenPlayer = new System.Collections.Generic.List<Renderer>();
+        private readonly System.Collections.Generic.List<ShadowCastingMode> hiddenModes = new System.Collections.Generic.List<ShadowCastingMode>();
+        private Transform playerRoot;
+
+        private void HidePlayer(bool hide)
+        {
+            if (!hide || OcclusionBypass)
+            {
+                for (int i = 0; i < hiddenPlayer.Count; i++)
+                {
+                    var r = hiddenPlayer[i];
+                    if (r == null) continue;
+                    if (hiddenModes[i] == ShadowCastingMode.Off) r.forceRenderingOff = false;
+                    else r.shadowCastingMode = hiddenModes[i];
+                }
+                hiddenPlayer.Clear(); hiddenModes.Clear();
+                return;
+            }
+            if (playerRoot == null)
+            {
+                var pc = GetComponentInParent<TheDelivery.Player.PlayerController>();
+                playerRoot = pc != null ? pc.transform : transform;
+            }
+            foreach (var r in playerRoot.GetComponentsInChildren<Renderer>())
+            {
+                if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                if (r.forceRenderingOff || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) continue;  // já fora / já só sombra
+                hiddenPlayer.Add(r); hiddenModes.Add(r.shadowCastingMode);
+                if (r.shadowCastingMode == ShadowCastingMode.Off) r.forceRenderingOff = true;
+                else r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            }
+        }
+
+        /// <summary>Para o log: o que está no quadro mais perto que o rosto (até 4 nomes, com o pai).</summary>
+        private string WhatCovers(Vector3 face)
+        {
+            Vector3 o = transform.position;
+            float dist = Vector3.Distance(o, face) - 0.3f;
+            var sb = new System.Text.StringBuilder();
+            int n = 0;
+            Transform me = speaker;
+            var planes = cam != null ? GeometryUtility.CalculateFrustumPlanes(cam) : null;
+            foreach (var r in FindObjectsByType<Renderer>())
+            {
+                if (!r.enabled || r.forceRenderingOff || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) continue;
+                if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                if (me != null && r.transform.IsChildOf(me)) continue;
+                var b = r.bounds;
+                b.Expand(0.05f);
+                bool inView = planes != null ? GeometryUtility.TestPlanesAABB(planes, b) : b.IntersectRay(new Ray(o, (face - o).normalized));
+                if (inView && Vector3.Distance(b.ClosestPoint(o), o) < dist)
+                {
+                    if (b.size.magnitude > 30f) continue;    // chão/prédio inteiro: os limites cobrem tudo
+                    sb.Append(n == 0 ? "" : ", ").Append(r.transform.parent != null ? r.transform.parent.name + "/" : "").Append(r.name);
+                    if (++n >= 4) break;
+                }
+            }
+            return n == 0 ? "?" : sb.ToString();
+        }
+
+        private float guardPull;
+
+        /// <summary>Distância do rosto até a primeira coisa sólida na direção da câmera (frente OU verso das faces).</summary>
+        private float ObstacleDistance(Vector3 face, Vector3 dir, float len)
+        {
+            const float start = 0.2f;
+            if (len <= start) return len;
+            Transform me = transform.root;
+            bool prevBack = Physics.queriesHitBackfaces;
+            Physics.queriesHitBackfaces = true;
+            float best = len;
+            try
+            {
+                foreach (var h in Physics.SphereCastAll(face + dir * start, 0.05f, dir, len - start, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (speaker != null && h.collider.transform.IsChildOf(speaker)) continue;
+                    if (h.collider.transform.IsChildOf(me)) continue;
+                    float dist = h.distance <= 0f ? start : start + h.distance;
+                    if (dist < best) best = dist;
+                }
+            }
+            finally { Physics.queriesHitBackfaces = prevBack; }
+            return best;
         }
 
         private void Aim(Vector3 natPos)
@@ -308,9 +483,281 @@ namespace TheDelivery.Narrative
                 if (!Blocked(faceSmooth, faceSmooth + aimNormal * dd)) { shotDistance = dd; break; }
 
             // Lado do espaço de olhar: para onde o corpo dele aponta, visto da câmera.
-            Vector3 camRight = Vector3.Cross(Vector3.up, -aimNormal).normalized;
+            sideSign = SideFor(aimNormal);
+            listenNormal = Quaternion.AngleAxis(-sideSign * listenOrbit, Vector3.up) * aimNormal;
+            listenDistance = shotDistance;
+            baseLift = 0f;
+            guardPull = 0f;
+            ChooseShot(natPos);
+            lift = Mathf.Max(lift, baseLift);   // o corte já entra na altura escolhida, sem subir depois
+        }
+
+        private float SideFor(Vector3 normal)
+        {
+            Vector3 camRight = Vector3.Cross(Vector3.up, -normal).normalized;
             float side = Vector3.Dot(Vector3.ProjectOnPlane(speaker.forward, Vector3.up).normalized, camRight);
-            sideSign = Mathf.Abs(side) < 0.12f ? 1f : Mathf.Sign(side);
+            return Mathf.Abs(side) < 0.12f ? 1f : Mathf.Sign(side);
+        }
+
+        // ------------------------------------------------------------------ nada na frente do rosto (2026-12-20)
+        // O teste antigo era um raio só, contra colisores: objeto sem colisor (luminária, planta, máquina, prateleira) ou
+        // que cobre só a beira do rosto passava. Agora cada plano candidato é renderizado pequeno (160×90, sem pós) duas
+        // vezes, com o personagem pintado de magenta: sozinho (silhueta) e com a cena (o que sobra dele). A fração que
+        // sobra — no rosto e no corpo enquadrado — decide. Só é testado o plano original; se algo cobre, procura
+        // girando em volta dele, aproximando e subindo, e fica com o primeiro limpo (ou o melhor). Roda no preto do piscar.
+
+        /// <summary>Resultado da sonda: quanto do rosto e do corpo enquadrado aparece, e quanto do quadro tem coisa entre a câmera e ele.</summary>
+        private struct Vis
+        {
+            public float face, all, clutter;
+            public override string ToString() => $"rosto {face:P0} corpo {all:P0} frente {clutter:P0}";
+        }
+
+        // limpo: rosto inteiro, corpo quase inteiro e quase nada entre a câmera e ele (cabeça de outro, pilastra, máquina)
+        private static bool Good(Vis v) => v.face >= 0.98f && v.all >= 0.93f && v.clutter <= 0.06f;
+        private static float Score(Vis v) => v.face * 0.55f + v.all * 0.25f + (1f - Mathf.Clamp01(v.clutter / 0.3f)) * 0.2f;
+
+        private void ChooseShot(Vector3 natPos)
+        {
+            if (speaker == aimedSpeaker && Time.unscaledTime - aimedAt < 4f && (natPos - aimedFrom).sqrMagnitude < 0.04f)
+            {
+                aimNormal = cachedNormal; listenNormal = cachedListen; shotDistance = cachedDist; listenDistance = cachedListenDist; baseLift = cachedLift; sideSign = cachedSide;
+                return;
+            }
+            aimedSpeaker = speaker; aimedFrom = natPos; aimedAt = Time.unscaledTime;
+            var rends = new System.Collections.Generic.List<Renderer>();
+            foreach (var r in speaker.GetComponentsInChildren<Renderer>())
+                if (r.enabled && (r is SkinnedMeshRenderer || r is MeshRenderer)) rends.Add(r);
+            if (rends.Count > 0 && EnsureProbe())
+            {
+                Vector3 face = faceSmooth;
+                Vis v0 = Measure(face, aimNormal, shotDistance, 0f, false, sideSign, rends);
+                closeVis = v0;
+                var sb = new System.Text.StringBuilder($"{speaker.name}: close original {v0}");
+                bool avoid = avoidOcclusion && !OcclusionBypass;
+                if (!Good(v0) && avoid)
+                {
+                    Vis bv = v0;
+                    float best = Score(v0), byaw = 0f, bd = shotDistance, bl = 0f;
+                    Vector3 bn = aimNormal;
+                    int evals = 1;
+                    // primeiro GIRA mantendo a lente longa; só depois aproxima (perto demais a lente abre e deforma o rosto)
+                    float[] yaws = { 0f, 15f, -15f, 30f, -30f, 45f, -45f };
+                    float[] lifts = { 0f, 0.2f };
+                    bool done = false;
+                    for (int k = 0; k < 3 && !done; k++)
+                    {
+                        float d = shotDistance - 0.25f * k;
+                        if (k > 0 && d < 0.6f) break;
+                        foreach (float yaw in yaws)
+                        {
+                            Vector3 n = Quaternion.AngleAxis(yaw, Vector3.up) * aimNormal;
+                            foreach (float lv in lifts)
+                            {
+                                if (k == 0 && yaw == 0f && lv == 0f) continue;
+                                Vector3 pos = face + n * d + Vector3.up * lv;
+                                if (Blocked(face, pos) || InsideSomething(pos)) continue;
+                                Vis v = Measure(face, n, d, lv, false, SideFor(n), rends);
+                                evals++;
+                                float sc = Score(v) - 0.04f * k;
+                                if (sc > best + 0.01f) { best = sc; bv = v; bn = n; byaw = yaw; bd = d; bl = lv; }
+                                if (Good(v) || evals >= 42) { done = true; break; }
+                            }
+                            if (done) break;
+                        }
+                    }
+                    if (best > Score(v0) + 0.01f)
+                    {
+                        aimNormal = bn; shotDistance = bd; baseLift = bl; sideSign = SideFor(bn);
+                        closeVis = bv;
+                        sb.Append($" → desvio {byaw:+0;-0;0}° {bd:0.00} m +{bl:0.00} m: {bv}");
+                    }
+                    else sb.Append(" → nenhum plano melhor");
+                    sb.Append($" ({evals} testes)");
+                }
+
+                // plano de reação (Clear falando): gira para o outro lado, ou menos, se algo cobrir; se nenhum giro
+                // limpa, tenta mais perto
+                float baseOrbit = -sideSign * listenOrbit;
+                float[] orbits = { baseOrbit, -baseOrbit, baseOrbit * 0.5f, -baseOrbit * 0.5f, 0f };
+                float lb = -1f; Vector3 ln = Quaternion.AngleAxis(baseOrbit, Vector3.up) * aimNormal; Vis lv0 = new Vis(); float lo = baseOrbit;
+                float ld = shotDistance;
+                bool lgood = false;
+                for (int k = 0; k < 3 && !lgood; k++)
+                {
+                    float d = shotDistance - 0.25f * k;
+                    if (k > 0 && (d < 0.6f || !avoid)) break;
+                    for (int i = 0; i < orbits.Length; i++)
+                    {
+                        Vector3 n = Quaternion.AngleAxis(orbits[i], Vector3.up) * aimNormal;
+                        Vector3 pos = face + n * d + Vector3.up * baseLift;
+                        if ((i > 0 || k > 0) && (Blocked(face, pos) || InsideSomething(pos))) continue;
+                        Vis v = Measure(face, n, d, baseLift, true, sideSign, rends);
+                        float sc = Score(v) - 0.04f * k;
+                        if (sc > lb + 0.01f) { lb = sc; ln = n; lv0 = v; lo = orbits[i]; ld = d; }
+                        if (Good(v)) { lgood = true; break; }
+                        if (!avoid) { lgood = true; break; }
+                    }
+                }
+                listenNormal = ln;
+                listenDistance = ld;
+                listenVis = lv0;
+                sb.Append($" | reação {lo:+0;-0;0}° {ld:0.00} m: {lv0}");
+                LastShotReport = sb.ToString();
+                if (Application.isEditor) Debug.Log("[DialogueFaceCamera] " + LastShotReport);
+            }
+            cachedNormal = aimNormal; cachedListen = listenNormal; cachedDist = shotDistance; cachedListenDist = listenDistance; cachedLift = baseLift; cachedSide = sideSign;
+        }
+
+        private bool InsideSomething(Vector3 p)
+        {
+            Transform me = transform.root;
+            foreach (var c in Physics.OverlapSphere(p, 0.1f, ~0, QueryTriggerInteraction.Ignore))
+                if (!c.transform.IsChildOf(speaker) && !c.transform.IsChildOf(me)) return true;
+            return false;
+        }
+
+        /// <summary>Mesmo enquadramento do LateUpdate (sem o balanço), para a sonda.</summary>
+        private void ShotPose(Vector3 face, Vector3 normal, float d, float lv, bool listen, float side, out Vector3 pos, out Quaternion rot, out float fov)
+        {
+            float frame = (medium ? mediumFrame : closeFrame) * (listen ? 1f + listenWiden : 1f);
+            fov = Mathf.Clamp(2f * Mathf.Atan(frame * 0.5f / d) * Mathf.Rad2Deg, 12f, 55f);
+            pos = face + normal * d + Vector3.up * lv;
+            if (!tiltAllowed) pos.y = Mathf.Max(pos.y, faceStartY + (medium ? 0.3f : 0f));
+            Vector3 f = (face - pos).normalized;
+            Vector3 r = Vector3.Cross(Vector3.up, f).normalized;
+            Vector3 u = Vector3.Cross(f, r);
+            float aspect = cam != null ? cam.aspect : 16f / 9f;
+            float H = 2f * d * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
+            Vector3 aimPoint = face - u * (H / 6f) + r * (side * H * aspect * 0.09f);
+            rot = Quaternion.LookRotation(aimPoint - pos, Vector3.up);
+        }
+
+        private bool EnsureProbe()
+        {
+            if (probe != null) return probeMat != null;
+            var go = new GameObject("DialogueOcclusionProbe");
+            go.transform.SetParent(transform, false);
+            probe = go.AddComponent<Camera>();
+            probe.enabled = false;
+            probe.clearFlags = CameraClearFlags.SolidColor;
+            probe.backgroundColor = Color.black;
+            probe.nearClipPlane = cam != null ? cam.nearClipPlane : 0.05f;
+            probe.farClipPlane = 60f;
+            probe.allowMSAA = false;
+            probe.allowHDR = false;
+            var pd = probe.GetUniversalAdditionalCameraData();
+            pd.renderPostProcessing = false;
+            pd.antialiasing = AntialiasingMode.None;
+            pd.renderShadows = false;
+            probeRT = new RenderTexture(PW, PH, 24, RenderTextureFormat.ARGB32);
+            probe.targetTexture = probeRT;
+            probeTex = new Texture2D(PW, PH, TextureFormat.RGB24, false);
+            var sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (sh != null)
+            {
+                probeMat = new Material(sh);
+                probeMat.SetColor("_BaseColor", Color.magenta);
+            }
+            else if ((sh = Shader.Find("Hidden/Internal-Colored")) != null)
+            {
+                probeMat = new Material(sh);
+                probeMat.SetColor("_Color", Color.magenta);
+            }
+            return probeMat != null;
+        }
+
+        private static int TempLayer()
+        {
+            for (int l = 31; l > 7; l--) if (string.IsNullOrEmpty(LayerMask.LayerToName(l))) return l;
+            return 31;
+        }
+
+        /// <summary>
+        /// Quanto do personagem aparece no plano: no rosto (círculo da cabeça) e no corpo enquadrado; e quanto do quadro
+        /// tem alguma coisa ENTRE a câmera e ele (mais de 30 cm à frente dele: outra pessoa, pilastra, máquina, o corpo da Clear).
+        /// </summary>
+        private Vis Measure(Vector3 face, Vector3 normal, float d, float lv, bool listen, float side,
+                            System.Collections.Generic.List<Renderer> rends)
+        {
+            ShotPose(face, normal, d, lv, listen, side, out Vector3 pos, out Quaternion rot, out float fov);
+            probe.transform.SetPositionAndRotation(pos, rot);
+            probe.fieldOfView = fov;
+            probe.aspect = (float)PW / PH;
+            float dist = Vector3.Distance(pos, face);
+            int tmp = TempLayer();
+            int sceneMask = cam != null ? cam.cullingMask : ~0;
+            var layers = new int[rends.Count];
+            var mats = new Material[rends.Count][];
+            for (int i = 0; i < rends.Count; i++)
+            {
+                layers[i] = rends[i].gameObject.layer;
+                mats[i] = rends[i].sharedMaterials;
+                rends[i].gameObject.layer = tmp;
+                var m = new Material[mats[i].Length];
+                for (int k = 0; k < m.Length; k++) m[k] = probeMat;
+                rends[i].sharedMaterials = m;
+            }
+            Color32[] solo, full, front;
+            try
+            {
+                probe.farClipPlane = 60f;
+                probe.cullingMask = 1 << tmp;
+                solo = Grab(Color.black);
+                probe.cullingMask = sceneMask | (1 << tmp);
+                full = Grab(Color.black);
+                probe.cullingMask = sceneMask & ~(1 << tmp);
+                probe.farClipPlane = Mathf.Max(probe.nearClipPlane + 0.05f, dist - 0.3f);
+                front = Grab(Color.green);
+            }
+            finally
+            {
+                probe.farClipPlane = 60f;
+                for (int i = 0; i < rends.Count; i++)
+                {
+                    if (rends[i] == null) continue;
+                    rends[i].gameObject.layer = layers[i];
+                    rends[i].sharedMaterials = mats[i];
+                }
+            }
+            Vector3 vp = probe.WorldToViewportPoint(face);
+            float headPx = 0.12f / Mathf.Max(0.01f, 2f * dist * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad)) * PH;
+            float cx = vp.x * PW, cy = vp.y * PH, r2 = headPx * headPx;
+            int nAll = 0, okAll = 0, nFace = 0, okFace = 0, nFront = 0;
+            for (int y = 0; y < PH; y++)
+                for (int x = 0; x < PW; x++)
+                {
+                    int i = y * PW + x;
+                    var g = front[i];
+                    if (g.r > 8 || g.g < 247 || g.b > 8) nFront++;
+                    var c = solo[i];
+                    int lo = Mathf.Min(c.r, c.b);
+                    if (lo < 60 || c.g > lo * 0.55f) continue;     // não é silhueta (magenta, mesmo com névoa por cima)
+                    var o = full[i];
+                    bool ok = Mathf.Abs(o.r - c.r) < 24 && Mathf.Abs(o.g - c.g) < 24 && Mathf.Abs(o.b - c.b) < 24;
+                    nAll++; if (ok) okAll++;
+                    float dx = x - cx, dy = y - cy;
+                    if (vp.z > 0f && dx * dx + dy * dy <= r2) { nFace++; if (ok) okFace++; }
+                }
+            var v = new Vis();
+            // sem silhueta medível (névoa densa, breu): não dá para julgar — conta como livre
+            v.all = nAll >= 30 ? (float)okAll / nAll : 1f;
+            v.face = nFace >= 6 ? (float)okFace / nFace : v.all;
+            v.clutter = (float)nFront / (PW * PH);
+            if (v.clutter > 0.9f) v.clutter = 0f;   // névoa de tela inteira pintou o fundo: medida não serve
+            return v;
+        }
+
+        private Color32[] Grab(Color bg)
+        {
+            probe.backgroundColor = bg;
+            var prev = RenderTexture.active;
+            probe.Render();
+            RenderTexture.active = probeRT;
+            probeTex.ReadPixels(new Rect(0, 0, PW, PH), 0, 0);
+            probeTex.Apply(false);
+            RenderTexture.active = prev;
+            return probeTex.GetPixels32();
         }
 
         // ------------------------------------------------------------------ efeitos
@@ -348,6 +795,7 @@ namespace TheDelivery.Narrative
                 faceLight.shadows = LightShadows.None;
                 faceLight.intensity = 0f;
                 faceLight.enabled = false;
+                faceLight.GetUniversalAdditionalLightData().renderingLayers = 1u | TheDelivery.FX.NpcFaceLightCap.FaceLayer;
             }
             if (barCanvas == null)
             {
@@ -386,7 +834,7 @@ namespace TheDelivery.Narrative
             if (faceLight != null)
             {
                 faceLight.enabled = s > 0.01f;
-                faceLight.intensity = faceLightIntensity * s;
+                faceLight.intensity = faceLightIntensity * s * faceFill;
                 faceLight.range = focus + 1.5f;
                 if (speaker != null) faceLight.transform.LookAt(faceSmooth);
             }
@@ -401,8 +849,13 @@ namespace TheDelivery.Narrative
             }
         }
 
+        private void OnDisable() => HidePlayer(false);
+
         private void OnDestroy()
         {
+            HidePlayer(false);
+            if (probeRT != null) probeRT.Release();
+            if (probeMat != null) Destroy(probeMat);
             if (barCanvas != null) Destroy(barCanvas.gameObject);
             if (blinkCanvas != null) Destroy(blinkCanvas.gameObject);
             if (Current == this) Current = null;

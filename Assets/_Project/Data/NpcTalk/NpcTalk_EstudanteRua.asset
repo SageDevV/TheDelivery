@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 370678be6a268c744ab4a85f8d78a51a, type: 3}
+  m_Name: NpcTalk_EstudanteRua
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.NpcTalkBank
+  exchanges:
+  - lines:
+    - speaker: Estudante
+      text: "\xD4, licen\xE7a... c\xEA sabe se o \xF4nibus ainda t\xE1 passando?"
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Voc\xEA"
+      text: Acho que sim. Passou um faz pouco tempo.
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Estudante
+      text: "Ainda bem. A p\xE9 eu n\xE3o volto, n\xE3o."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: Estudante
+      text: "Minha m\xE3e j\xE1 ligou tr\xEAs vezes pra saber onde eu t\xF4."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Estudante
+      text: "Desde aquela not\xEDcia ela n\xE3o dorme direito."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: "Voc\xEA"
+      text: "Voc\xEAs moram aqui perto?"
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: Estudante
+      text: "Ela mora. Hoje eu durmo l\xE1, que \xE9 mais perto que a minha casa."
+      extraHold: 0
+      sfx: {fileID: 0}
+  cooldown: 4
+  noRepeat: 2

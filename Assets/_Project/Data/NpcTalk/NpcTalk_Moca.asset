@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 370678be6a268c744ab4a85f8d78a51a, type: 3}
+  m_Name: NpcTalk_Moca
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.NpcTalkBank
+  exchanges:
+  - lines:
+    - speaker: "Mo\xE7a"
+      text: Desculpa, eu tava no telefone... tudo bem?
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Voc\xEA"
+      text: "Tudo. S\xF3 passando."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Mo\xE7a"
+      text: Vai com cuidado. Essa rua apaga cedo.
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: "Mo\xE7a"
+      text: Meu namorado faz entrega pra um desses aplicativos.
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Mo\xE7a"
+      text: "Ele diz que tem pedido que fica rodando a noite inteira. Endere\xE7o
+        que ningu\xE9m aceita."
+      extraHold: 0
+      sfx: {fileID: 0}
+  - lines:
+    - speaker: "Mo\xE7a"
+      text: "Voc\xEA t\xE1 voltando sozinha?"
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Voc\xEA"
+      text: "T\xF4. Moro aqui perto."
+      extraHold: 0
+      sfx: {fileID: 0}
+    - speaker: "Mo\xE7a"
+      text: "Manda mensagem pra algu\xE9m quando chegar. S\xE9rio."
+      extraHold: 0
+      sfx: {fileID: 0}
+  cooldown: 4
+  noRepeat: 2

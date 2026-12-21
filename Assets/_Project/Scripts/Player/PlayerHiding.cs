@@ -99,6 +99,11 @@ namespace TheDelivery.Player
         private Transform savedCameraParent;
         private Vector3 savedCameraLocalPos;
         private Quaternion savedCameraLocalRot;
+        // 2026-12-19: plano de corte da câmera, baixado enquanto ela está num vão baixo (mesa, cama) para o
+        // tampo a poucos centímetros não "abrir" na tela; restaurado na saída.
+        private Camera nearClipCamera;
+        private float savedNearClip = -1f;
+        private const float LowSpotNearClip = 0.05f;
 
         private bool isTransitioning;
         private Coroutine transitionRoutine;
@@ -236,6 +241,7 @@ namespace TheDelivery.Player
                     cameraHolder.localPosition = savedCameraLocalPos;
                     cameraHolder.localRotation = savedCameraLocalRot;
                     characterController.enabled = true;
+                    RestoreNearClip();
                 }
                 else
                 {
@@ -300,17 +306,76 @@ namespace TheDelivery.Player
             // Desparenta a câmera para controlar a posição mundial direta,
             // sem eye height nem head bob somando.
             cameraHolder.SetParent(null, worldPositionStays: true);
+            LowerNearClip();
 
             Quaternion targetRot = Quaternion.Euler(0f, baseYaw, 0f);
-            StartWorldTransition(hide.position, targetRot);
+            StartWorldTransition(CameraOnlyPath(cameraHolder.position, hide.position, entering: true), targetRot, finishHidden: true);
         }
 
         private void ExitCameraOnly()
         {
+            // 2026-12-19: com ponto de passagem (vão sob a mesa), sai pelo mesmo caminho em world space —
+            // rente ao chão até fora do vão, sobe, e só então volta ao corpo; reata no fim.
+            if (CurrentHideSpot != null && CurrentHideSpot.InteriorWaypoint != null && savedCameraParent != null)
+            {
+                Vector3 eye = savedCameraParent.TransformPoint(savedCameraLocalPos);
+                Quaternion rot = savedCameraParent.rotation * savedCameraLocalRot;
+                StartWorldTransition(CameraOnlyPath(cameraHolder.position, eye, entering: false), rot, finishHidden: false);
+                return;
+            }
+
             // Reata a câmera ao player mantendo a posição mundial; o Lerp que
             // segue acontece em local space até a pose original, sem saltos.
             cameraHolder.SetParent(savedCameraParent, worldPositionStays: true);
             StartLocalTransition(savedCameraLocalPos, savedCameraLocalRot);
+        }
+
+        /// <summary>
+        /// Caminho da câmera no modo cameraOnly. Sem <see cref="HideSpot.InteriorWaypoint"/>: reta (como sempre foi).
+        /// Com ele (o ponto rente ao chão logo FORA do vão): entrando, vai na altura do olho até em cima do ponto,
+        /// desce, e entra deslizando; saindo, o inverso. Assim a câmera nunca corta o tampo da mesa.
+        /// </summary>
+        private Vector3[] CameraOnlyPath(Vector3 from, Vector3 to, bool entering)
+        {
+            Transform via = CurrentHideSpot != null ? CurrentHideSpot.InteriorWaypoint : null;
+            if (via == null)
+                return new[] { from, to };
+            Vector3 w = via.position;
+            return entering
+                ? new[] { from, new Vector3(w.x, from.y, w.z), w, to }
+                : new[] { from, w, new Vector3(w.x, to.y, w.z), to };
+        }
+
+        /// <summary>Ponto a uma fração (0..1) do comprimento de uma polilinha.</summary>
+        public static Vector3 AlongPath(Vector3[] path, float k)
+        {
+            float total = 0f;
+            for (int i = 1; i < path.Length; i++) total += Vector3.Distance(path[i - 1], path[i]);
+            float d = Mathf.Clamp01(k) * total;
+            for (int i = 1; i < path.Length; i++)
+            {
+                float seg = Vector3.Distance(path[i - 1], path[i]);
+                if (d <= seg || i == path.Length - 1)
+                    return Vector3.MoveTowards(path[i - 1], path[i], d);
+                d -= seg;
+            }
+            return path[path.Length - 1];
+        }
+
+        private void LowerNearClip()
+        {
+            nearClipCamera = cameraHolder.GetComponentInChildren<Camera>();
+            if (nearClipCamera == null || savedNearClip >= 0f) return;
+            savedNearClip = nearClipCamera.nearClipPlane;
+            nearClipCamera.nearClipPlane = Mathf.Min(savedNearClip, LowSpotNearClip);
+        }
+
+        private void RestoreNearClip()
+        {
+            if (nearClipCamera != null && savedNearClip >= 0f)
+                nearClipCamera.nearClipPlane = savedNearClip;
+            savedNearClip = -1f;
+            nearClipCamera = null;
         }
 
         // --- Câmera enquanto escondido ------------------------------------
@@ -405,28 +470,30 @@ namespace TheDelivery.Player
             }
         }
 
-        // Modo cameraOnly — entrada: lerp em world space da câmera desparentada.
-        private void StartWorldTransition(Vector3 targetPos, Quaternion targetRot)
+        // Modo cameraOnly — entrada (e saída com ponto de passagem): câmera desparentada percorrendo o
+        // caminho em world space. finishHidden=false = saída: no fim reata a câmera ao corpo e devolve o controle.
+        private void StartWorldTransition(Vector3[] path, Quaternion targetRot, bool finishHidden)
         {
             if (transitionRoutine != null)
                 StopCoroutine(transitionRoutine);
-            transitionRoutine = StartCoroutine(WorldTransitionRoutine(targetPos, targetRot));
+            transitionRoutine = StartCoroutine(WorldTransitionRoutine(path, targetRot, finishHidden));
         }
 
-        private IEnumerator WorldTransitionRoutine(Vector3 targetPos, Quaternion targetRot)
+        private IEnumerator WorldTransitionRoutine(Vector3[] path, Quaternion targetRot, bool finishHidden)
         {
             isTransitioning = true;
 
-            Vector3 startPos = cameraHolder.position;
             Quaternion startRot = cameraHolder.rotation;
+            Vector3 targetPos = path[path.Length - 1];
 
-            float dur = Mathf.Max(0.0001f, transitionDuration);
+            // caminho com desvio (agachar e entrar no vão) é mais longo que a reta: dá um pouco mais de tempo
+            float dur = Mathf.Max(0.0001f, transitionDuration * (path.Length > 2 ? 2.2f : 1f));
             float t = 0f;
             while (t < dur)
             {
                 t += Time.deltaTime;
                 float k = Mathf.SmoothStep(0f, 1f, t / dur);
-                cameraHolder.position = Vector3.Lerp(startPos, targetPos, k);
+                cameraHolder.position = path.Length > 2 ? AlongPath(path, k) : Vector3.Lerp(path[0], targetPos, k);
                 cameraHolder.rotation = Quaternion.Slerp(startRot, targetRot, k);
                 yield return null;
             }
@@ -436,6 +503,18 @@ namespace TheDelivery.Player
 
             isTransitioning = false;
             transitionRoutine = null;
+
+            if (!finishHidden)
+            {
+                cameraHolder.SetParent(savedCameraParent, worldPositionStays: false);
+                cameraHolder.localPosition = savedCameraLocalPos;
+                cameraHolder.localRotation = savedCameraLocalRot;
+                RestoreNearClip();
+                IsHidden = false;
+                CurrentHideSpot = null;
+                characterController.enabled = true;
+                playerController.CanMove = true;
+            }
         }
 
         // Modo cameraOnly — saída: lerp em local space até a pose original
@@ -471,6 +550,7 @@ namespace TheDelivery.Player
             isTransitioning = false;
             transitionRoutine = null;
 
+            RestoreNearClip();
             IsHidden = false;
             CurrentHideSpot = null;
             characterController.enabled = true;

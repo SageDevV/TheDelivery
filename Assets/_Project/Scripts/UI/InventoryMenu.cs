@@ -59,9 +59,9 @@ namespace TheDelivery.UI
         private CanvasGroup group;
         private RawImage backdrop, preview;
         private Texture2D backdropTex;
-        private RectTransform viewport, list, closeRect, combineRect, photo, sheetRect;
+        private RectTransform viewport, list, closeRect, combineRect, useRect, photo, sheetRect;
         private TextMeshProUGUI countLabel, actLabel, titleLabel, explainLabel, descLabel, stampLabel;
-        private TextMeshProUGUI footerHint, combineText, closeText;
+        private TextMeshProUGUI footerHint, combineText, closeText, useText;
         private Image stampFrame, rule;
         private ItemStudio studio;
         private MenuTheme theme;
@@ -155,6 +155,10 @@ namespace TheDelivery.UI
                 if (combining) back = true; else close = true;
             }
             if (click && RectTransformUtility.RectangleContainsScreenPoint(combineRect, mp, uiCam)) combine = true;
+            // (2026-12-21) USAR: F, X do controle ou clique em "[F] Usar" — só com um uso ligado pelo roteiro
+            bool use = (kb != null && kb.fKey.wasPressedThisFrame) || (gp != null && gp.buttonWest.wasPressedThisFrame);
+            if (click && useRect != null && useRect.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(useRect, mp, uiCam)) use = true;
+            if (use && !combining && TryUse()) return;
             if (close) { StartCoroutine(Close()); return; }
             if (combining && back) { CancelCombine(); return; }
             if (rows.Count == 0) return;
@@ -193,7 +197,15 @@ namespace TheDelivery.UI
             if (GameOverManager.Instance != null && GameOverManager.Instance.IsActive) return false;
             if (Time.timeScale <= 0f) return false;
             var pc = FindAnyObjectByType<PlayerController>();
-            return pc != null && pc.CanMove;
+            if (pc == null) return false;
+            if (pc.CanMove) return true;
+            // (2026-12-21) sentada numa cadeira, livre para levantar (o celular do Ato 1 fica na mesa dela): também abre —
+            // nunca no meio de um diálogo nem com a cadeira travada pelo roteiro
+            var ds = TheDelivery.Narrative.DialogueSystem.Instance;
+            if (ds != null && ds.IsShowing) return false;
+            foreach (var chair in FindObjectsByType<TheDelivery.Interaction.SittableChair>(FindObjectsSortMode.None))
+                if (chair.IsSeated && chair.CanStandUp) return true;
+            return false;
         }
 
         /// <summary>Abre por código (vitrine, demo/testes), com as mesmas travas da tecla I; <paramref name="selectId"/> já vem escolhido.</summary>
@@ -210,6 +222,29 @@ namespace TheDelivery.UI
         {
             if (!IsOpen || Instance.busy) return;
             if (Instance.combineFrom >= 0) Instance.ConfirmCombine(); else Instance.BeginCombine();
+        }
+
+        /// <summary>O mesmo que apertar F no inventário aberto: usa o item escolhido (demo/testes).</summary>
+        public static bool PressUse() => IsOpen && !Instance.busy && Instance.combineFrom < 0 && Instance.TryUse();
+
+        /// <summary>O item escolhido tem um "Usar" ligado: fecha o inventário e roda a ação (não equipa nada).</summary>
+        private bool TryUse()
+        {
+            if (selected < 0 || selected >= rows.Count) return false;
+            string id = rows[selected].item.Id;
+            if (!JourneyItems.CanUse(id)) return false;
+            StartCoroutine(UseRoutine(id));
+            return true;
+        }
+
+        private IEnumerator UseRoutine(string id)
+        {
+            busy = true;
+            Debug.Log($"[InventoryMenu] usar: {id}");
+            // fecha de verdade (devolve o jogo) antes da ação: a ligação trava a Clear e mostra a tela do celular
+            yield return Close();
+            busy = false;
+            JourneyItems.Use(id);
         }
 
         /// <summary>A dica das teclas está na tela (demo/testes).</summary>
@@ -338,7 +373,7 @@ namespace TheDelivery.UI
             stampLabel.gameObject.SetActive(true);
             NotebookUI.InkStamp(stampLabel, stampFrame, JourneyItems.Label(r.state), NotebookUI.StampInk(r.state), r.item.Id);
 
-            var prefab = Resources.Load<GameObject>("ItemShowcase/" + r.item.Id);
+            var prefab = Resources.Load<GameObject>("ItemShowcase/" + JourneyItems.ModelFor(r.item));
             if (prefab != null) studio.Show(prefab, 20f); else studio.Clear();
             // foto de item usado: desbotada, puxando para o sépia
             preview.color = gone ? new Color(0.74f, 0.70f, 0.63f, 0.9f) : Color.white;
@@ -452,6 +487,9 @@ namespace TheDelivery.UI
             bool can = combining || (selected >= 0 && selected < rows.Count && Held(rows[selected].state)
                                      && rows.FindIndex(x => x != rows[selected] && Held(x.state)) >= 0);
             combineText.color = NotebookUI.Fade(Paper, can ? 1f : 0.35f);
+            // "[F] Usar" só aparece quando o item escolhido tem um uso ligado agora (o celular do Ato 1 → ligar para a Marina)
+            if (useRect != null)
+                useRect.gameObject.SetActive(!combining && selected >= 0 && selected < rows.Count && JourneyItems.CanUse(rows[selected].item.Id));
         }
 
         private void TickToast(float dt)
@@ -551,7 +589,14 @@ namespace TheDelivery.UI
 
             // rodapé da capa, como no caderno: dica à esquerda, "[C] Combinar" e "[I] Fechar" à direita (clicáveis)
             footerHint = Txt(c, "Setas para selecionar", font, Paper, 25);
-            Place(footerHint.rectTransform, .032f, .03f, .45f, .12f);
+            Place(footerHint.rectTransform, .032f, .03f, .30f, .12f);
+            var useBtn = Img("Usar", c, Color.clear);
+            Place(useBtn.rectTransform, .30f, .025f, .455f, .125f);
+            useRect = useBtn.rectTransform;
+            useText = Txt(useBtn.transform, "[F] Usar", font, Paper, 29);
+            useText.alignment = TextAlignmentOptions.MidlineRight;
+            Place(useText.rectTransform, 0f, 0f, 1f, 1f);
+            useBtn.gameObject.SetActive(false);
             var comb = Img("Combinar", c, Color.clear);
             Place(comb.rectTransform, .47f, .025f, .71f, .125f);
             combineRect = comb.rectTransform;

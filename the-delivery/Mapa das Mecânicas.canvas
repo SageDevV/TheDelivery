@@ -254,7 +254,7 @@
 			"x": -40,
 			"y": 660,
 			"width": 1360,
-			"height": 280,
+			"height": 460,
 			"color": "5"
 		},
 		{
@@ -281,6 +281,15 @@
 			"file": "Mecânicas/Diálogos (legendas).md",
 			"x": 660,
 			"y": 720,
+			"width": 280,
+			"height": 150
+		},
+		{
+			"id": "m_conversa",
+			"type": "file",
+			"file": "Mecânicas/Conversa livre com NPCs.md",
+			"x": 0,
+			"y": 900,
 			"width": 280,
 			"height": 150
 		},
@@ -380,6 +389,20 @@
 		}
 	],
 	"edges": [
+		{
+			"id": "e_m_conversa_int",
+			"fromNode": "m_conversa",
+			"fromSide": "left",
+			"toNode": "int",
+			"toSide": "left"
+		},
+		{
+			"id": "e_m_conversa_dia",
+			"fromNode": "m_conversa",
+			"fromSide": "right",
+			"toNode": "dia",
+			"toSide": "bottom"
+		},
 		{
 			"id": "e1",
 			"fromNode": "p",

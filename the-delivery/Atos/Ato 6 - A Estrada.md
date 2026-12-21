@@ -141,7 +141,7 @@ Ela abastece o carro com o galão da vila, dá partida e foge pela estrada; os f
 
 ## Névoa nova, mais leve que a do Prólogo (2026-12-18)
 
-- Pedido de 18/12/2026: "utilize a mesma lógica de neblina porém com menos intensidade no ato 7, 6, 5". Fica na branch `neblina-volumetrica`, sem commit.
+- Pedido de 18/12/2026: "utilize a mesma lógica de neblina porém com menos intensidade no ato 7, 6, 5". Commitado em 294e1705 (main, com push em 18/12).
 - Montagem: `ActVolumetricFogSetup` (marcador `Temp/ActVolumetricFog.pending`, conteúdo "5 6 7"). Cria a raiz `ActVolumetricFog` com:
   - a névoa iluminada (URP Volumetric Fog, Volume global de prioridade 4, perfil `Settings/ActFog/ActNVolumetricFog`);
   - a rastejante (Pure) sobre um terreno invisível feito por raios para baixo, que segue só o chão andável e passa por baixo de carro e caixote;
@@ -158,3 +158,8 @@ Ela abastece o carro com o galão da vila, dá partida e foge pela estrada; os f
   - a tempestade da vila engrossa as duas camadas junto com a névoa de distância, até 1,5×.
 - Vídeo: prep `act6fog`, `Ato6_NevoaNova` (Drive 1NS4ehqP_752Ke7h0nTz5PqSb6yJEhbqP).
 - **Mais leve (2ª rodada, 18/12: "diminua a intensidade um pouco"):** as duas camadas ficaram a ~70% da 1ª versão. Névoa iluminada 0,13 e rastejante 0,11. Vídeo `Ato6_NevoaMaisLeve` (Drive 1QwwqeYRaxxW41PtZIzLJ_7nqvJyqZx8h).
+
+## Conversa livre com o morador (2026-12-20)
+- Só depois da conversa do roteiro ("Falar com o morador"): ele volta a varrer e aceita [F] Conversar (ver [[Conversa livre com NPCs]]). Encosta a vassoura, vira para a Clear, conversa no close de sempre e volta a varrer. Antes do roteiro, só a interação do roteiro aparece.
+- O lembrete "A tomada da guarita. O celular primeiro." espera a conversa acabar.
+- Prep `npctalkmorador`. Vídeo: NPC_ConversaLivre (Drive 1jrcKl6Rz0WcNh6um8cnicSOrnwB-xZqW).

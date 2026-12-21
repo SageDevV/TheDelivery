@@ -575,10 +575,21 @@ namespace TheDelivery.EditorTools
 
             // Interior detalhado do bar
             // 2026-12-10 (v2): balcão, banquetas, sinuca, garrafas etc. vêm do kit de boteco (Act7BarDressing, packs Act7BarFurniture/Act7BarSmall)
-            PlaceOptionalProp(barGroup, arcadePrefab, new Vector3(56.0f, 0f, 215.7f), -90f, 1.0f, 0f, audit);
-            PlaceOptionalProp(barGroup, fridgePrefab, new Vector3(44.4f, 0f, 223.2f), 90f, 1.0f, 0f, audit);
+            // 2026-12-19: fliperama e geladeira refeitos na Meshy (BB_Arcade/BB_Fridge, caixa = a do prefab antigo); sem eles, os prefabs
+            if (!PlaceBarMeshy(barGroup, "BB_Arcade", "Fliperama", new Vector3(56.0f, 0f, 215.7f), -90f, audit))
+                PlaceOptionalProp(barGroup, arcadePrefab, new Vector3(56.0f, 0f, 215.7f), -90f, 1.0f, 0f, audit);
+            if (!PlaceBarMeshy(barGroup, "BB_Fridge", "Geladeira", new Vector3(44.4f, 0f, 223.2f), 90f, audit))
+                PlaceOptionalProp(barGroup, fridgePrefab, new Vector3(44.4f, 0f, 223.2f), 90f, 1.0f, 0f, audit);
             PlaceOptionalProp(barGroup, tvGlowPrefab, new Vector3(55.2f, 1.70f, 222.0f), -125f, 0.90f, 1.70f, audit);
-            Act7BakedKit.Place(barGroup, "WaterFilter", new Vector3(46.2f, 0f, 223.4f), 145f, 1.0f);
+            // 2026-12-18 (noite): no lugar do filtro de barro, o bebedouro de garrafão da delegacia (Meshy, PI_WaterCooler),
+            // encostado na parede do fundo (z 224,79) entre a geladeira e a porta do banheiro, de frente para o salão
+            if (Act7BakedKit.HasMeshyPart("PI_WaterCooler"))
+            {
+                var wc = Act7BakedKit.PlaceMeshyPart(barGroup, "PI_WaterCooler", barGroup.InverseTransformPoint(new Vector3(45.9f, 0f, 224.56f)),
+                    Quaternion.Inverse(barGroup.rotation) * Quaternion.Euler(0f, 180f, 0f), Vector3.one, "BebedouroBar", batchStatic: true);
+                wc.AddComponent<BoxCollider>();
+            }
+            else Act7BakedKit.Place(barGroup, "WaterFilter", new Vector3(46.2f, 0f, 223.4f), 145f, 1.0f);
             Act7BakedKit.Place(barGroup, "TrashBin", new Vector3(46.05f, 0f, 214.7f), 20f, 1.0f);
             MakePointLight(barGroup, "LuzInteriorBarTV", new Vector3(55.0f, 2.2f, 222.0f), new Color(0.55f, 0.76f, 1.0f), 6f, 3.0f, LightShadows.None);
             Act7BarDressing.Build(barGroup, pal, log);   // 2026-12-10: sinuca, garrafas, banquetas, mesas, ventilador, cartazes
@@ -684,7 +695,15 @@ namespace TheDelivery.EditorTools
             Act7BakedKit.Place(booth, "GuardDesk2", new Vector3(74.8f, 0f, 301.9f), -90f, 1.0f);
             Act7BakedKit.Place(booth, "GuardChair", new Vector3(73.7f, 0f, 301.9f), 80f, 1.0f, collider: false);
             Act7BakedKit.Place(booth, "PortableRadio", new Vector3(74.75f, 0.78f, 302.45f), -70f, 1.0f, collider: false);
-            Act7BakedKit.Place(booth, "WaterFilter", new Vector3(75.8f, 0f, 299.4f), -45f, 1.0f);
+            // 2026-12-19: no lugar do filtro de barro, o bebedouro de garrafão da delegacia (Meshy, PI_WaterCooler),
+            // encostado na parede leste (face interna x 76,82), de frente para a bancada
+            if (Act7BakedKit.HasMeshyPart("PI_WaterCooler"))
+            {
+                var wc = Act7BakedKit.PlaceMeshyPart(booth, "PI_WaterCooler", booth.InverseTransformPoint(new Vector3(76.58f, 0f, 299.4f)),
+                    Quaternion.Inverse(booth.rotation) * Quaternion.Euler(0f, -90f, 0f), Vector3.one, "BebedouroGuarita", batchStatic: true);
+                wc.AddComponent<BoxCollider>();
+            }
+            else Act7BakedKit.Place(booth, "WaterFilter", new Vector3(75.8f, 0f, 299.4f), -45f, 1.0f);
             Act7BakedKit.Place(booth, "KeyBoard", new Vector3(76.78f, 1.35f, 302.0f), -90f, 1.0f, collider: false);
             Act7BakedKit.Place(booth, "NoticeBoard", new Vector3(73.5f, 1.35f, 305.78f), 180f, 1.0f, collider: false);
             MakePointLight(booth, "LuzMesaGuarita", new Vector3(73.8f, 2.20f, 302.0f), new Color(1.0f, 0.82f, 0.52f), 12f, 10.5f, LightShadows.None);
@@ -727,8 +746,9 @@ namespace TheDelivery.EditorTools
             Act7BakedKit.Place(zone3, "FloodPole", new Vector3(41.5f, 0f, 298.0f), 90f, 1.0f);
             MakeDownSpotLight(zone3, "FloodSpot_Centro", new Vector3(42.5f, 6.4f, 298.0f), new Color(0.88f, 0.92f, 1.0f), 32f, 52f, 128f, LightShadows.Soft);
             Act7BakedKit.Place(zone3, "FloodPole", new Vector3(56.5f, 0f, 334.5f), -90f, 1.0f);
-            MakeDownSpotLight(zone3, "FloodSpot_Portao", new Vector3(55.5f, 6.4f, 334.5f), new Color(1.0f, 0.84f, 0.56f), 28f, 44f, 126f, LightShadows.Soft);
-            MakePointLight(zone3, "RefletorPatioEntrada", new Vector3(49.5f, 6.4f, 278.5f), new Color(1.0f, 0.78f, 0.46f), 36f, 28f, LightShadows.None);
+            MakeDownSpotLight(zone3, "FloodSpot_Portao", new Vector3(55.5f, 6.4f, 334.5f), new Color(1.0f, 0.84f, 0.56f), 28f, 24f, 126f, LightShadows.Soft);   // 2026-12-19: 44→24, estourava a caixa de força e o pilar
+            // 2026-12-20: refletor amarelo solto no ar (sem poste) retirado — "luzes amarelas suspensas" (Act7NightDarken)
+            // MakePointLight(zone3, "RefletorPatioEntrada", new Vector3(49.5f, 6.4f, 278.5f), new Color(1.0f, 0.78f, 0.46f), 36f, 28f, LightShadows.None);
             MakePointLight(zone3, "RefletorPatioGuarita", new Vector3(65.0f, 6.0f, 303.0f), new Color(0.70f, 0.84f, 1.0f), 32f, 24f, LightShadows.None);
             Act7PbrFactory.OverheadCable(zone3, "CaboDep_1", new Vector3(41.5f, 6.5f, 298.0f), new Vector3(56.5f, 6.5f, 334.5f), 1.45f, pal.wireCable);
 
@@ -795,7 +815,11 @@ namespace TheDelivery.EditorTools
             // ==================================================================
             // FACHADA MONUMENTAL DA DELEGACIA — 4º DP · POLÍCIA CIVIL (Cycles PBR 2K!)
             // ==================================================================
-            Act7BakedKit.Place(precinct, "Act7_PrecinctFacade", new Vector3(50.0f, 0f, 417.5f), 180f, 1.0f, collider: true, batchStatic: true, customName: "Delegacia_4DP_Edificio", meshCollider: true);
+            // 2026-12-19: sem atlas — uma malha por material com fotos repetidas (o atlas único dava 13 px/m)
+            if (Act7PrecinctTiled.Available)
+                Act7PrecinctTiled.Place(precinct, new Vector3(50.0f, 0f, 417.5f), 180f, "Delegacia_4DP_Edificio", null);
+            else
+                Act7BakedKit.Place(precinct, "Act7_PrecinctFacade", new Vector3(50.0f, 0f, 417.5f), 180f, 1.0f, collider: true, batchStatic: true, customName: "Delegacia_4DP_Edificio", meshCollider: true);
             // Balizadores de segurança na praça + câmeras CCTV
             foreach (float bx in new[] { 42.5f, 45.0f, 55.0f, 57.5f })
                 Act7BakedKit.Place(precinct, "Bollard", new Vector3(bx, 0f, 406.5f), 0f, 1.0f);
@@ -1345,6 +1369,58 @@ namespace TheDelivery.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>2026-12-19: a caixa nova (Tripo) veio sem a placa "FORÇA / FUSÍVEL 60A" da original — volta como tinta gasta
+        /// (textura com erosão, Textures/Act7/PowerBoxLabel.png) pintada na parede do fundo, acima das garras do fusível.</summary>
+        private static void BuildPowerBoxLabel(Transform box)
+        {
+            const string texPath = "Assets/_Project/Textures/Act7/PowerBoxLabel.png";
+            const string matPath = "Assets/_Project/Textures/Act7/PowerBoxLabel_Mat.mat";
+            if (AssetImporter.GetAtPath(texPath) is TextureImporter ti && (!ti.alphaIsTransparency || ti.wrapMode != TextureWrapMode.Clamp))
+            {
+                ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.SaveAndReimport();
+            }
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex == null) return;
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", new Color(0.82f, 0.80f, 0.76f, 1f));
+            mat.SetFloat("_AlphaClip", 1f); mat.SetFloat("_Cutoff", 0.45f); mat.EnableKeyword("_ALPHATEST_ON");
+            mat.SetFloat("_Smoothness", 0.15f); mat.SetFloat("_Metallic", 0f);
+            EditorUtility.SetDirty(mat);
+
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = "PlacaForcaFusivel60A";
+            Object.DestroyImmediate(q.GetComponent<Collider>());
+            q.transform.SetParent(box, false);
+            // fundo interno da caixa (+Z local é a frente); quad olha para +Z → a face visível é a de trás do Quad, então gira 180°
+            // fundo interno medido na própria malha: entre os vértices do miolo da abertura (|x - centro| < 0,15, y 0,08–0,16, metade de trás), o de z maior
+            float zBack = 0.02f, xMid = 0f;
+            var bm = Act7BakedKit.GetMesh("Act7_GatePowerBox");
+            if (bm != null && bm.isReadable)
+            {
+                // a malha do Tripo não é centrada em x (porta aberta de um lado); z 0 = costas, z+ = frente: o meio é o da chapa de trás
+                float bx0 = float.PositiveInfinity, bx1 = float.NegativeInfinity;
+                foreach (var v in bm.vertices) if (v.z < 0.03f && v.y > -0.2f && v.y < 0.2f) { bx0 = Mathf.Min(bx0, v.x); bx1 = Mathf.Max(bx1, v.x); }
+                xMid = float.IsInfinity(bx0) ? bm.bounds.center.x : (bx0 + bx1) * 0.5f;
+                float best = float.NegativeInfinity;
+                foreach (var v in bm.vertices)
+                    if (Mathf.Abs(v.x - xMid) < 0.15f && v.y > 0.08f && v.y < 0.16f && v.z < 0.3f && v.z > best) best = v.z;
+                if (!float.IsNegativeInfinity(best)) zBack = best + 0.004f;
+            }
+            q.transform.localPosition = new Vector3(xMid, 0.12f, zBack);
+            System.IO.File.WriteAllText("Temp/PowerBoxLabel.txt", $"bounds {(bm != null ? bm.bounds.ToString("F3") : "null")} readable {(bm != null && bm.isReadable)} zBack {zBack:F3} xMid {xMid:F3}");
+            q.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            q.transform.localScale = new Vector3(0.36f, 0.12f, 1f);
+            var mr = q.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
         private static Act7PowerBox BuildPowerBox(
             Transform parent,
             Vector3 worldPos,
@@ -1360,6 +1436,7 @@ namespace TheDelivery.EditorTools
             if (interactableLayer >= 0) go.layer = interactableLayer;
 
             Act7BakedKit.PlaceLocal(go.transform, "Act7_GatePowerBox", Vector3.zero, Quaternion.identity, 1f, collider: false, batchStatic: true, customName: "CaixaForcaIP65PBR");
+            BuildPowerBoxLabel(go.transform);
 
             // Fusível cartucho real Cycles PBR encaixado nas garras de cobre dentro da caixa!
             var fuseVis = Act7BakedKit.PlaceLocal(go.transform, "FuseCartridge", new Vector3(0f, -0.09f, 0.115f), Quaternion.identity, 2.0f, collider: false, batchStatic: false, customName: "FusivelEncaixado");
@@ -2081,6 +2158,16 @@ namespace TheDelivery.EditorTools
         private static void MakeFloorSlab(Transform parent, string name, Vector3 topCenter, Vector3 size, Material mat, float tilesPerMeter)
         {
             Act7PbrFactory.TiledBox(parent, name, topCenter - Vector3.up * (size.y * 0.5f), size, mat, tilesPerMeter, 0f, collider: true);
+        }
+
+        private static bool PlaceBarMeshy(Transform parent, string part, string goName, Vector3 worldPos, float yaw, List<Transform> audit)
+        {
+            if (!Act7BakedKit.HasMeshyPart(part)) return false;
+            var go = Act7BakedKit.PlaceMeshyPart(parent, part, parent.InverseTransformPoint(worldPos),
+                Quaternion.Inverse(parent.rotation) * Quaternion.Euler(0f, yaw, 0f), Vector3.one, goName, batchStatic: true);
+            go.AddComponent<BoxCollider>();
+            audit.Add(go.transform);
+            return true;
         }
 
         private static void PlaceOptionalProp(Transform parent, GameObject prefab, Vector3 pos, float yaw, float scale, float groundY, List<Transform> audit)

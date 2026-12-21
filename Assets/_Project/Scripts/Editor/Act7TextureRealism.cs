@@ -110,6 +110,8 @@ namespace TheDelivery.EditorTools
             { "Pbr_RoofTile", 6f }, { "Pbr_CorrugatedTin", 6f },
             { "ConcreteOld", 8f }, { "AsphaltWet", 12f }, { "VilaPlasterOchre", 7f }, { "VilaBrick", 7f }, { "HouseGrey", 7f },
             { "Act7Curb", 6f }, { "Act7WallCoping", 6f }, { "Act7AwningSlate", 5f }, { "Act7UrbanGround", 18f },
+            // 2026-12-19: estrutura da delegacia sem atlas (Act7PrecinctTiled) — mesma sujeira macro do resto da cena
+            { "Act7Precinct_Concrete", 9f }, { "Act7Precinct_Blue", 8f }, { "Act7Precinct_Granite", 6f },
         };
 
         /// <summary>Período alvo (m) da textura base: corrige pisos com a foto esticada (ex.: terra do ferro-velho).</summary>
@@ -334,12 +336,14 @@ namespace TheDelivery.EditorTools
             EditorUtility.SetDirty(mat);
 
             int placed = 0;
-            foreach (var car in scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).Where(t => t.name == "ViaturaInterceptor").ToList())
+            // 2026-12-19: também a viatura da Meshy ("ViaturaMeshy", portas brancas) — o corpo é a maior malha que não é adesivo
+            foreach (var car in scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Transform>(true)).Where(t => t.name == "ViaturaInterceptor" || t.name == "ViaturaMeshy").ToList())
             {
                 foreach (Transform old in car.Cast<Transform>().Where(c => c.name.StartsWith("AdesivoPoliciaCivil")).ToList())
                     Object.DestroyImmediate(old.gameObject);
                 var body = car.GetComponentsInChildren<MeshRenderer>(true)
-                    .Where(r => r.sharedMaterials.Any(m => m != null && m.name == "Act7_PoliceInterceptor"))
+                    .Where(r => !r.name.StartsWith("AdesivoPoliciaCivil") &&
+                                (car.name == "ViaturaMeshy" || r.sharedMaterials.Any(m => m != null && m.name == "Act7_PoliceInterceptor")))
                     .OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
                 if (body == null) continue;
                 var mf = body.GetComponent<MeshFilter>();

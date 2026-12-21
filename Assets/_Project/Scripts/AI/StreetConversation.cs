@@ -74,8 +74,33 @@ namespace TheDelivery.AI
             m.current = state;
         }
 
+        // --- Conversa livre com a Clear (2026-12-20, NPCInteractable) -------------------------------------------
+        private Animator heldFor;
+
+        /// <summary>A Clear puxou conversa com <paramref name="who"/>: a troca de turnos para, <paramref name="who"/> fica no Idle
+        /// e o outro ouvindo (e segue virando a cabeça para ela); a cabeça de <paramref name="who"/> fica com o close do diálogo.</summary>
+        public void HoldForTalk(Animator who, bool playIdle = true)
+        {
+            heldFor = who;
+            Member other = who == a.animator ? b : a;
+            Play(other, Pick(other.listenStates));
+            // (2026-12-20, pedido) quem conversa com a Clear fica parado, no Idle, como ela (se o NPCInteractable não
+            // trouxe o próprio — o Breathing Idle da Clear assado no esqueleto dele, estado "TalkIdle")
+            if (!playIdle) return;
+            Member held = who == a.animator ? a : b;
+            if (held.animator != null && held.animator.HasState(0, Animator.StringToHash("Idle"))) Play(held, "Idle");
+        }
+
+        /// <summary>Fim da conversa livre: a dupla volta a conversar entre si.</summary>
+        public void ReleaseTalk()
+        {
+            heldFor = null;
+            nextTurn = Time.time + Random.Range(0.8f, 2f);
+        }
+
         private void Update()
         {
+            if (heldFor != null) return;
             if (Time.time < nextTurn) return;
             aTalks = !aTalks;
             Member talker = aTalks ? a : b, listener = aTalks ? b : a;
@@ -103,6 +128,7 @@ namespace TheDelivery.AI
             foreach (var m in new[] { a, b })
             {
                 if (m.animator == null || m.head == null) continue;
+                if (m.animator == heldFor) { m.lookWeight = 0f; continue; }   // o close do diálogo cuida da cabeça dele
                 Transform root = m.animator.transform;
                 Vector3 to = clear.position - m.head.position;
                 Vector3 flat = Vector3.ProjectOnPlane(to, Vector3.up);

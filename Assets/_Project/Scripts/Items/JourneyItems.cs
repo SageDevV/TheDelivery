@@ -29,6 +29,12 @@ namespace TheDelivery.Items
         public string EquipHint;
         public string ConsumedNote;
         public string BrokenNote;
+        /// <summary>(2026-12-21) Explicação enquanto o "Usar" do inventário está ligado (ex.: "Usar: ligar para a Marina").</summary>
+        public string UseHint;
+        /// <summary>Explicação depois de usado, quando o item continua com ela (o celular volta ao bolso).</summary>
+        public string UsedNote;
+        /// <summary>Modelo em Resources/ItemShowcase (vazio = o próprio <see cref="Id"/>).</summary>
+        public string Model;
     }
 
     /// <summary>
@@ -80,6 +86,11 @@ namespace TheDelivery.Items
 
         private static readonly JourneyItem[] catalog =
         {
+            // (2026-12-21, pedido) Ato 1: ela pega o celular da mesa (vitrine) e liga para a Marina pelo inventário (Usar)
+            new JourneyItem { Id = "phone_cafe", Name = "Celular", Act = GameAct.Act1,
+                Description = "O celular dela, em cima da mesa do café. Bateria cheia, sinal de sobra.",
+                UseHint = "Usar: ligar para a Marina e chamar ela para o café.",
+                UsedNote = "Ligou para a Marina e chamou ela para o café. Voltou para o bolso." },
             new JourneyItem { Id = "food_bag", Name = "Sacola de comida", Act = GameAct.Act3,
                 Description = "O lanche do aplicativo, num saco de papel pardo. O entregador fez questão de entregar na mão.",
                 ConsumedNote = "Foi desembrulhada na bancada da cozinha." },
@@ -186,6 +197,45 @@ namespace TheDelivery.Items
             if (Found(id)) Set(id, JourneyState.Broken);
         }
 
+        // ------------------------------------------------------------------ usar (2026-12-21)
+        // O "Usar" do inventário não equipa nada: roda a ação que o roteiro ligou para o item (o celular do Ato 1 liga
+        // para a Marina). Sem ação ligada, o inventário nem mostra o botão.
+        private static readonly Dictionary<string, Action> uses = new Dictionary<string, Action>();
+
+        /// <summary>Liga (ou desliga, com null) o "Usar" do item no inventário.</summary>
+        public static void SetUse(string id, Action use)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            if (use == null) uses.Remove(id); else uses[id] = use;
+            Changed?.Invoke(id);
+        }
+
+        /// <summary>Ela tem o item e o roteiro ligou um "Usar" para ele agora.</summary>
+        public static bool CanUse(string id) => !string.IsNullOrEmpty(id) && uses.ContainsKey(id) && InHand(id);
+
+        /// <summary>Roda o "Usar" (o inventário já fechou). Devolve false se não havia o que fazer.</summary>
+        public static bool Use(string id)
+        {
+            if (!CanUse(id)) return false;
+            var a = uses[id];
+            Debug.Log($"[JourneyItems] usou {id}");
+            a?.Invoke();
+            return true;
+        }
+
+        /// <summary>Marca que o item já foi usado (continua com ela: a folha troca a dica pelo <see cref="JourneyItem.UsedNote"/>).</summary>
+        public static void MarkUsed(string id)
+        {
+            if (Find(id) == null || Used(id)) return;
+            SaveManager.SetNumber(Key + id + ".used", 1f);
+            Changed?.Invoke(id);
+        }
+
+        public static bool Used(string id) => SaveManager.GetNumber(Key + id + ".used", 0f) > 0.5f;
+
+        /// <summary>Nome do modelo em Resources/ItemShowcase.</summary>
+        public static string ModelFor(JourneyItem item) => item == null ? null : string.IsNullOrEmpty(item.Model) ? item.Id : item.Model;
+
         // ------------------------------------------------------------------ combinar
         public static IReadOnlyList<JourneyRecipe> Recipes => recipes;
 
@@ -239,7 +289,9 @@ namespace TheDelivery.Items
         public static string Explain(JourneyItem item, JourneyState s) => s switch
         {
             JourneyState.Equippable => "Pode ser equipado. " + item.EquipHint,
-            JourneyState.Carried => "Guardado com ela. Ainda não foi usado.",
+            JourneyState.Carried => CanUse(item.Id) && !string.IsNullOrEmpty(item.UseHint) ? "Guardado com ela. " + item.UseHint
+                                  : Used(item.Id) && !string.IsNullOrEmpty(item.UsedNote) ? "Guardado com ela. " + item.UsedNote
+                                  : "Guardado com ela. Ainda não foi usado.",
             JourneyState.Consumed => "Já foi consumido. " + item.ConsumedNote,
             JourneyState.Broken => "Não serve mais. " + item.BrokenNote,
             _ => "",

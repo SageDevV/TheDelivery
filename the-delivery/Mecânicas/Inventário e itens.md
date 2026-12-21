@@ -26,6 +26,7 @@ Ao pegar qualquer item, o **modelo dele aparece no centro da tela girando**, com
 
 | Ato | Item | Interação |
 |---|---|---|
+| 1 | Celular | Pegar o celular (mesa do café); depois Usar no inventário liga para a Marina |
 | 3 | Sacola de comida | Pegar a sacola (da mão do entregador) |
 | 3 | Hambúrguer | Pegar a comida (bancada) |
 | 5 | Barra de ferro | Puxar a chapa solta |
@@ -67,6 +68,20 @@ Tecla **I** (ou Select no controle) abre o **inventário**: todos os itens que a
 - Receitas em `JourneyItems.recipes` (`JourneyRecipe`: A, B, Result, Hint, Done); hoje só **barra + arame = gancho**. Uma receita nova é uma linha; quem guarda o item no próprio sistema ouve `JourneyItems.Combined` (o `Act5Inventory` já ouve).
 - **Ato 5:** com as duas partes na mão, ela pensa "Se eu dobrar o arame na ponta da barra... vira um gancho." e aparece no alto da tela a tira "[I] Inventário · [C] Combinar" (`InventoryMenu.Hint`, no visual da capa do caderno). Tentar alcançar a chave sem combinar repete a dica. Depois de juntar: "Pronto... um gancho. Agora eu alcanço a chave." O prompt antigo "Dobrar o arame na ponta da barra" saiu.
 - Vídeo: Drive `CombinarItens.mp4` (1u_dvpfaiDIGbxDXzhN373v9_GHVFql_x); prep `combine` (marcador "150 Assets/Scenes/Boot.unity combine").
+
+## Usar itens (2026-12-21)
+Pedido: no Ato 1, depois de a Clear pegar o celular, aparece que ela pegou o item; depois ela abre o inventário, escolhe o Celular e clica em **Usar** para ligar para a Marina. **Usar aqui não equipa o celular na mão: faz a ligação.**
+- `JourneyItems.SetUse(id, ação)` liga o "Usar" de um item; `null` desliga. Só o roteiro liga. Sem uso ligado, o inventário nem mostra o botão.
+- No inventário: **F** (X do controle, ou clique em "[F] Usar", no rodapé entre a dica e o "[C] Combinar"). O inventário fecha de verdade e a ação roda.
+- A folha mostra a dica do uso enquanto ele está ligado ("Guardado com ela. Usar: ligar para a Marina e chamar ela para o café."). Depois de usado (`MarkUsed`), mostra o `UsedNote` ("Ligou para a Marina... Voltou para o bolso."). O item continua NA BOLSA.
+- **Sentada:** o inventário também abre com a Clear sentada numa cadeira livre para levantar, nunca no meio de um diálogo. O celular do Ato 1 fica na mesa dela.
+- **Ato 1:** F no celular ("Pegar o celular") abre a vitrine Novo item: Celular (NA BOLSA). Depois aparece a tira "[I] Inventário · Celular · [F] Usar", repetida com o lembrete de ligar a cada 30 s. Usar inicia a ligação de sempre (tela do celular, chamando, conversa, desliga, bolso).
+  - Retomada depois da ligação: o celular já está na bolsa, usado (`GrantPhoneAfterCall`).
+- Modelo: `Resources/ItemShowcase/phone_cafe`, a peça Phone do `Models/Cafe/Tables.fbx` com o `Tables_Mat`. O gerador `ItemJourneyPrefabs` aceita `FBX#filho` e põe de pé a peça que estava deitada.
+  - A vitrine usa esse prefab: o celular da mesa é estático, o Unity junta as malhas ao rodar e a cópia saía vazia.
+- **Efeito colateral:** rodar o gerador de novo atualizou a foto do fusível para o modelo da Meshy (`FuseCartridge_Fit`). Antes ela usava uma malha errada do `Condo.fbx`.
+- Teste: prep `marinacall` (`MarinaCallDemo`, teclas de verdade: F → vitrine → I → F). Vídeo: Drive `Ato1_CelularInventario.mp4` (14S8Ycc8tLiFQZSpQ692oSnmGrXoPlIq0), Área de Trabalho `Ato1_CelularInventario_HQ.mp4`. Não commitado.
+- Gravador (`DemoFrameRecorder`): a câmera da UI usava a layer 31, a mesma do estúdio da vitrine (`ItemStudio.Layer`), e filmava o item gigante por cima da tela. Agora pula essa layer (só afeta as gravações).
 
 ## Bancada
 `CounterDropPoint` é um ponto da bancada onde ela **deixa ou pega** um item específico. Só funciona depois de armado pelo diretor (mesmo padrão do celular). Ver [[Interação]].

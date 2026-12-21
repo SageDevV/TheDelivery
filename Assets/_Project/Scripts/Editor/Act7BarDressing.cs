@@ -99,8 +99,9 @@ namespace TheDelivery.EditorTools
             n += P(pool, "BS_PoolBalls", pc + Vector3.up * FeltTop, 90f, col: false);
             n += P(pool, "BS_CueOnTable", pc + new Vector3(0.12f, FeltTop, -0.1f), 104f, col: false);
             n += P(pool, "BB_PoolLamp", pc + Vector3.up * 2.06f, 90f, col: false, stat: false);
-            foreach (float sz in new[] { -0.75f, 0.75f })
-                Act7PbrFactory.TiledBox(pool, "CorrenteLuminaria", pc + new Vector3(0f, (2.08f + Ceil) * 0.5f, sz), new Vector3(0.012f, Ceil - 2.08f, 0.012f), pal.darkIron, 1f, collider: false);
+            // 2026-12-18: a luminária da Meshy tem a haste mais curta (±0,67 m, topo em 2,06): correntes em ±0,6 desde 2,05
+            foreach (float sz in new[] { -0.6f, 0.6f })
+                Act7PbrFactory.TiledBox(pool, "CorrenteLuminaria", pc + new Vector3(0f, (2.05f + Ceil) * 0.5f, sz), new Vector3(0.012f, Ceil - 2.05f, 0.012f), pal.darkIron, 1f, collider: false);
             var spot = Light(pool, "LuzSinuca", pc + Vector3.up * 1.78f, new Color(1f, 0.84f, 0.58f), 4.2f, 16f);
             spot.type = LightType.Spot; spot.spotAngle = 118f; spot.innerSpotAngle = 70f;
             spot.transform.rotation = Quaternion.Euler(90f, 0f, 0f);

@@ -1251,7 +1251,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 3a2480db427e0a549ac82601d6d1236b, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: dc78c5979b862434d976fd5bd9d22ddb, type: 2}
+      objectReference: {fileID: 9100000, guid: 55379be8eae283d4d8e1989320c8c52b, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1259,6 +1259,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a2480db427e0a549ac82601d6d1236b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 20001845}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a2480db427e0a549ac82601d6d1236b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 20001846}
   m_SourcePrefab: {fileID: 100100000, guid: 3a2480db427e0a549ac82601d6d1236b, type: 3}
 --- !u!4 &20001842 stripped
 Transform:
@@ -1291,6 +1294,30 @@ MonoBehaviour:
   target: {fileID: 0}
   leaveAt: 0.7
   vanishAt: 0.97
+--- !u!114 &20001846
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 20001843}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52dcfe7fb3017b74787ce01502d185dc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Interaction.NPCInteractable
+  bank: {fileID: 11400000, guid: 2ad7c2f14279fda438a41ea6c0608458, type: 2}
+  prompt: Conversar
+  mediumShot: 1
+  allowTilt: 1
+  shotAngle: 0
+  turnToClear: 1
+  idleState: TalkIdle
+  voice: 1
+  hmPitch: 1
+  hmVolume: 0.9
+  colliderRadius: 0.4
+  hostile: 0
 --- !u!1 &29238955
 GameObject:
   m_ObjectHideFlags: 0
@@ -44976,7 +45003,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 69808e51a5bfcaa41946e6fd2fca416c, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 5b4ee6e53dc8b0b4da55e4e568398749, type: 2}
+      objectReference: {fileID: 9100000, guid: e9093aa27c84df64bbea5c406c5c9f0a, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -44984,6 +45011,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 69808e51a5bfcaa41946e6fd2fca416c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1536706841}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 69808e51a5bfcaa41946e6fd2fca416c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1536706842}
   m_SourcePrefab: {fileID: 100100000, guid: 69808e51a5bfcaa41946e6fd2fca416c, type: 3}
 --- !u!4 &1536706838 stripped
 Transform:
@@ -45016,6 +45046,30 @@ MonoBehaviour:
   target: {fileID: 0}
   leaveAt: 0.7
   vanishAt: 0.97
+--- !u!114 &1536706842
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1536706839}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52dcfe7fb3017b74787ce01502d185dc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Interaction.NPCInteractable
+  bank: {fileID: 11400000, guid: 850cdadabb400a741abbba7784d0ab01, type: 2}
+  prompt: Conversar
+  mediumShot: 1
+  allowTilt: 1
+  shotAngle: 0
+  turnToClear: 1
+  idleState: TalkIdle
+  voice: 0
+  hmPitch: 1
+  hmVolume: 0.9
+  colliderRadius: 0.4
+  hostile: 0
 --- !u!1 &1538912303
 GameObject:
   m_ObjectHideFlags: 0
@@ -45168,7 +45222,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 4527088aa2426f249a6b76a8b509b66f, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 4d686d1f8de3ec849ab88c6487b909e5, type: 2}
+      objectReference: {fileID: 9100000, guid: 4242e6b47e5ced44ab69c01a0911083e, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -45176,6 +45230,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4527088aa2426f249a6b76a8b509b66f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1539793663}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4527088aa2426f249a6b76a8b509b66f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1539793664}
   m_SourcePrefab: {fileID: 100100000, guid: 4527088aa2426f249a6b76a8b509b66f, type: 3}
 --- !u!4 &1539793660 stripped
 Transform:
@@ -45208,6 +45265,30 @@ MonoBehaviour:
   target: {fileID: 0}
   leaveAt: 0.7
   vanishAt: 0.97
+--- !u!114 &1539793664
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1539793661}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52dcfe7fb3017b74787ce01502d185dc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Interaction.NPCInteractable
+  bank: {fileID: 11400000, guid: 5aaf96934aa600c4fa881f4883c00155, type: 2}
+  prompt: Conversar
+  mediumShot: 1
+  allowTilt: 1
+  shotAngle: 0
+  turnToClear: 1
+  idleState: TalkIdle
+  voice: 0
+  hmPitch: 1
+  hmVolume: 0.9
+  colliderRadius: 0.4
+  hostile: 0
 --- !u!1 &1540043765
 GameObject:
   m_ObjectHideFlags: 0
@@ -46101,7 +46182,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 633a581c77e0b5f45a7e6a19aa0dd3a2, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 35eb8da5223360b40b21027bcac6bd09, type: 2}
+      objectReference: {fileID: 9100000, guid: 468afa0129597c74c8f5b32f9f4e6865, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -46109,6 +46190,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 633a581c77e0b5f45a7e6a19aa0dd3a2, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1578032472}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 633a581c77e0b5f45a7e6a19aa0dd3a2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1578032473}
   m_SourcePrefab: {fileID: 100100000, guid: 633a581c77e0b5f45a7e6a19aa0dd3a2, type: 3}
 --- !u!4 &1578032469 stripped
 Transform:
@@ -46141,6 +46225,30 @@ MonoBehaviour:
   target: {fileID: 0}
   leaveAt: 0.7
   vanishAt: 0.97
+--- !u!114 &1578032473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1578032470}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52dcfe7fb3017b74787ce01502d185dc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Interaction.NPCInteractable
+  bank: {fileID: 11400000, guid: e3631b093ae0d824b873c2f762efb56b, type: 2}
+  prompt: Conversar
+  mediumShot: 1
+  allowTilt: 1
+  shotAngle: 0
+  turnToClear: 1
+  idleState: TalkIdle
+  voice: 1
+  hmPitch: 1
+  hmVolume: 0.9
+  colliderRadius: 0.4
+  hostile: 0
 --- !u!1 &1582318949
 GameObject:
   m_ObjectHideFlags: 0

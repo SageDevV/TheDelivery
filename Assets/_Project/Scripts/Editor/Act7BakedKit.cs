@@ -24,6 +24,8 @@ namespace TheDelivery.EditorTools
         /// <summary>Malha original do kit (antes da troca pela versão Meshy).</summary>
         public static Mesh GetOriginalMesh(string meshName) => Originals.TryGetValue(meshName, out var m) ? m : GetMesh(meshName);
         public const string MeshyDir = "Assets/_Project/Models/Act7/Meshy";
+        /// <summary>Viatura da Meshy que substitui o Interceptor importado na frente da delegacia (2026-12-19).</summary>
+        public const string PoliceCarMeshy = "Act7_PoliceCar";
 
         public static void LoadAll(StringBuilder log)
         {
@@ -305,8 +307,30 @@ namespace TheDelivery.EditorTools
             var interceptorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Imports/Police Car & Helicopter/Prefabs/Interceptor.prefab");
             Material urpPoliceMat = GetOrCreatePoliceInterceptorMaterial();
             float roofY = 1.66f;
+            // centro e meia largura do giroflex no teto (espaço local da viatura) e a frente (farol)
+            float barZ = -0.08f, barHalfX = 0.30f, frontZ = 2.45f;
 
-            if (interceptorPrefab != null)
+            // 2026-12-19: viatura genérica preta e branca da Meshy (Act7_PoliceCar) no lugar do Interceptor importado;
+            // adesivos "POLÍCIA CIVIL" (Act7TextureRealism) e giroflex/luzes continuam os do jogo, medidos na malha nova
+            if (HasMeshyPart(PoliceCarMeshy))
+            {
+                var car = PlaceMeshyPart(go.transform, PoliceCarMeshy, Vector3.zero, Quaternion.identity, Vector3.one, "ViaturaMeshy", batchStatic: true);
+                var mesh = car.GetComponent<MeshFilter>().sharedMesh;
+                Bounds mb = mesh.bounds;
+                var bc = car.AddComponent<BoxCollider>();
+                bc.center = mb.center; bc.size = new Vector3(mb.size.x * 0.92f, mb.size.y, mb.size.z);   // retrovisores fora
+                roofY = mb.max.y;
+                // giroflex = o que está a até 8 cm do topo
+                var top = mesh.vertices.Where(v => v.y > mb.max.y - 0.08f).ToList();
+                if (top.Count > 0)
+                {
+                    barZ = (top.Min(v => v.z) + top.Max(v => v.z)) * 0.5f;
+                    barHalfX = Mathf.Clamp((top.Max(v => v.x) - top.Min(v => v.x)) * 0.25f, 0.18f, 0.40f);
+                }
+                frontZ = mb.max.z - 0.45f;
+                audit?.Add(car.transform);
+            }
+            else if (interceptorPrefab != null)
             {
                 var inst = Act7SceneSetup.PlacePrefabGrounded(go.transform, interceptorPrefab, worldPos, yaw, 1.0f, 0f);
                 if (inst != null)
@@ -343,12 +367,17 @@ namespace TheDelivery.EditorTools
             // Luzes emissivas discretas + fontes de luz azul e vermelha posicionadas exatamente no giroflex real do teto
             var redMat = Act7SceneSetup.MakeMat("Act7PoliceBarRed", new Color(1f, 0.14f, 0.10f), 0.2f, new Color(5.5f, 0.6f, 0.4f));
             var blueMat = Act7SceneSetup.MakeMat("Act7PoliceBarBlue", new Color(0.14f, 0.45f, 1f), 0.2f, new Color(0.5f, 2.2f, 6.2f));
-            Act7SceneSetup.Box(go.transform, "GiroflexGlowEsq", go.transform.TransformPoint(new Vector3(-0.30f, roofY - 0.03f, -0.08f)), new Vector3(0.42f, 0.11f, 0.20f), blueMat, yaw, collider: false);
-            Act7SceneSetup.Box(go.transform, "GiroflexGlowDir", go.transform.TransformPoint(new Vector3( 0.30f, roofY - 0.03f, -0.08f)), new Vector3(0.42f, 0.11f, 0.20f), redMat, yaw, collider: false);
+            if (!HasMeshyPart(PoliceCarMeshy) || !File.Exists($"{MeshyDir}/{PoliceCarMeshy}/{PoliceCarMeshy}_Emission.png"))
+            {   // a viatura da Meshy acende as lentes pela máscara de emissão; o Interceptor usa as caixas
+                Act7SceneSetup.Box(go.transform, "GiroflexGlowEsq", go.transform.TransformPoint(new Vector3(-barHalfX, roofY - 0.03f, barZ)), new Vector3(0.42f, 0.11f, 0.20f), blueMat, yaw, collider: false);
+                Act7SceneSetup.Box(go.transform, "GiroflexGlowDir", go.transform.TransformPoint(new Vector3( barHalfX, roofY - 0.03f, barZ)), new Vector3(0.42f, 0.11f, 0.20f), redMat, yaw, collider: false);
+            }
 
+            // no Interceptor o vermelho fica à direita (+x); na viatura da Meshy a lente azul é a da direita
+            float redSide = HasMeshyPart(PoliceCarMeshy) ? -1f : 1f;
             var redL = new GameObject("SirenRed").AddComponent<Light>();
             redL.transform.SetParent(go.transform, false);
-            redL.transform.localPosition = new Vector3(0.32f, roofY + 0.14f, -0.08f);
+            redL.transform.localPosition = new Vector3(redSide * (barHalfX + 0.02f), roofY + 0.14f, barZ);
             redL.type = LightType.Point;
             redL.color = new Color(1.0f, 0.14f, 0.12f);
             redL.range = 24f;
@@ -357,7 +386,7 @@ namespace TheDelivery.EditorTools
 
             var blueL = new GameObject("SirenBlue").AddComponent<Light>();
             blueL.transform.SetParent(go.transform, false);
-            blueL.transform.localPosition = new Vector3(-0.32f, roofY + 0.14f, -0.08f);
+            blueL.transform.localPosition = new Vector3(-redSide * (barHalfX + 0.02f), roofY + 0.14f, barZ);
             blueL.type = LightType.Point;
             blueL.color = new Color(0.14f, 0.46f, 1.0f);
             blueL.range = 24f;
@@ -367,7 +396,7 @@ namespace TheDelivery.EditorTools
             // Faróis baixos acesos da viatura estacionada
             var headL = new GameObject("FarolViatura").AddComponent<Light>();
             headL.transform.SetParent(go.transform, false);
-            headL.transform.localPosition = new Vector3(0f, 0.72f, 2.45f);
+            headL.transform.localPosition = new Vector3(0f, 0.72f, frontZ);
             headL.transform.localRotation = Quaternion.Euler(10f, 0f, 0f);
             headL.type = LightType.Spot;
             headL.color = new Color(0.95f, 0.96f, 1.0f);

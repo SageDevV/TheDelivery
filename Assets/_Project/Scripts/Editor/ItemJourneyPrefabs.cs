@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Text;
 using TheDelivery.UI;
 using UnityEditor;
@@ -20,9 +21,10 @@ namespace TheDelivery.EditorTools
         private const string Dir = "Assets/_Project/Resources/ItemShowcase";
         private static double nextPoll;
 
-        // id, asset (FBX/prefab) ou "kit:<malha do Act7BakedKit>", material opcional que substitui todos os slots
+        // id, asset (FBX/prefab) ou "kit:<malha do Act7BakedKit>" ou "<FBX>#<filho>" (só uma peça do FBX), material opcional que substitui todos os slots
         private static readonly (string id, string source, string mat)[] Specs =
         {
+            ("phone_cafe", "Assets/_Project/Models/Cafe/Tables.fbx#Phone", "Assets/_Project/Models/Cafe/Tables_Mat.mat"),   // (2026-12-21) o celular da mesa do Ato 1
             ("food_bag", "Assets/_Project/Models/FoodBag.fbx", null),
             ("burger", "Assets/_Project/Prefabs/Food.prefab", null),
             ("key", "Assets/_Project/Models/Ship/CellProps/Key/Key.fbx", "Assets/_Project/Models/Ship/CellProps/Key/Key.mat"),
@@ -59,6 +61,32 @@ namespace TheDelivery.EditorTools
                 {
                     if (!kitLoaded) { Act7BakedKit.LoadAll(null); kitLoaded = true; }
                     src = Act7BakedKit.PlaceLocal(temp.transform, source.Substring(4), Vector3.zero, Quaternion.identity, 1f);
+                }
+                else if (source.Contains("#"))
+                {
+                    // uma peça só de um FBX com várias (o celular é um filho do Tables.fbx da Cafeteria)
+                    string path = source.Substring(0, source.IndexOf('#')), child = source.Substring(source.IndexOf('#') + 1);
+                    var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                    if (asset != null)
+                    {
+                        var whole = (GameObject)Object.Instantiate(asset);
+                        var part = whole.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == child);
+                        if (part != null)
+                        {
+                            part.SetParent(temp.transform, true);
+                            src = part.gameObject;
+                            // peça deitada na cena (o celular em cima da mesa): fica de pé para a foto, com a tela
+                            // inclinada para cima, senão gira de lado como uma lâmina
+                            var pr = part.GetComponentInChildren<Renderer>();
+                            if (pr != null)
+                            {
+                                Vector3 sz = pr.bounds.size;
+                                if (sz.y < 0.25f * Mathf.Min(sz.x, sz.z))
+                                    part.rotation = Quaternion.AngleAxis(sz.z >= sz.x ? 75f : -75f, sz.z >= sz.x ? Vector3.right : Vector3.forward) * part.rotation;
+                            }
+                        }
+                        Object.DestroyImmediate(whole);
+                    }
                 }
                 else
                 {

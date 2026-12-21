@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using Unity.Collections;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace TheDelivery.Player
 {
@@ -146,9 +147,13 @@ namespace TheDelivery.Player
         private readonly List<Canvas> overlayCanvases = new List<Canvas>();
 
         /// <summary>
-        /// Desenha a câmera de novo, sob demanda, num RenderTexture do tamanho pedido — COM a UI:
-        /// os Canvas em Overlay (pensamentos, pálpebras, fade) não aparecem num render de câmera,
-        /// então viram Screen Space - Camera só durante este render e voltam em seguida.
+        /// Desenha a câmera de novo, sob demanda, num RenderTexture do tamanho pedido — COM a UI.
+        /// Os Canvas em Overlay (legenda, faixas de cinema, pensamentos, pálpebras, fade) não aparecem num render de câmera.
+        /// Antes eles viravam Screen Space - Camera DESTA câmera e entravam antes do pós-processamento: o desfoque de foco do
+        /// close borrava a legenda e as faixas pretas seguiam a profundidade da cena (a cabeça "furava" a faixa de cima).
+        /// Agora, como no jogo, a UI vai POR CIMA do quadro pronto: uma câmera só de UI (sem pós, sem névoa, sem volume)
+        /// desenha os Canvas duas vezes — sobre preto e sobre branco —, o que dá cor e transparência exatas por pixel, e o
+        /// resultado é composto sobre o quadro (2026-12-20).
         /// </summary>
         private Texture2D CaptureFromCamera()
         {
@@ -167,44 +172,121 @@ namespace TheDelivery.Player
                 renderTarget = new RenderTexture(RenderSize.x, RenderSize.y, 24, RenderTextureFormat.ARGB32);
             }
 
-            // O quadro de destino ANTES de converter as telas sobrepostas: com a câmera ainda na janela do
-            // Editor (achatada), o canvas era dimensionado para ela e cobria só uma faixa do quadro 16:9
-            // (o clarão aparecia como um retângulo). 2026-11-20.
             var prevTarget = cam.targetTexture;
             cam.targetTexture = renderTarget;
-
-            overlayCanvases.Clear();
-            foreach (var cv in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude))
-                if (cv.isRootCanvas && cv.enabled && cv.renderMode == RenderMode.ScreenSpaceOverlay)
-                {
-                    overlayCanvases.Add(cv);
-                    cv.renderMode = RenderMode.ScreenSpaceCamera;
-                    cv.worldCamera = cam;
-                    // colado na lente: nada da cena passa na frente da UI. Com o plano de corte muito curto (0,05 m, ao volante no
-                    // Ato 6) o texto TMP sumia do quadro: nunca menos que 0,1 m.
-                    cv.planeDistance = cam.nearClipPlane < 0.1f ? 0.1f : cam.nearClipPlane + 0.001f;
-                }
-            Canvas.ForceUpdateCanvases();
-
             // limpa de preto: uma câmera com recorte (tela larga) não pinta as faixas
             var prevActive = RenderTexture.active;
             RenderTexture.active = renderTarget; GL.Clear(true, true, Color.black); RenderTexture.active = prevActive;
             cam.Render();
             cam.targetTexture = prevTarget;
 
-            foreach (var cv in overlayCanvases)
+            overlayCanvases.Clear();
+            foreach (var cv in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude))
+                if (cv.isRootCanvas && cv.enabled && cv.renderMode == RenderMode.ScreenSpaceOverlay)
+                    overlayCanvases.Add(cv);
+            RenderTexture final = renderTarget;
+            if (overlayCanvases.Count > 0 && RenderUi())
             {
-                cv.renderMode = RenderMode.ScreenSpaceOverlay;
-                cv.worldCamera = null;
+                if (compositeMat == null)
+                {
+                    var sh = Shader.Find("Hidden/TheDelivery/UiOverComposite");
+                    if (sh != null) compositeMat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
+                }
+                if (compositeMat != null)
+                {
+                    compositeMat.SetTexture("_UiB", uiOnBlack);
+                    compositeMat.SetTexture("_UiW", uiOnWhite);
+                    Graphics.Blit(renderTarget, composite, compositeMat);
+                    final = composite;
+                }
             }
 
-            var prev = RenderTexture.active;
-            RenderTexture.active = renderTarget;
             var tex = new Texture2D(RenderSize.x, RenderSize.y, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, RenderSize.x, RenderSize.y), 0, 0);
-            tex.Apply(false);
-            RenderTexture.active = prev;
+            ReadInto(final, tex);
             return tex;
+        }
+
+        private Camera uiCam;
+        private RenderTexture uiOnBlack, uiOnWhite, composite;
+        private Material compositeMat;
+
+        private static void ReadInto(RenderTexture rt, Texture2D t)
+        {
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            t.Apply(false);
+            RenderTexture.active = prev;
+        }
+
+        private static int FreeLayer()
+        {
+            // (2026-12-21) nunca a layer do estúdio da vitrine/inventário (ItemStudio, 31): a câmera da UI filmaria o item
+            for (int l = 31; l >= 8; l--) if (l != TheDelivery.UI.ItemStudio.Layer && string.IsNullOrEmpty(LayerMask.LayerToName(l))) return l;
+            return 31;
+        }
+
+        private RenderTexture Sized(RenderTexture rt, int depth)
+        {
+            if (rt != null && rt.width == RenderSize.x && rt.height == RenderSize.y) return rt;
+            if (rt != null) rt.Release();
+            return new RenderTexture(RenderSize.x, RenderSize.y, depth, RenderTextureFormat.ARGB32);
+        }
+
+        /// <summary>Os Canvas em Overlay, sozinhos, sobre preto e sobre branco. Falso se não deu para montar a câmera.</summary>
+        private bool RenderUi()
+        {
+            if (uiCam == null)
+            {
+                var go = new GameObject("DemoFrameRecorder_UiCam") { hideFlags = HideFlags.HideAndDontSave };
+                go.transform.position = new Vector3(0f, -5000f, 0f);
+                uiCam = go.AddComponent<Camera>();
+                uiCam.enabled = false;
+                uiCam.clearFlags = CameraClearFlags.SolidColor;
+                uiCam.nearClipPlane = 0.01f; uiCam.farClipPlane = 10f;
+                uiCam.allowHDR = false; uiCam.allowMSAA = false; uiCam.useOcclusionCulling = false;
+                var data = uiCam.GetUniversalAdditionalCameraData();
+                data.renderPostProcessing = false;
+                data.antialiasing = AntialiasingMode.None;
+                data.renderShadows = false;
+                data.volumeLayerMask = 0;              // nenhum Volume: sem névoa volumétrica, sem cor, sem nada
+                data.requiresDepthOption = CameraOverrideOption.Off;
+                data.requiresColorOption = CameraOverrideOption.Off;
+            }
+            uiOnBlack = Sized(uiOnBlack, 24);
+            uiOnWhite = Sized(uiOnWhite, 24);
+            composite = Sized(composite, 0);
+            int tmp = FreeLayer();
+            uiCam.cullingMask = 1 << tmp;             // a névoa Pure e o resto da cena ficam de fora
+            uiCam.targetTexture = uiOnBlack;          // antes de converter: o canvas se dimensiona pelo quadro 16:9
+
+            var sub = new List<Canvas>();
+            var subLayers = new List<int>();
+            foreach (var cv in overlayCanvases)
+            {
+                cv.renderMode = RenderMode.ScreenSpaceCamera;
+                cv.worldCamera = uiCam;
+                cv.planeDistance = 1f;
+                foreach (var c in cv.GetComponentsInChildren<Canvas>(true)) { sub.Add(c); subLayers.Add(c.gameObject.layer); c.gameObject.layer = tmp; }
+            }
+            Canvas.ForceUpdateCanvases();
+            try
+            {
+                uiCam.backgroundColor = Color.black; uiCam.targetTexture = uiOnBlack; uiCam.Render();
+                uiCam.backgroundColor = Color.white; uiCam.targetTexture = uiOnWhite; uiCam.Render();
+            }
+            finally
+            {
+                for (int i = 0; i < sub.Count; i++) if (sub[i] != null) sub[i].gameObject.layer = subLayers[i];
+                foreach (var cv in overlayCanvases)
+                {
+                    if (cv == null) continue;
+                    cv.renderMode = RenderMode.ScreenSpaceOverlay;
+                    cv.worldCamera = null;
+                }
+                uiCam.targetTexture = null;
+            }
+            return true;
         }
 
         private bool audioOpen;
@@ -213,6 +295,11 @@ namespace TheDelivery.Player
         {
             Time.captureFramerate = 0;
             if (renderTarget != null) renderTarget.Release();
+            if (uiOnBlack != null) uiOnBlack.Release();
+            if (uiOnWhite != null) uiOnWhite.Release();
+            if (composite != null) composite.Release();
+            if (uiCam != null) Destroy(uiCam.gameObject);
+            if (compositeMat != null) Destroy(compositeMat);
             if (audioOpen)
             {
                 AudioRenderer.Stop(); // não deixa o AudioRenderer aberto para a próxima gravação
