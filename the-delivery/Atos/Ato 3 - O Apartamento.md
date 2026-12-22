@@ -71,6 +71,31 @@ A Clear dorme e o [[Ato 4 - A Caçada]] começa na mesma cena.
 - Vizinho: o mapa metálico original (apagado no commit b79090e) voltou para `Textures/Neighbor/Neighbor_Metallic.png` com o GUID de antes; o `Neighbor.mat` liga o mapa. O mapa é quase todo preto (roupa e pele não são metal), então a aparência quase não muda: o material só deixou de apontar para um arquivo que não existia.
 - Luz da cama (`Bed_Light_mat`, pacote GeniusCrate): o mapa de emissão nunca veio no pacote; a referência quebrada foi limpa. Esse objeto só aparece na cena de demonstração do pacote, não no jogo.
 
+## Vizinho fecha a porta com a mão (21/12/2026)
+**O problema:** depois do diálogo, o Rafael tocava a animação "Closing" (Mixamo), mas a mão dele não chegava na porta. A folha fechava sozinha em 0,9 s e a mão direita empurrava o ar. Ele também ficava dentro do arco da folha, que o atravessava.
+
+**1ª tentativa (rejeitada):** IK em cima do clipe Mixamo antigo (esquerda na maçaneta, direita na borda). O usuário viu o vídeo e não aprovou: "tente gerar a animação do zero utilizando a porta da cena como referência".
+
+**A animação nova, feita do zero** (`Blender/build_neighbor_closedoor.py` → `Assets/_Project/Animation/NeighborCloseDoor.fbx`, 3,3 s a 30 fps):
+- Montada no Blender com o esqueleto do BreathingIdle e as medidas reais da porta 303 (folha 0,974 m, abre 95°, dobradiça, paredes e posição dos olhos da Clear).
+- **Roteiro:** a mão esquerda passa pela borda da porta aberta e se apoia na face de FORA da folha, com a palma chapada, os dedos retos inclinados ~50° para baixo, o polegar afastado e a 1,04 m do chão. Ele puxa a porta contornando o arco por fora, encarando a Clear, e solta a ~34°. A porta embala e bate no batente aos 2,42 s, na cara dela.
+- **Torção do braço (corrigida em 21/12):** o usuário notou que o braço torcia de forma nada natural ao puxar. Na pegada em gancho, o antebraço girava até 180° e virava de uma vez (351° em um quadro), e o punho dobrava 143°. A pegada nova gira o antebraço aos poucos (no máximo 65°, até 8° por quadro), o punho dobra no máximo 25° e o cotovelo fica para trás. O tronco também inclina um pouco para a porta. A pegada em gancho foi abandonada.
+- **Conferido no Blender, quadro a quadro:** nada atravessa a folha nem as paredes (0,0 cm, dedos e polegar incluídos), e o braço alcança a borda (erro de IK 0,0 cm). No Unity, os músculos Humanoid do braço esquerdo ficam longe do limite (máximo 0,76 de 1) e sem saltos.
+
+**No Unity** (`NeighborDoorCloser`, no objeto do Animator):
+- O clipe é Humanoid com avatar próprio e a raiz presa na pose. Ele está no estado Closing do `Neighbor.controller`, com IK nos pés.
+- A abertura da porta segue a curva gravada com o clipe, quadro a quadro. O som de fechar toca no clique.
+- Um IK leve leva o pulso esquerdo ao ponto exato do Blender (o retarget já bate a 0,0 cm).
+- No começo ele se acomoda em 0,25 s no ponto e na direção da animação. O ponto de surgir desceu para o chão de verdade (y 5,31). Antes ficava na altura da NavMesh e ele flutuava ~7 cm.
+- **Medido no jogo:** com a porta em movimento, a mão esquerda fica na folha (0 cm) em 14 de 15 amostras.
+
+**Ferramentas:**
+- Setup `NeighborCloseDoorSetup`: marcador `Temp/NeighborCloseDoor.pending`, menu "Ato 3 - Vizinho fecha a porta (animação nova)". Ele importa o FBX, troca o clipe, põe o spawn no chão, configura as curvas (de `Blender/neighbor_closedoor/CloseDoor_door.json`) e confere o retarget.
+- Gravação: prep `neighborclose` (visão da Clear + câmera alta do corredor).
+- Sonda de espaço: `NeighborSpaceProbe` (`Temp/NeighborSpaceProbe.pending`).
+- Vídeos: Ato3_VizinhoFechaPorta2 (1ª versão nova, braço torcendo) e Ato3_VizinhoFechaPorta3 (braço corrigido), no Drive e no Desktop (_HQ).
+- O script do Blender aceita `hook` para refazer a pegada antiga (só para comparar) e `cams=braco,mao2,clear,fora` para as prévias do braço.
+
 ## Arquivos-chave
 - `Assets/Scenes/Apartment.unity`
 - `Scripts/Narrative/Act3Director.cs`

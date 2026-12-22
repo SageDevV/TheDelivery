@@ -175,6 +175,42 @@ namespace TheDelivery.Interaction
         /// <summary>Ângulo de abertura (graus) somado ao yaw fechado.</summary>
         public float OpenAngle => openAngle;
 
+        /// <summary>Abertura atual em graus (0 = fechada, <see cref="OpenAngle"/> = aberta).</summary>
+        public float CurrentOpenDegrees => Mathf.DeltaAngle(closedYaw, transform.localEulerAngles.y);
+
+        /// <summary>Rotação no mundo que a porta tem FECHADA — referencial fixo do vão, com origem na dobradiça.</summary>
+        public Quaternion ClosedWorldRotation
+        {
+            get
+            {
+                Vector3 e = transform.localEulerAngles;
+                Quaternion q = Quaternion.Euler(e.x, closedYaw, e.z);
+                return transform.parent != null ? transform.parent.rotation * q : q;
+            }
+        }
+
+        /// <summary>
+        /// Roteiro conduz a folha quadro a quadro em vez da animação própria (2026-12-21: o vizinho do Ato 3 fecha a
+        /// porta com a mão e a folha segue a mão). <see cref="BeginDrive"/> para a animação e deixa a porta em Closing
+        /// (nem aberta nem fechada); <see cref="DriveOpenDegrees"/> gira a folha; <see cref="EndDrive"/> leva ao estado
+        /// final e dispara <see cref="StateChanged"/>, como o fim de uma animação normal.
+        /// </summary>
+        public void BeginDrive()
+        {
+            if (animationRoutine != null)
+            {
+                StopCoroutine(animationRoutine);
+                animationRoutine = null;
+            }
+            state = DoorState.Closing;
+        }
+
+        public void DriveOpenDegrees(float degrees) => SetYaw(closedYaw + degrees);
+
+        public void PlayCloseSound() => PlaySound(closeClip);
+
+        public void EndDrive(bool open) => FinishAnimation(open);
+
         /// <summary>
         /// Fecha a porta por ROTEIRO. No-op se já estiver fechada ou animando. Aguarde o
         /// fim com <see cref="IsClosed"/>.

@@ -1630,6 +1630,15 @@ namespace TheDelivery.Narrative
 
             anim.SetTrigger(neighborClosingTrigger);
 
+            // 2026-12-21: com o NeighborDoorCloser, ELE fecha a porta com as mãos durante o clipe (a folha segue a mão)
+            // e só devolve quando ela está fechada — o neighborDoor.Close() seguinte vira no-op.
+            var closer = anim.GetComponent<TheDelivery.Characters.NeighborDoorCloser>();
+            if (closer != null && closer.isActiveAndEnabled && !TheDelivery.Characters.NeighborDoorCloser.Bypass)
+            {
+                yield return closer.Run();
+                yield break;
+            }
+
             // Override manual: espera fixa.
             if (neighborClosingDuration > 0f)
             {
