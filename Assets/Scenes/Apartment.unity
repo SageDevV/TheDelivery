@@ -30472,7 +30472,8 @@ MonoBehaviour:
   shadowAnimator: {fileID: 798704083}
   shadowSpeedParam: Speed
   shadowChasingParam: IsChasing
-  tensionStingSound: {fileID: 8300000, guid: d283554ee5ef2dc4493a245344756f15, type: 3}
+  tensionStingSound: {fileID: 8300000, guid: f1553b824b4e1c6438ffdf80fe3476a8, type: 3}
+  tensionStingOneShot: 1
   shadowJumpscareSound: {fileID: 8300000, guid: 53c144a426802d64793ccd0ea8a193d0, type: 3}
   discoveryTriggerZone: {fileID: 786260148}
   discoveryTriggerRadius: 0.7

@@ -65,6 +65,18 @@ Todos os sons do roteiro são finais (ElevenLabs ou reuso de gravações do proj
 - Cada esconderijo tem seu som ao ser descoberto (a cortina do box sendo arrancada).
 - A cortina do box e a geladeira ganharam textura.
 
+## Tensão do vulto = violinos do pesadelo (22/12/2026)
+Pedido do usuário: o som que toca enquanto o killer atravessa o corredor (Beat `Discovery`) passa a ser o mesmo susto da virada do [[Prólogo - O Pesadelo]], o candidato A2 (violinos dissonantes sobre grave, `SoundEffects/NightmareLookBackSting.wav`).
+- **Antes:** era `Act4ShadowSting.wav`, em loop com fade-in. O arquivo continua no projeto porque o Ato 6 o usa.
+- **Agora:**
+  - o som toca **uma vez**, cheio desde o primeiro quadro (`Act4Director.tensionStingOneShot`), no início da travessia;
+  - os 4 s do som cobrem a travessia inteira, que dura 3,3 s;
+  - em loop, ele atacaria de novo a cada 4 s, e o fade-in apagaria o ataque dos violinos;
+  - o fade-out no fim da travessia continua.
+- **O golpe ao aparecer não mudou:** continua o susto-base quando ele entra na porta, ~1 s depois.
+- **Setup:** `Editor/Act4TensionStingSetup.cs`, marcador `Temp/Act4TensionSting.pending`. O `Act4AudioSetup` também passou a apontar para o A2.
+- **Gravação:** prep `act4shadowvideo`. Vídeo: `Ato4_TensaoDoVulto`.
+
 ## Como termina
 A pancada e o blecaute levam ao sequestro: `GoToAct(ActEscape, Escape)`, ou seja, o [[Ato 5 - A Fuga]].
 

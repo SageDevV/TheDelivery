@@ -148,6 +148,11 @@ namespace TheDelivery.Narrative
         [SerializeField] private string shadowChasingParam = "IsChasing";
         [Tooltip("Som/sting de tensão quando o vulto cruza (placeholder).")]
         [SerializeField] private AudioClip tensionStingSound;
+        [Tooltip("Toca o sting de tensão UMA vez, cheio desde o primeiro quadro, sem loop nem fade-in (2026-12-22, pedido " +
+                 "do usuário: o sting virou o A2 do pesadelo, violinos dissonantes sobre grave). É um golpe de 4 s que " +
+                 "cobre a travessia de 3,3 s inteira: em loop ele atacaria de novo a cada 4 s, e o fade-in apagaria o " +
+                 "ataque dos violinos. O fade-out no fim da travessia continua. Desligado = loop com fade-in, como antes.")]
+        [SerializeField] private bool tensionStingOneShot = false;
         [Tooltip("Susto quando o vulto (o killer) aparece no corredor (2026-11-25, pedido do usuário). O mesmo golpe do jogo (JumpscareHit), via JumpscareAudio, que abaixa o resto. Vazio = sem susto.")]
         [SerializeField] private AudioClip shadowJumpscareSound;
 
@@ -1037,7 +1042,8 @@ namespace TheDelivery.Narrative
                 // Sting de tensão que SUSTENTA enquanto o vulto cruza (loop + fade
                 // in, em paralelo para não travar a caminhada). Será parado com fade
                 // out no instante em que o vulto chegar ao endpoint.
-                PlaySoundFadedLoop(tensionStingSound);
+                if (tensionStingOneShot) PlaySoundOnce(tensionStingSound);
+                else PlaySoundFadedLoop(tensionStingSound);
                 // O susto cai no instante em que ELE aparece na porta (entra na visão da câmera, sem parede no meio),
                 // não quando o vulto nasce atrás da parede.
                 bool scared = shadowJumpscareSound == null;
@@ -2878,6 +2884,29 @@ namespace TheDelivery.Narrative
                 audioFadeRoutine = null;
             }
             audioFadeRoutine = StartCoroutine(FadeInAndSustain(clip));
+        }
+
+        /// <summary>
+        /// Toca <paramref name="clip"/> uma vez na fonte narrativa, no volume cheio desde o primeiro quadro (sem fade-in
+        /// nem loop). Usa a mesma fonte do <see cref="PlaySoundFadedLoop"/>, então o <see cref="StopSoundWithFade"/>
+        /// continua valendo para encerrá-lo.
+        /// </summary>
+        private void PlaySoundOnce(AudioClip clip)
+        {
+            if (audioFadeRoutine != null)
+            {
+                StopCoroutine(audioFadeRoutine);
+                audioFadeRoutine = null;
+            }
+            if (audioSource == null || clip == null)
+            {
+                Debug.LogWarning("[Act4Director] PlaySoundOnce: audioSource ou clip nulo.", this);
+                return;
+            }
+            audioSource.clip = clip;
+            audioSource.loop = false;
+            audioSource.volume = audioTargetVolume;
+            audioSource.Play();
         }
 
         private IEnumerator FadeInAndSustain(AudioClip clip)

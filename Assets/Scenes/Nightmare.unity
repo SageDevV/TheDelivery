@@ -10237,6 +10237,11 @@ MonoBehaviour:
   sampleHeight: -1.2
   lookAhead: 4
   smoothing: 0.35
+  autoCollect: 0
+  collectRadius: 32
+  excludeNames: []
+  lightColorAmount: 0
+  heldWeight: 0.3
   darkAmbientRed: {r: 0.07, g: 0.012, b: 0.012, a: 1}
   litAmbientRed: {r: 0.72, g: 0.16, b: 0.13, a: 1}
   fogColorRed: {r: 0.78, g: 0.22, b: 0.2, a: 1}
@@ -11070,6 +11075,11 @@ MonoBehaviour:
   lookBackDuration: 0.55
   lookBackHold: 1.2
   lookBackReturn: 0.3
+  lookBackStingSound: {fileID: 8300000, guid: f1553b824b4e1c6438ffdf80fe3476a8, type: 3}
+  lookBackStingHitTime: 0
+  lookBackStingVolume: 1
+  lookBackStingDuckTo: 0.5
+  lookBackStingEdgeMargin: 10
   growlThought: {fileID: 11400000, guid: ea2dda283c8d91b429085719426cf4fc, type: 2}
   breathingLoop: {fileID: 8300000, guid: c8b0a91616a40cc4a9a8824dfbff3ce5, type: 3}
   breathingVolume: 0.55

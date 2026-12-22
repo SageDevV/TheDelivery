@@ -158,6 +158,30 @@ namespace TheDelivery.Narrative
                  "olhar é reação, voltar é pânico. 0 devolve o controle com ela ainda encarando a criatura, e quem gira " +
                  "de volta é o jogador.")]
         [SerializeField] private float lookBackReturn = 0.3f;
+        [Tooltip("O SUSTO DA VIRADA (2026-12-22): toca no quadro em que a criatura ENTRA NA TELA durante a virada, não " +
+                 "no rosnado. O rosnado é um som no escuro; o susto é ela ter visto. É um som PRÓPRIO, diferente do " +
+                 "JumpscareHit dos outros sustos (pedido do usuário), mas vai pelo mesmo JumpscareAudio: golpe 2D que " +
+                 "abaixa o resto. Vazio = virada sem susto.")]
+        [SerializeField] private AudioClip lookBackStingSound;
+        [Tooltip("Segundos DENTRO do clipe em que cai o golpe (0 = ataca de cara). Um clipe com subida antes do golpe " +
+                 "começa mais cedo para o golpe cair no quadro da revelação; se a virada for curta demais para a " +
+                 "subida inteira, ele começa já no meio dela.")]
+        [Min(0f)] [SerializeField] private float lookBackStingHitTime = 0f;
+        [Range(0f, 1f)] [SerializeField] private float lookBackStingVolume = 1f;
+        [Tooltip("Quanto sobra dos OUTROS sons enquanto o susto da virada toca. Os outros sustos abaixam tudo para 0,18, " +
+                 "mas aqui o trecho forte do rosnado cai logo depois do golpe (~0,4 s): com 0,18 a criatura ficaria muda " +
+                 "justamente quando ela a vê. 0,5 = -6 dB: o golpe na frente, o rosnado ainda inteiro por baixo.")]
+        [Range(0f, 1f)] [SerializeField] private float lookBackStingDuckTo = 0.5f;
+        [Tooltip("Graus que a criatura precisa estar para DENTRO da borda lateral da tela para contar como vista. Na " +
+                 "borda exata ela é um pedaço de ombro; alguns graus para dentro, já é ela.")]
+        [Range(0f, 30f)] [SerializeField] private float lookBackStingEdgeMargin = 10f;
+
+        /// <summary>Diagnóstico: Time.time previsto para a criatura entrar na tela na última virada (-1 = nenhuma).</summary>
+        public float LookBackRevealAt { get; private set; } = -1f;
+        /// <summary>Diagnóstico: Time.time em que o susto da virada começou a tocar (-1 = não tocou).</summary>
+        public float LookBackStingStartedAt { get; private set; } = -1f;
+        /// <summary>Diagnóstico: de onde (s) o clipe do susto da virada começou (pulou parte da subida).</summary>
+        public float LookBackStingSkipped { get; private set; }
         /// <summary>
         /// Pensamento no rosnado (ex.: "Isso não é um cachorro."). Opcional.
         ///
@@ -1575,6 +1599,7 @@ namespace TheDelivery.Narrative
         {
             PrepareRedWorld(); // o céu do mundo vermelho fica pronto muito antes do agarrão (GrabRedWorld.cs)
             PrepareMoon(); // texturas da lua e do chão do fim do mundo (GrabMoon.cs)
+            TheDelivery.FX.JumpscareAudio.Preload(lookBackStingSound); // o susto da virada carregado de antemão: sem atraso no golpe
             if (playerController == null)
             {
                 Debug.LogError("[NightmareDirector] playerController não atribuído no Inspector.", this);

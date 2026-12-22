@@ -42,9 +42,10 @@ namespace TheDelivery.FX
 
         /// <summary>
         /// Toca o susto e abaixa o resto. <paramref name="hold"/> = quanto tempo o resto fica abaixado depois que o
-        /// golpe SOA; <paramref name="release"/> = quanto tempo leva para voltar. Sobrevive a uma troca de cena.
+        /// golpe SOA; <paramref name="release"/> = quanto tempo leva para voltar. <paramref name="startAt"/> = de que
+        /// segundo do clipe começar (um susto com subida que não cabe inteira antes do golpe). Sobrevive a uma troca de cena.
         /// </summary>
-        public static AudioSource Play(AudioClip clip, float volume = 1f, float duckTo = DefaultDuckTo, float hold = 0.9f, float release = 2.2f)
+        public static AudioSource Play(AudioClip clip, float volume = 1f, float duckTo = DefaultDuckTo, float hold = 0.9f, float release = 2.2f, float startAt = 0f)
         {
             if (clip == null)
                 return null;
@@ -66,6 +67,8 @@ namespace TheDelivery.FX
 
             var ducker = go.AddComponent<JumpscareDucker>();
             ducker.Begin(source, Mathf.Clamp01(duckTo), Mathf.Max(0f, hold), Mathf.Max(0.01f, release));
+            if (startAt > 0f && startAt < clip.length)
+                source.time = startAt;
             source.Play();
             return source;
         }

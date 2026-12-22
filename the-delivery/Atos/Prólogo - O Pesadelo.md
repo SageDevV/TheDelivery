@@ -208,6 +208,22 @@ Teste **só no Prólogo**, a pedido do usuário. Ainda não aprovado; nada commi
 ## Mixagem (decisão de 16/12/2026)
 A risada ensurdecedora (76–82 s) e o rosnado (34 s) estouram de propósito: o usuário decidiu manter **sem limitador**.
 
+## Susto da virada (22/12/2026)
+**Pedido:** quando ela olha para trás e vê a criatura, tocar um som de susto **diferente** do `JumpscareHit` dos outros sustos, gerado no ElevenLabs.
+
+**Escolha:** o usuário escolheu o candidato **A2** entre quatro (SFX v3, 4 s, 13 créditos cada, 53 no total): violinos dissonantes sobre um grave profundo. O arquivo é `SoundEffects/NightmareLookBackSting.wav`, nivelado com limitador leve.
+
+**Como funciona:**
+- Toca no **quadro em que a criatura entra na tela** durante a virada, e não no rosnado. A criatura entra aos 0,375 s depois do rosnado, e o golpe cai aos 0,42 s, quando ela já está 10° para dentro da borda.
+- `NightmareDirector.Growl.cs` calcula esse instante antes de virar, invertendo a curva da virada. Um som com subida antes do golpe começa mais cedo, ou já do meio dela.
+- Vai pelo `JumpscareAudio`, mas abaixa o resto só para **0,5** (os outros sustos abaixam para 0,18). O trecho forte do rosnado cai logo depois do golpe, e com 0,18 ele sumia.
+- Campos no Inspector: `lookBackStingSound`, `lookBackStingHitTime`, `lookBackStingVolume`, `lookBackStingDuckTo`, `lookBackStingEdgeMargin`.
+
+**Ferramentas:**
+- Setup `Editor/NightmareLookBackStingSetup.cs`, marcador `Temp/NightmareLookBackSting.pending`.
+- Gravação: prep `nightmarelookback` (`Editor/NightmareLookBackDemo.cs`), marcador `90 Assets/Scenes/Nightmare.unity nightmarelookback`. O arquivo `Temp/LookBackStingCandidate.txt` troca o som só na gravação.
+- Vídeos: `Prologo_SustoDaVirada_Candidatos` (a escolha) e `Prologo_SustoDaVirada` (o final), no Drive e no Desktop.
+
 ## Como termina
 No impacto. O pesadelo não trata o despertar: quem recebe é o [[Ato 1 - A Cafeteria]], com o beat `Awakening`. O corte cai no escuro **entre** as duas cenas.
 

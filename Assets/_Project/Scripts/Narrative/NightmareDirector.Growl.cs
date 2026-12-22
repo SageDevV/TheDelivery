@@ -80,6 +80,10 @@ namespace TheDelivery.Narrative
             float startPitch = cam != null ? Mathf.DeltaAngle(0f, cam.localEulerAngles.x) : 0f;
             float eyeHeight = cam != null ? cam.localPosition.y : 0f;
 
+            // O SUSTO DA VIRADA é marcado ANTES de virar: um clipe com subida precisa começar antes do quadro da
+            // revelação para o golpe cair nele, e esse quadro é conhecido de antemão (a virada é uma curva fixa).
+            ScheduleLookBackSting(TimeUntilCreatureOnScreen(forwardYaw, creatureYaw, lookBackDuration));
+
             yield return TurnTo(creatureYaw, startPitch, 0f, lookBackDuration);
 
             // AQUI, e não no rosnado: o gatilho é ELA TER VISTO. O rosnado é um som no
@@ -107,6 +111,64 @@ namespace TheDelivery.Narrative
 
             if (cam != null)
                 playerController.SyncCameraState(0f, eyeHeight);
+        }
+
+        /// <summary>
+        /// Segundos, a partir do início da virada, até a criatura ENTRAR NA TELA: o yaw que falta virar cai abaixo
+        /// da metade do campo de visão horizontal, menos <see cref="lookBackStingEdgeMargin"/>. A virada é um
+        /// SmoothStep de <paramref name="duration"/> (ver <see cref="TurnTo"/>), então o instante sai da inversa da
+        /// curva, e não de esperar o quadro acontecer — o susto com subida precisa saber disso antes.
+        /// </summary>
+        private float TimeUntilCreatureOnScreen(float fromYaw, float toYaw, float duration)
+        {
+            Camera viewCam = null;
+            if (playerController.CameraHolder != null)
+                viewCam = playerController.CameraHolder.GetComponentInChildren<Camera>();
+            if (viewCam == null)
+                viewCam = Camera.main;
+
+            float halfH = viewCam != null
+                ? Mathf.Atan(Mathf.Tan(viewCam.fieldOfView * 0.5f * Mathf.Deg2Rad) * viewCam.aspect) * Mathf.Rad2Deg
+                : 45f;
+            float inside = Mathf.Max(0f, halfH - lookBackStingEdgeMargin);
+            float total = Mathf.Abs(Mathf.DeltaAngle(fromYaw, toYaw));
+            if (total <= inside)
+                return 0f; // já estava na tela antes de virar
+
+            // SmoothStep(0, 1, u) = u²(3 - 2u). Falta virar total·(1 - k): a criatura entra quando isso vale "inside".
+            float kNeeded = 1f - inside / total;
+            float lo = 0f, hi = 1f;
+            for (int i = 0; i < 24; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (mid * mid * (3f - 2f * mid) < kNeeded) lo = mid;
+                else hi = mid;
+            }
+            return hi * Mathf.Max(0.0001f, duration);
+        }
+
+        /// <summary>
+        /// Marca o susto da virada para o golpe (<see cref="lookBackStingHitTime"/> dentro do clipe) cair
+        /// <paramref name="revealIn"/> segundos adiante. Subida mais longa que a espera = o clipe começa já pela
+        /// metade dela.
+        /// </summary>
+        private void ScheduleLookBackSting(float revealIn)
+        {
+            LookBackRevealAt = Time.time + revealIn;
+            LookBackStingStartedAt = -1f;
+            if (lookBackStingSound == null)
+                return;
+            StartCoroutine(PlayLookBackSting(revealIn - lookBackStingHitTime));
+        }
+
+        private IEnumerator PlayLookBackSting(float lead)
+        {
+            if (lead > 0f)
+                yield return new WaitForSeconds(Mathf.Max(0f, lead - 0.5f * Time.deltaTime)); // meio quadro antes: o WaitForSeconds acorda no quadro SEGUINTE ao prazo
+
+            LookBackStingSkipped = Mathf.Max(0f, -lead);
+            TheDelivery.FX.JumpscareAudio.Play(lookBackStingSound, lookBackStingVolume, lookBackStingDuckTo, startAt: LookBackStingSkipped);
+            LookBackStingStartedAt = Time.time;
         }
 
         /// <summary>

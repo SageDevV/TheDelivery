@@ -98,7 +98,9 @@ namespace TheDelivery.EditorTools
                 Set(dir, "phoneDialSound", Clip("PhoneDialRing"));
                 Set(dir, "operatorMurmurSound", Clip("OperatorMuffled"));
                 // novos do ElevenLabs (entram quando os arquivos existirem)
-                Set(dir, "tensionStingSound", Clip("Act4ShadowSting"));
+                // 2026-12-22: a tensão do vulto virou o A2 do pesadelo (violinos), tocado UMA vez (ver Act4Director.tensionStingOneShot)
+                Set(dir, "tensionStingSound", Clip("NightmareLookBackSting"));
+                { var sob = new SerializedObject(dir); var pb = sob.FindProperty("tensionStingOneShot"); if (pb != null) { pb.boolValue = true; sob.ApplyModifiedPropertiesWithoutUndo(); log.AppendLine($"  {dir.name}.tensionStingOneShot = true"); } }
                 Set(dir, "shadowJumpscareSound", Clip("JumpscareHit"));
                 Set(dir, "loudEchoSound", Clip("Act4KitchenCrash"));
                 Set(dir, "distantAntagonistSound", Clip("KillerHumming"));
