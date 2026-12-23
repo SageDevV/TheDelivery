@@ -21,9 +21,11 @@ namespace TheDelivery.EditorTools
     {
         static NightmareTourDemo() => GameScreenshotTool.PlayReady += OnPlayReady;
 
+        private static bool quick;
         private static void OnPlayReady(string prep)
         {
-            if (prep != "nightmaretourvideo" && prep != "nightmarechasevideo") return;
+            if (prep != "nightmaretourvideo" && prep != "nightmarechasevideo" && prep != "nightmarestills") return;
+            quick = prep == "nightmarestills";   // conferência rápida: 1 s por ponto
             bool chase = prep == "nightmarechasevideo";
             double at = EditorApplication.timeSinceStartup + 1.0;
             void Wait()
@@ -62,7 +64,7 @@ namespace TheDelivery.EditorTools
             var player = Object.FindFirstObjectByType<PlayerController>();
             var cc = player.GetComponent<CharacterController>();
             yield return new WaitForSeconds(0.5f);
-            rec.Begin(Shots.Sum(s => s.secs) + 0.5f, 24, true);
+            rec.Begin(Shots.Sum(s => quick ? 1f : s.secs) + 0.5f, 24, true);
             float t0 = Time.time;
             const float X = 106.68f, Y = 180.9f;
             foreach (var s in Shots)
@@ -75,7 +77,7 @@ namespace TheDelivery.EditorTools
                 cc.enabled = true;
                 player.SyncCameraState(s.pitch, player.EyeHeight);
                 log.AppendLine($"{Time.time - t0:0.0}  {s.label}");
-                yield return new WaitForSeconds(s.secs);
+                yield return new WaitForSeconds(quick ? 1f : s.secs);
             }
             Directory.CreateDirectory(DemoFrameRecorder.OutputDir);
             File.WriteAllText(Path.Combine(DemoFrameRecorder.OutputDir, "log.txt"), log.ToString());

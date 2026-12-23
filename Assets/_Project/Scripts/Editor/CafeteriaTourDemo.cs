@@ -22,7 +22,8 @@ namespace TheDelivery.EditorTools
 
         private static void OnPlayReady(string prep)
         {
-            if (prep != "cafeteriatourvideo") return;
+            if (prep != "cafeteriatourvideo" && prep != "cafecloseups") return;
+            var shots = prep == "cafecloseups" ? CloseUps : Shots;
             double at = EditorApplication.timeSinceStartup + 1.0;
             void Wait()
             {
@@ -32,7 +33,7 @@ namespace TheDelivery.EditorTools
                 var rec = new GameObject("DemoFrameRecorder").AddComponent<DemoFrameRecorder>();
                 Object.DontDestroyOnLoad(rec.gameObject);
                 rec.RenderActiveCamera = true;
-                rec.StartCoroutine(Script(rec));
+                rec.StartCoroutine(Script(rec, shots));
             }
             EditorApplication.update += Wait;
         }
@@ -56,7 +57,25 @@ namespace TheDelivery.EditorTools
             ("Mesa perto do balcão, de cima", 217.27f, 94.50f, 217.27f, 93.63f, 58f, 2.5f),
         };
 
-        private static IEnumerator Script(DemoFrameRecorder rec)
+        // prep "cafecloseups" (2026-12-23): as peças de perto, 1,25 s cada
+        private static readonly (string label, float x, float z, float lx, float lz, float pitch, float secs)[] CloseUps =
+        {
+            ("Balcão, máquina de café", 215.6f, 93.0f, 215.75f, 91.5f, 20f, 1.25f),
+            ("Balcão, bolo e pães", 217.3f, 93.0f, 217.36f, 91.9f, 24f, 1.25f),
+            ("Vitrine", 213.4f, 92.7f, 212.74f, 91.45f, 12f, 1.25f),
+            ("Prateleira grande", 218.4f, 92.2f, 218.7f, 90.6f, 10f, 1.25f),
+            ("Cabideiro", 218.0f, 93.9f, 219.25f, 93.3f, 14f, 1.25f),
+            ("Mural", 218.3f, 100.9f, 219.6f, 100.85f, 0f, 1.25f),
+            ("Prateleira de parede", 213.7f, 99.1f, 212.4f, 99.1f, -10f, 1.25f),
+            ("Planta do canto", 213.95f, 99.7f, 212.77f, 101.0f, 22f, 1.25f),
+            ("Planta pendurada", 214.3f, 97.4f, 212.95f, 96.95f, -18f, 1.25f),
+            ("Tapete", 215.6f, 97.5f, 215.6f, 99.0f, 46f, 1.25f),
+            ("Janela", 213.5f, 95.7f, 212.2f, 94.3f, 0f, 1.25f),
+            ("Sofá", 216.0f, 99.3f, 216.0f, 101.0f, 30f, 1.25f),
+            ("Mesa da Clear", 214.95f, 93.1f, 214.35f, 93.55f, 45f, 1.25f),
+        };
+
+        private static IEnumerator Script(DemoFrameRecorder rec, (string label, float x, float z, float lx, float lz, float pitch, float secs)[] shots)
         {
             var log = new StringBuilder();
             var director = Object.FindFirstObjectByType<Act1Director>();
@@ -64,9 +83,9 @@ namespace TheDelivery.EditorTools
             var player = Object.FindFirstObjectByType<PlayerController>();
             var cc = player.GetComponent<CharacterController>();
             yield return new WaitForSeconds(0.5f);
-            rec.Begin(Shots.Sum(s => s.secs) + 0.5f, 24, true);
+            rec.Begin(shots.Sum(s => s.secs) + 0.5f, 24, true);
             float t0 = Time.time;
-            foreach (var s in Shots)
+            foreach (var s in shots)
             {
                 cc.enabled = false;
                 player.transform.position = new Vector3(s.x, 0.17f, s.z);

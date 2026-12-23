@@ -15,7 +15,7 @@ A corrida gasta fôlego. O estado é **global e persistente** (Singleton + DontD
 | Regeneração | 15/s |
 | Volta a correr depois de esgotar | com 30% |
 
-- **Ajuste por cena**: um multiplicador só no dreno. No [[Prólogo - O Pesadelo|Nightmare]] é 0,75×, o que dá uma corrida cerca de 1,33× mais longa.
+- **Ajuste por cena**: um multiplicador só no dreno. No [[Prólogo - O Pesadelo|Nightmare]] é **0,55×** (desde 2026-12-22; antes 0,75×): ~9 s de corrida contra 5 s, 1,8× mais longa. O valor fica no `StaminaSystem` do prefab `GameManager` (o código e o `StaminaSetup` têm o mesmo padrão).
 - O sistema não lê input. Quem corre avisa a cada frame (`ReportSprinting`); sem aviso, ele regenera.
 - Vai no save (ver [[Save, checkpoints e seleção de atos]]).
 - HUD: uma barra no mesmo estilo da barra de ruído do microfone.

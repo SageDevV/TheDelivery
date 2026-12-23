@@ -71,7 +71,7 @@ MonoBehaviour:
     m_Value: 1
   maxSteps:
     m_OverrideState: 1
-    m_Value: 112
+    m_Value: 72
   blurIterations:
     m_OverrideState: 1
     m_Value: 2

@@ -111,7 +111,7 @@ namespace TheDelivery.EditorTools
                 OnTopOf(tb, book, "StudyNotes", 0f, 0.7f);
                 OnTop(tb, "Pens", 214.31f, 93.87f, 0f);
                 OnTop(tb, "Phone", 214.12f, 93.33f, 8f);
-                Put(tb, "Backpack", new Vector3(215.12f, FY, 93.13f), Quaternion.Euler(0, 200f, 0));
+                // (2026-12-23) a mochila saiu a pedido do usuário; depois deste setup, rodar o CafePhotorealSetup (utensílios novos)
                 OnTop(tb, "Centerpiece", 216.58f, 95.80f, 0f); OnTop(tb, "UsedCups", 216.75f, 95.45f, 0f);           // Sit_01 (o prato fica 25 cm a -x da xícara)
                 OnTop(tb, "Newspaper", 214.55f, 96.80f, 75f); OnTop(tb, "Centerpiece", 214.78f, 97.14f, 0f);         // Sit_02
                 OnTop(tb, "Centerpiece", 218.16f, 97.86f, 0f); OnTop(tb, "SodaCan", 218.42f, 97.50f, 0f);            // Sit_04

@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Thought_Act1-AfterCall
   m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.ThoughtData
   lines:
-  - text: "Ela t\xE1 vindo. Vou esperar ela na mesa."
+  - text: "Ela t\xE1 vindo. At\xE9 ela chegar, d\xE1 pra dar uma volta por aqui."
     duration: 0
     delay: 0.4

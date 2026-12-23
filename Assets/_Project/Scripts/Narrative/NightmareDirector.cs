@@ -24,7 +24,8 @@ namespace TheDelivery.Narrative
         TheChase = 3,  // Beat 3: a fuga corredor afora com a criatura vindo atrás
         TheAttack = 4, // Beat 4: ALCANÇADA — o ataque em tela cheia (o outro fim possível)
         TheGrab = 5,   // Beat 5: a parada, a criatura a pegando pelo pescoço, e a queda do alto
-        TheCut = 6     // Beat 6: o impacto -> corte para a Cafeteria
+        TheCut = 6, // Beat 6: o impacto -> corte para a Cafeteria
+        Elevator = 7   // Beat 0 (2026-12-23): a cabine que despenca. ABRE o ato; o número é 7 para não deslocar os beats já gravados na cena e nos saves
     }
 
     /// <summary>
@@ -1742,6 +1743,7 @@ namespace TheDelivery.Narrative
             NightmareBeat.TheAttack => BeatTheAttack(),
             NightmareBeat.TheGrab   => BeatTheGrab(),
             NightmareBeat.TheCut    => BeatTheCut(),
+            NightmareBeat.Elevator  => BeatElevator(),
             _ => null,
         };
 
@@ -1750,6 +1752,9 @@ namespace TheDelivery.Narrative
         {
             if (playerInteraction != null)
                 playerInteraction.InteractionEnabled = beat == NightmareBeat.Corridor;
+
+            // o elevador: em qualquer beat que não seja o dele, a cabine está aberta e destruída (Elevator.cs)
+            if (beat != NightmareBeat.Elevator) EndElevator();
 
             // OS LOOPS SEM EMENDA NÃO SOBREVIVEM A UMA TROCA DE BEAT, e isto precisa ser
             // dito sem condição: o crossfade de cada um é um laço INFINITO em outra
@@ -1837,7 +1842,8 @@ namespace TheDelivery.Narrative
         {
             EnsureDreamState(canRun: false);
 
-            PlayLoop(corridorAmbience, corridorAmbienceVolume);
+            // vindo do elevador o leito já está no ar (entrou com ela no chão): reiniciar cortaria o som na hora em que ela levanta
+            if (loopSource == null || !loopSource.isPlaying || loopSource.clip != corridorAmbience) PlayLoop(corridorAmbience, corridorAmbienceVolume);
             ShowThought(corridorThought);
 
             if (growlPoint != null)
@@ -2757,6 +2763,9 @@ namespace TheDelivery.Narrative
         }
 
         // ShowThought/PlanarDistance vêm de DirectorUtility (using static).
+
+        /// <summary>Gravações do Editor que começam no corredor (o ato agora abre no elevador).</summary>
+        public void PlaceAtSpawnForTools() => PlaceAtSpawn();
 
         /// <summary>
         /// Põe o player no <see cref="spawnPoint"/>, no início do corredor. Sem o ponto

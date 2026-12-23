@@ -72,7 +72,7 @@ namespace TheDelivery.EditorTools
                 "Ainda dá tempo de estudar com alguém...",
                 "Vou ligar pra Marina e chamar ela pra cá.");
             var afterThought = Thought("Assets/_Project/ScriptableObjects/Thoughts/Thought_Act1-AfterCall.asset",
-                "Ela tá vindo. Vou esperar ela na mesa.");
+                CafeWaitSetup.AfterCallText);   // (2026-12-22) ela anda livre até a Marina chegar
             var call = Dialogue("Assets/_Project/ScriptableObjects/Dialogues/Dialogue_Act1-Call.asset",
                 ("Marina", "Alô? Clear?"),
                 (me, "Oi, Marina! Tô aqui no Grão do Porto. Tá livre agora?"),

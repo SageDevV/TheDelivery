@@ -33,7 +33,7 @@ namespace TheDelivery.EditorTools
         {
             ("OldLadyAttendant", "Atendente"), ("OldManDrinkingCoffee", "Senhor"), ("StudentPlaying", "Estudante"),
             ("Marina", "Marina"), ("Andre", "André"), ("Shadow", "Shadow"), ("Janitor", "Jef"),
-            ("Antagonist", "Entregador"), ("Neighbor", "Vizinho"),
+            ("Antagonist", "Entregador"), ("Neighbor", "Vizinho"), ("Stalker", "Criatura"),
         };
 
         private static string[] only;   // "npcportrait-Andre,Shadow": só esses materiais

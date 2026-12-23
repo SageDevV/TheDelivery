@@ -91,6 +91,10 @@ namespace TheDelivery.Items
                 Description = "O celular dela, em cima da mesa do café. Bateria cheia, sinal de sobra.",
                 UseHint = "Usar: ligar para a Marina e chamar ela para o café.",
                 UsedNote = "Ligou para a Marina e chamou ela para o café. Voltou para o bolso." },
+            // (2026-12-22, pedido) Ato 1: depois do cumprimento ela pega as anotações e estuda meia hora com a Marina
+            new JourneyItem { Id = "notes_cafe", Name = "Anotações", Act = GameAct.Act1,
+                Description = "O caderno de algoritmos: a árvore binária, a recursão e, em vermelho, \"PROVA SEXTA!!\".",
+                UsedNote = "Estudou meia hora com a Marina no café. Voltou para a mochila." },
             new JourneyItem { Id = "food_bag", Name = "Sacola de comida", Act = GameAct.Act3,
                 Description = "O lanche do aplicativo, num saco de papel pardo. O entregador fez questão de entregar na mão.",
                 ConsumedNote = "Foi desembrulhada na bancada da cozinha." },

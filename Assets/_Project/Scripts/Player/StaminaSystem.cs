@@ -6,8 +6,8 @@ using UnityEngine.SceneManagement;
 namespace TheDelivery.Player
 {
     /// <summary>
-    /// Ajuste de fôlego POR CENA. O multiplicador incide só no DRENO: 0.75 = a mesma barra
-    /// dura 1/0.75 ≈ 1,33x mais (5 s → ~6,7 s com os padrões). A regeneração não muda — o
+    /// Ajuste de fôlego POR CENA. O multiplicador incide só no DRENO: 0.55 = a mesma barra
+    /// dura 1/0.55 ≈ 1,8x mais (5 s → ~9 s com os padrões). A regeneração não muda — o
     /// que a cena ganha é corrida mais longa, não uma barra que enche mais rápido.
     /// </summary>
     [Serializable]
@@ -71,10 +71,10 @@ namespace TheDelivery.Player
 
         [Header("Por cena")]
         [Tooltip("Cenas com fôlego diferente do padrão. Cena fora da lista usa multiplicador 1. " +
-                 "O Nightmare corre um pouco mais: a fuga do pesadelo é a corrida que o jogo EXIGE.")]
+                 "O Nightmare corre bem mais (x0.55 ≈ 9 s contra 5 s): a fuga do pesadelo é a corrida que o jogo EXIGE.")]
         [SerializeField] private SceneStaminaOverride[] sceneOverrides =
         {
-            new SceneStaminaOverride { scene = GameScene.Nightmare, drainMultiplier = 0.75f }
+            new SceneStaminaOverride { scene = GameScene.Nightmare, drainMultiplier = 0.55f }
         };
 
         [Header("Debug")]

@@ -50,8 +50,8 @@ namespace TheDelivery.EditorTools
         private const float DistanceFogDensity = 0.055f;
         private const int MaxSteps = 112, Blur = 2;
         private const float LightScattering = 1.6f, LightAnisotropy = 0.35f, LightRadius = 0.35f;
-        // camada rastejante (Pure): até a altura do joelho, cheia nos tornozelos
-        private const float CreepHeight = 1.3f, CreepDensity = 0.6f, CreepWind = 0.9f, CreepDistance = 28f;   // o plugin cortava em 0,3; patch "TheDelivery" libera até 1,5
+        // camada rastejante (Pure): até a canela (era 1,3 m; pedido de 23/12/2026: "mais rasteira", para o piso aparecer)
+        internal const float CreepHeight = 0.5f, CreepDensity = 0.6f, CreepWind = 0.9f, CreepDistance = 28f;   // o plugin cortava em 0,3; patch "TheDelivery" libera até 1,5
 
         static NightmareVolumetricFogSetup() { EditorApplication.update += Poll; }
 
@@ -114,7 +114,7 @@ namespace TheDelivery.EditorTools
                 var finish = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "NightmareFinish");
                 int nl = 0;
                 if (finish != null)
-                    foreach (var lg in finish.GetComponentsInChildren<Light>(true).Where(l => l.type == LightType.Point || l.type == LightType.Spot))
+                    foreach (var lg in finish.GetComponentsInChildren<Light>(true).Where(l => !l.name.StartsWith("Fill_") && (l.type == LightType.Point || l.type == LightType.Spot)))
                     {
                         var va = lg.GetComponent<VolumetricAdditionalLight>();
                         if (va == null) va = lg.gameObject.AddComponent<VolumetricAdditionalLight>();
@@ -134,7 +134,7 @@ namespace TheDelivery.EditorTools
                     var follow = creep.gameObject.AddComponent<FX.CreepingFogLightFollow>();
                     var fso = new SerializedObject(follow);
                     var arr = fso.FindProperty("lights");
-                    var ls = finish.GetComponentsInChildren<Light>(true).Where(l => l.type == LightType.Point || l.type == LightType.Spot).ToArray();
+                    var ls = finish.GetComponentsInChildren<Light>(true).Where(l => !l.name.StartsWith("Fill_") && (l.type == LightType.Point || l.type == LightType.Spot)).ToArray();
                     arr.arraySize = ls.Length;
                     for (int i = 0; i < ls.Length; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = ls[i];
                     // cores originais (o cinza de 18/12 foi desfeito a pedido: "deixe a névoa na cor anterior")
@@ -205,7 +205,7 @@ namespace TheDelivery.EditorTools
                     var rso = new SerializedObject(red);
                     rso.FindProperty("director").objectReferenceValue = director;
                     rso.FindProperty("killer").objectReferenceValue = killer;
-                    var cl = finish != null ? finish.GetComponentsInChildren<Light>(true).Where(l => l.type == LightType.Point || l.type == LightType.Spot).ToArray() : new Light[0];
+                    var cl = finish != null ? finish.GetComponentsInChildren<Light>(true).Where(l => !l.name.StartsWith("Fill_") && (l.type == LightType.Point || l.type == LightType.Spot)).ToArray() : new Light[0];
                     var moons = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Light>(true)).Where(l => l.type == LightType.Directional).ToArray();
                     void Fill(string prop, Light[] ls)
                     {
@@ -242,16 +242,16 @@ namespace TheDelivery.EditorTools
         {
             var td = AssetDatabase.LoadAssetAtPath<TerrainData>(CreepTerrainPath);
             if (td == null) { td = new TerrainData(); AssetDatabase.CreateAsset(td, CreepTerrainPath); }
-            const float pad = 0.3f;
+            const float pad = 0.3f, side = 1.4f;   // side: passa das paredes, para o esmaecer da borda ficar escondido atrás delas
             td.heightmapResolution = 33;
-            td.size = new Vector3((x1 - x0) + 2f * pad, 1f, (zb - za) + 2f * pad);
+            td.size = new Vector3((x1 - x0) + 2f * side, 1f, (zb - za) + 2f * pad);
             td.SetHeights(0, 0, new float[td.heightmapResolution, td.heightmapResolution]);
             EditorUtility.SetDirty(td);
             var tgo = Terrain.CreateTerrainGameObject(td);
             tgo.name = "RasteiraTerrainInvisivel";
             var tc = tgo.GetComponent<TerrainCollider>(); if (tc != null) Object.DestroyImmediate(tc);
             tgo.transform.SetParent(root, false);
-            tgo.transform.position = new Vector3(x0 - pad, fy, za - pad);
+            tgo.transform.position = new Vector3(x0 - side, fy, za - pad);
             var terrain = tgo.GetComponent<Terrain>();
             terrain.drawHeightmap = false; terrain.drawTreesAndFoliage = false;
             terrain.shadowCastingMode = ShadowCastingMode.Off; terrain.drawInstanced = false;

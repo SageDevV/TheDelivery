@@ -31,8 +31,8 @@ namespace TheDelivery.EditorTools
         private static readonly Vector2 BarSize = new Vector2(320f, 14f);
         private static readonly Vector2 BarOffset = new Vector2(0f, 58f); // a partir da borda de baixo (deixa espaço para a legenda)
 
-        // Sprint um pouco mais longo no Nightmare: dreno x0.75 ≈ 6,7 s contra 5 s nos outros atos.
-        private const float NightmareDrainMultiplier = 0.75f;
+        // Sprint bem mais longo no Nightmare (pedido do usuário, 2026-12-22): dreno x0.55 ≈ 9 s contra 5 s nos outros atos.
+        private const float NightmareDrainMultiplier = 0.55f;
 
         // Interativo = rodado pelo menu (mostra diálogos). Falso = rodado por automação
         // (StaminaSetupAutoRun): só Console, nada que bloqueie o Editor esperando clique.

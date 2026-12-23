@@ -140,6 +140,9 @@ float GroundFogPhase(float cosineTheta, float g)
     return (1.0 - g2) / pow(denominator, 1.5);
 }
 
+// TheDelivery: elevador do pesadelo (NightmareElevator). x: z da parede do fundo, y: metros que a névoa já avançou cabine adentro, z: comprimento da língua, w: 1 = ligado
+float4 _FogGate;
+
 float GroundFogTerrainEdgeFade(float2 terrainUV)
 {
     if (any(terrainUV < 0.0) || any(terrainUV > 1.0))
@@ -274,7 +277,15 @@ float GroundFogDensityAtPosition(
 
     // TheDelivery: buraco aberto pelo rastro e névoa amontoada no anel
     float wakeShape = (1.0 - 0.95 * wakeCarve) * (1.0 + 1.0 * wakeRim);
-    return max(_Density, 0.0) * localGroundFog * noiseMultiplier * edgeFade * wakeShape;
+    // TheDelivery: além da parede do fundo só existe névoa até a frente que avança; a língua chega baixa e irregular
+    float gate = 1.0;
+    if (_FogGate.w > 0.5 && positionWS.z > _FogGate.x)
+    {
+        float ahead = _FogGate.y + (rawNoise - 0.5) * 0.9 - (positionWS.z - _FogGate.x);
+        float tongue = saturate(ahead / max(_FogGate.z, 0.01));
+        gate = tongue * (1.0 - smoothstep(0.35 * tongue, 0.1 + 0.9 * tongue, aboveGround / max(_GroundFogHeight, 0.1))) * 1.6;
+    }
+    return max(_Density, 0.0) * localGroundFog * noiseMultiplier * edgeFade * wakeShape * gate;
 }
 
 // Samples URP's main light shadow map at a world position, including cascade

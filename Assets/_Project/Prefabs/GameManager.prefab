@@ -235,7 +235,7 @@ MonoBehaviour:
   recoveryThreshold: 0.3
   sceneOverrides:
   - scene: 5
-    drainMultiplier: 0.75
+    drainMultiplier: 0.55
   infinite: 0
 --- !u!1 &8234517389847073826
 GameObject:

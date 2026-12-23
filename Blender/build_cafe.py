@@ -523,7 +523,122 @@ def build_walls():
 
     return finish_group(P)
 
-ALL = {"counter": build_counter, "tables": build_tables, "walls": build_walls}[GROUP]()
+# ====================================================================== STUDY (2026-12-22)
+def build_study():
+    """O ESTUDO das duas no café (pedido de 22/12/2026): o relógio que ANDA (mostrador sem ponteiros + 3 ponteiros
+    soltos, com origem no CENTRO e apontando para as 12h), a folha solta do caderno da Clear que vira (origem na
+    espiral, deitada sobre a página da direita) e o caderno + a caneta da Marina."""
+    M = mats(); P = {}
+    # --- mostrador do relógio (igual ao WallClock, sem os ponteiros; o pino central fica)
+    s = len(K.PARTS)
+    R = 0.17
+    cyl(0, -0.025, R, R, 0.05, M['darkwood'], 'Y', 64, 0.006)
+    cyl(0, -0.051, R, R - 0.014, 0.002, M['paper'], 'Y', 64)
+    for h in range(12):
+        a = math.radians(h * 30); big = h % 3 == 0
+        l, w = (0.024, 0.006) if big else (0.012, 0.003)
+        t = box(-w / 2, w / 2, -0.0525, -0.052, R + (R - 0.024) - l, R + (R - 0.024), M['ink'])
+        rot_parts([t], a, 'Y', (0, -0.052, R))
+    cyl(0, -0.061, R, 0.007, 0.006, M['brass'], 'Y', 16)
+    P["WallClockFace"] = K.PARTS[s:]
+    # --- ponteiros: origem = centro do relógio, apontando para cima (12h); a profundidade (y) fica na malha
+    s = len(K.PARTS); box(-0.004, 0.004, -0.056, -0.054, -0.012, 0.075, M['ink']); P["ClockHourHand"] = K.PARTS[s:]
+    s = len(K.PARTS); box(-0.003, 0.003, -0.058, -0.056, -0.016, 0.12, M['ink']); P["ClockMinuteHand"] = K.PARTS[s:]
+    s = len(K.PARTS); box(-0.001, 0.001, -0.060, -0.058, -0.02, 0.13, M['red']); P["ClockSecondHand"] = K.PARTS[s:]
+
+    # --- folha solta do caderno da Clear: deitada sobre a página da DIREITA (x 0,004..0,2), origem na espiral, no
+    # meio da espessura (vira 180° em torno do eixo Y e cai deitada na página da esquerda). Frente: a pilha de
+    # chamadas; verso: a busca binária (escrito de cabeça para baixo, para ler certo depois de virar).
+    rule = K.material("RuleBlue", lin((0.6, 0.74, 0.9)), rough=0.8)
+
+    def sheet(name, front, back, red, back_drawing=None):
+        """Uma folha solta (frente = página da direita; verso = página da esquerda depois de virar, escrito de
+        cabeça para baixo para ler certo). As folhas ficam empilhadas na cena (a 1ª em cima)."""
+        s = len(K.PARTS)
+        box(0.004, 0.2, -0.135, 0.135, -0.0003, 0.0003, M['paper'])
+        for i in range(16):
+            yy = -0.115 + i * 0.015
+            strip([(0.012, yy), (0.19, yy)], 0.0012, 0.0004, rule, 0.0001, False, plane='XY')
+            strip([(0.012, yy), (0.19, yy)], 0.0012, -0.0005, rule, 0.0001, False, plane='XY')
+        for li, ln in enumerate(front):
+            if ln: text(ln, 0.022, 0.11 - li * 0.022, 0.0005, 0.0105, M['red'] if any(r in ln for r in red) else M['blue_ink'], rot=FLAT, align='LEFT')
+        for li, ln in enumerate(back):
+            if ln: text(ln, 0.19, 0.11 - li * 0.022, -0.0006, 0.0105, M['red'] if any(r in ln for r in red) else M['blue_ink'], rot=(0, math.pi, 0), align='LEFT')
+        if back_drawing: back_drawing()
+        P[name] = K.PARTS[s:]
+
+    def graph_on_back():
+        # um grafo pequeno no pé do verso (depois de virar: embaixo da página da esquerda). No verso, x espelha.
+        nodes = {"A": (0.06, -0.035), "B": (0.11, -0.015), "C": (0.11, -0.07), "D": (0.16, -0.035), "E": (0.165, -0.095)}
+        for a, b in (("A", "B"), ("A", "C"), ("B", "D"), ("C", "D"), ("C", "E")):
+            (x0, y0), (x1, y1) = nodes[a], nodes[b]
+            dx, dy = x1 - x0, y1 - y0; L = math.hypot(dx, dy); ux, uy = dx / L, dy / L
+            strip([(x0 + ux * 0.009, y0 + uy * 0.009), (x1 - ux * 0.009, y1 - uy * 0.009)], 0.0014, -0.0005, M['blue_ink'], 0.0001, False, plane='XY')
+        for n, (x, yy) in nodes.items():
+            # círculo chato (traço, como a pauta): o anel em torus atravessava a espessura da folha
+            circ = [(x + 0.008 * math.cos(a * math.pi / 10), yy + 0.008 * math.sin(a * math.pi / 10)) for a in range(21)]
+            strip(circ, 0.0014, -0.0005, M['blue_ink'], 0.0001, False, plane='XY')
+            text(n, x, yy, -0.0006, 0.008, M['blue_ink'], rot=(0, math.pi, 0))
+
+    sheet("FlipSheet",
+          ["pilha de chamadas:", "fat(3) -> fat(2)", "  -> fat(1) -> fat(0)", "fat(0) = 1 (base!)",
+           "volta multiplicando:", "1 * 1 * 2 * 3 = 6", "", "cuidado: sem caso base", "= stack overflow"],
+          ["busca binária:", "vetor ORDENADO!", "meio = (ini + fim) / 2", "se x < v[meio]: esquerda",
+           "senão: direita", "", "O(log n)", "ex.: 1000 itens ~ 10 passos"],
+          ["overflow", "O(log"])
+    # 2ª folha (pedido de 22/12: o estudo mais longo): ordenação | fila, pilha e grafo
+    sheet("FlipSheet2",
+          ["ordenação:", "bubble: troca vizinhos", "  O(n^2)  lento!", "merge: divide ao meio", "  e junta ordenando",
+           "  O(n log n)", "", "quick: escolhe um pivô", "  pior caso O(n^2)"],
+          ["fila = FIFO", "  BFS usa fila", "pilha = LIFO", "  DFS usa pilha", "", "grafo:"],
+          ["n log n", "FIFO"], graph_on_back)
+    # 3ª folha: tabela hash | árvore balanceada (depois dela fica a página da recursão e do PROVA SEXTA!!)
+    sheet("FlipSheet3",
+          ["tabela hash:", "chave -> h(chave) -> índice", "busca média O(1)", "colisão: encadear",
+           "  (lista em cada índice)", "", "fator de carga alto", "  = redimensionar"],
+          ["árvore balanceada:", "AVL: |alt. esq - dir| <= 1", "rotação simples / dupla", "busca O(log n)",
+           "", "desbalanceada vira", "  uma lista: O(n)", "", "perguntar p/ Marina:", "rotação dupla??"],
+          ["O(1)", "Marina"])
+
+    # --- caderno da Marina: aberto, capa azul; lista ligada e pilha/fila
+    s = len(K.PARTS)
+    cov = K.material("NotebookCoverBlue", lin((0.12, 0.28, 0.52)), rough=0.55)
+    box(-0.21, 0.21, -0.14, 0.14, 0, 0.004, cov, 0.002)
+    for k in (-1, 1):
+        box(-0.2 if k < 0 else 0.004, -0.004 if k < 0 else 0.2, -0.135, 0.135, 0.004, 0.010, M['paper'])
+    yv = 0.0102
+    for i in range(16):
+        yy = -0.115 + i * 0.015
+        strip([(-0.19, yy), (-0.012, yy)], 0.0012, yv, rule, 0.0001, False, plane='XY')
+        strip([(0.012, yy), (0.19, yy)], 0.0012, yv, rule, 0.0001, False, plane='XY')
+    pen_ink = K.material("PurpleInk", lin((0.30, 0.10, 0.45)), rough=0.6)
+    text("lista ligada", -0.1, 0.12, yv + 0.0002, 0.012, pen_ink, rot=FLAT)
+    for i in range(3):                                                     # 3 nós [valor|*] -> ... -> NULL
+        x0 = -0.185 + i * 0.058
+        box(x0, x0 + 0.04, 0.07, 0.092, yv + 0.0001, yv + 0.0003, pen_ink)
+        box(x0 + 0.002, x0 + 0.038, 0.072, 0.090, yv + 0.0003, yv + 0.0004, M['paper'])
+        strip([(x0 + 0.026, 0.072), (x0 + 0.026, 0.090)], 0.0012, yv + 0.0005, pen_ink, 0.0001, False, plane='XY')
+        text(str((i * 7 + 3) % 10), x0 + 0.013, 0.081, yv + 0.0005, 0.010, pen_ink, rot=FLAT)
+        strip([(x0 + 0.04, 0.081), (x0 + 0.056, 0.081)], 0.0012, yv + 0.0002, pen_ink, 0.0001, False, plane='XY')
+    text("NULL", -0.012 - 0.02, 0.081, yv + 0.0002, 0.008, pen_ink, rot=FLAT)
+    for li, ln in enumerate(["inserir no início: O(1)", "buscar: O(n)", "", "a pilha da recursão", "é uma lista ligada!"]):
+        if ln: text(ln, -0.19, 0.04 - li * 0.022, yv + 0.0002, 0.0105, pen_ink, rot=FLAT, align='LEFT')
+    for li, ln in enumerate(["pilha = LIFO", "  push / pop", "fila = FIFO", "  enqueue / dequeue", "", "perguntar p/ Clear:", "árvore balanceada?"]):
+        if ln: text(ln, 0.025, 0.11 - li * 0.022, yv + 0.0002, 0.0105, M['red'] if "Clear" in ln else pen_ink, rot=FLAT, align='LEFT')
+    for i in range(12): cyl(0, -0.12 + i * 0.022, 0.012, 0.005, 0.012, M['steel'], 'X', 8)
+    P["MarinaNotes"] = K.PARTS[s:]
+
+    # --- caneta da Marina: ponta na ORIGEM, corpo subindo em +Z (14 cm)
+    s = len(K.PARTS)
+    cone = bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.0045, radius2=0.0006, depth=0.012, location=(0, 0, 0.006), rotation=(math.pi, 0, 0))
+    K._finish(bpy.context.active_object, M['steel'])
+    cyl(0, 0, 0.012 + 0.065, 0.0048, 0.13, pen_ink, 'Z', 12)
+    cyl(0, 0, 0.012 + 0.02, 0.0052, 0.03, M['black'], 'Z', 12)                 # grip de borracha
+    cyl(0, 0, 0.012 + 0.13 + 0.006, 0.004, 0.012, M['white'], 'Z', 10)          # tampinha de trás
+    P["MarinaPen"] = K.PARTS[s:]
+    return finish_group(P)
+
+ALL = {"counter": build_counter, "tables": build_tables, "walls": build_walls, "study": build_study}[GROUP]()
 
 # ------------------------------------------------------------------ prévia (tudo enfileirado de frente)
 def preview_lineup():
@@ -533,7 +648,7 @@ def preview_lineup():
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
     w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.32, 0.33, 0.36, 1); w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.7
     x = 0.0; maxh = 0.0
-    flat = {"Newspaper", "Textbook", "StudyNotes", "Phone", "DoorMat"}
+    flat = {"Newspaper", "Textbook", "StudyNotes", "Phone", "DoorMat", "FlipSheet", "FlipSheet2", "FlipSheet3", "MarinaNotes"}
     for o in ALL:
         if o.name in flat: o.rotation_euler = (math.radians(65), 0, 0); bpy.context.view_layer.update()
         bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
@@ -559,7 +674,7 @@ for o in list(bpy.data.objects):
     if o not in ALL: bpy.data.objects.remove(o)
 K.unwrap(ALL, margin=0.003)
 bpy.context.scene.cycles.samples = 16
-K.bake_all(ALL, TEX_DIR, size=2048)
+K.bake_all(ALL, TEX_DIR, size=2048)   # o estudo ganhou 3 folhas com texto (22/12): atlas de 2048 em todos
 K.collapse_materials(ALL, GROUP + "Baked")
 K.export_fbx(OUT_FBX)
 print(f"[build_cafe] OK {GROUP}:", OUT_FBX, [(o.name, len(o.data.polygons)) for o in ALL])

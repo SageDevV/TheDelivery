@@ -14,7 +14,7 @@ registrado: 2026-11-23
 ---
 # Prólogo — O Pesadelo
 
-> Cold open. A Clear caminha num corredor que não lembra de ter entrado, ouve um rosnado **atrás** de si, e a partir daí a única saída é correr, até o corredor acabar e a fuga acabar junto com ele.
+> Cold open. O elevador em que a Clear desce despenca e se arrebenta no fundo; ela se levanta diante de um corredor que não conhece, ouve um rosnado **atrás** de si, e a partir daí a única saída é correr, até o corredor acabar e a fuga acabar junto com ele.
 
 ## Mecânica principal: a corrida
 O ato inteiro é construído em volta de **fugir correndo** ([[Movimento em primeira pessoa]] + [[Fôlego (estamina)]]).
@@ -23,7 +23,7 @@ O ato inteiro é construído em volta de **fugir correndo** ([[Movimento em prim
 - Ser alcançada leva ao ataque; chegar ao fim do corredor leva ao agarrão. **Nos dois casos o sonho termina igual**: a corrida não salva, só decide como ela é pega. É a inevitabilidade, logo na primeira cena.
 
 ## Lore
-A Clear adormeceu estudando na cafeteria e sonha. Está num corredor em que não lembra de ter entrado e caminha devagar até ouvir um rosnado atrás de si: *"Meu Deus, o que é isso?"*. Ela corre, mas o corredor acaba: *"Acabou o corredor."*
+A Clear adormeceu estudando na cafeteria e sonha. Está num elevador que desce, trava e despenca. O visor passa do térreo e segue contando números negativos, até a batida. Ela acorda no chão da cabine, com a porta aberta para um corredor que não conhece, e caminha devagar até ouvir um rosnado atrás de si: *"Meu Deus, o que é isso?"*. Ela corre, mas o corredor acaba: *"Acabou o corredor."*
 
 A criatura surge à frente dela. Ergue a Clear pelo pescoço, enforca, gargalha e a arremessa no abismo. O mundo fica vermelho, a lua colide e ela cai: *"Não... Socorro!"*. O baque a acorda.
 
@@ -32,6 +32,7 @@ A criatura surge à frente dela. Ergue a Clear pelo pescoço, enforca, gargalha 
 ## Beats
 | # | Beat | O que acontece |
 |---|---|---|
+| 0 | `Elevator` | Abre o ato: ela está livre dentro da cabine, que desce do 12 (11 s); tranco entre dois andares; queda de 3,6 s; batida e tela preta; acorda no chão com a porta aberta, levanta e o controle volta |
 | 1 | `Corridor` | Caminhada lenta pelo corredor (só andar) até o ponto do rosnado |
 | 2 | `TheGrowl` | O rosnado atrás dela, e a corrida é liberada |
 | 3 | `TheChase` | A fuga corredor afora, com a criatura vindo atrás |
@@ -41,7 +42,7 @@ A criatura surge à frente dela. Ergue a Clear pelo pescoço, enforca, gargalha 
 
 ## Mecânicas em jogo
 - [[Movimento em primeira pessoa]]: **a corrida só existe depois do rosnado**. Ela não é um botão que estava ali o tempo todo; chega junto com o motivo para usá-la.
-- [[Fôlego (estamina)]]: dreno 0,75× nesta cena (a corrida dura cerca de 1,33× mais).
+- [[Fôlego (estamina)]]: dreno **0,55×** nesta cena: a barra cheia dá ~9 s de corrida, contra 5 s nos outros atos (1,8×). Era 0,75× (~6,7 s); aumentado a pedido do usuário em 2026-12-22 ("bem mais"). Medido na fuga pelo caminho real (prep `nightmarestamina`): 9,13 s e 32,7 m de corrida contínua até esgotar, com a criatura ficando 10 m mais para trás. Vídeo: Drive `Nightmare_Folego_v1.mp4` (1DXT2WpovCjRhn5L1fTevCVhhHCSutbS6), Área de Trabalho `Nightmare_Folego_v1_HQ.mp4`. Não commitado.
 - [[Tratamento visual (VHS e visão turva)]]: visão turva constante, que é o estado normal do sonho.
 - [[Pensamentos (voz interna)]]
 - A criatura **não é uma IA**. Ela anda em linha reta até a Clear, na velocidade do Inspector, sem NavMesh: o sonho é coreografia. Ver [[Personagens#A Criatura (Stalker)]].
@@ -224,6 +225,25 @@ A risada ensurdecedora (76–82 s) e o rosnado (34 s) estouram de propósito: o 
 - Gravação: prep `nightmarelookback` (`Editor/NightmareLookBackDemo.cs`), marcador `90 Assets/Scenes/Nightmare.unity nightmarelookback`. O arquivo `Temp/LookBackStingCandidate.txt` troca o som só na gravação.
 - Vídeos: `Prologo_SustoDaVirada_Candidatos` (a escolha) e `Prologo_SustoDaVirada` (o final), no Drive e no Desktop.
 
+## Pele da criatura (23/12/2026)
+Pedido: "Melhore a textura da criatura do ato nightmare. Traga realismo para o modelo." Mesma malha, rig e animações; só texturas, sem créditos.
+- Antes: só a cor, com brilho 0,78 igual no corpo todo ("látex"). Agora: couro enrugado, fibras de músculo, veias, cicatrizes, dentes manchados, partes foscas e molhadas, AO.
+- `Blender/stalker_realism.py` → `Models/Stalker/Textures/Stalker_*Real.png`; ligado em `Stalker.mat` pelo `Editor/CafeRealismSetup.cs`. O `StalkerMaterialSetup` antigo religa a textura velha: se rodar, rodar o CafeRealismSetup depois.
+- Prep `stalkerskin` (antes/depois com luz de estúdio só da filmagem). Vídeo: Drive `Texturas_Criatura_e_Ato1_v1.mp4` (1ghpcF5snVUjjYlowZBiftrI6lXLIi-6O). Não commitado.
+
+## Realismo do corredor, rodada 1 (feito em 23/12/2026)
+Meta do usuário: Ato 1 e Pesadelo com realismo de jogo AAA, em rodadas até ele dizer que chegou. 0 créditos (fotos e modelos CC0 da Poly Haven + Blender).
+
+- **Foco do sonho:** o desfoque ia de 0 a 1,6 m (tudo além de um braço ficava borrado). Agora 5 a 26 m: perto é nítido, o fundo segue turvo. Vinheta 0,55 → 0,42; aberração 0,35 → 0,12. Aprovado pelo usuário em 23/12.
+- **Paredes, teto e piso:** reboco pintado e verde-petróleo de fotos escaneadas; limpos até 50 m, descascados dali em diante; granilite no piso.
+- **Relevo:** 48 vigas com pilares, canos, descidas com registro, grelhas, cabos soltos, entulho, poças, escorridos; banco, armário e duas cadeiras antes do rosnado (com colisor).
+- **Luz:** luminária de dois tubos à vista, com sombra; metade das calhas fica apagada (antes brilhavam sem iluminar). A lua não atravessa mais as paredes. Penumbra neutra no lugar do azul puro.
+- **Névoa:** rasteira baixada de 1,3 para 0,5 m a pedido do usuário (23/12: "mais rasteira"); densidade e cor mantidas; o clarão em volta da lâmpada caiu (1,6 → 0,6) e os passos 112 → 72.
+- **Desempenho (1080p, Editor):** ~65 → ~57 fps.
+- **A fazer:** a beira do abismo (laje e ferragem simples, muito escura) e as portas.
+
+Ordem: NightmareFinishSetup → NightmareVolumetricFogSetup → `NightmareRealismSetup`. Fontes: `Blender/nightmare_photoreal.py`, `Blender/build_nightmare_arch.py`. Vídeo: `Prologo_Realismo_v1`.
+
 ## Como termina
 No impacto. O pesadelo não trata o despertar: quem recebe é o [[Ato 1 - A Cafeteria]], com o beat `Awakening`. O corte cai no escuro **entre** as duas cenas.
 
@@ -233,3 +253,38 @@ No impacto. O pesadelo não trata o despertar: quem recebe é o [[Ato 1 - A Cafe
 - Acabamento: `Editor/NightmareFinishSetup.cs` + `Blender/build_nightmare.py` (ver Visual)
 - Clipe: `Models/Stalker/Stalker_GrabExtend.fbx`; rebuild: `Editor/NightmareGrabExtendRebuild.cs`
 - Sons: `NightmareHeldLaugh.wav`, `NightmareChokeSqueeze.wav`, `NightmareThrowRoar.wav`, `ClearChoking.wav`; trilha `NightmareDarkAmbient.ogg`
+
+## O elevador (abertura, 2026-12-23)
+Pedido do usuário: o ato começa com a Clear no elevador, que desce, despenca e bate; ela levanta, vê a porta aberta e daí começa a caminhada pelo corredor.
+- **Código:** `NightmareDirector.Elevator.cs` (o beat) e `NightmareElevator.cs` (a cabine: visor, poço passando nas janelas, luz, faíscas, destroços). O número do beat no enum é 7 para não deslocar os saves; na história ele é o primeiro.
+- **Montagem:** `Blender/build_nightmare_elevator.py` + menu *Tools/The Delivery/Nightmare - Elevador (abertura)*. Rodar **depois** do `NightmareRealismSetup`, que religa a parede do fundo.
+- **Depois da batida:** uma folha da porta fica torta, o difusor pende do teto, o visor para no 3 e a luz da cabine apaga quando ela está a 9 m.
+- **Sons:** na versão 1 eram reaproveitados do projeto; na 2 são dedicados (ver abaixo).
+- **Desempenho:** 79 fps na descida e 73 na queda, em 1080p.
+- **Gravação:** prep `nightmareelevatorvideo` (marcador de 110 s). Os outros preps da cena pulam direto para o corredor.
+- **Vídeo da versão 1:** `Prologo_Elevador_v1`.
+
+### Versão 2 (2026-12-23)
+Pedido do usuário: texturas e composição mais realistas, efeitos visuais de queda, névoa rasteira entrando na cabine, sons novos do ElevenLabs.
+
+- **Cabine:** aço escovado, laminado creme gasto em cima e mogno embaixo com faixa e corrimão de aço, piso de borracha pastilhado, parafusos aparentes, interfone, botões de alarme e porta, aviso emoldurado "Elevador em manutenção, use a escada", alçapão no teto. Um mapa de desgaste próprio (sujeira nos cantos, escorridos, marcas de sapato, metal polido) é aplicado pelo shader `TheDelivery/LitGrime`.
+- **Queda:** luz dos andares varrendo a cabine pelas janelas da porta, luz de emergência âmbar, faíscas com clarão, poeira subindo, cacos sem peso, portas e alçapão chacoalhando, visor enlouquecendo, lente distorcida. Depois da batida: cabo rompido pendurado, alçapão aberto, faíscas soltas, visão atordoada que se recompõe. Vermelho continua reservado à criatura.
+- **Névoa:** a rasteira do corredor passa a soleira quando a porta abre, avança baixa pelo piso em cerca de 10 s e a envolve enquanto ela se levanta.
+- **Sons:** 13 efeitos dedicados (`SoundEffects/Elevator/`). O zumbido no ouvido é o de antes; as vozes da Clear mudaram na versão 4.
+- **Vídeo:** `Prologo_Elevador_v2`.
+
+### Versão 3: a batida (2026-12-23)
+Pedido do usuário: a batida não convencia, e os sons novos não se percebiam.
+
+- **Batida:** agora dura 1,45 s à vista antes de apagar. Esmaga, arremessa a Clear para cima, quica e a derruba de lado. As folhas da porta abrem uma fresta, o alçapão e o cabo despencam, faíscas, cacos e poeira.
+- **Som da batida:** remontado com as tomadas do ElevenLabs já pagas (0 créditos): golpe, corpo grave, rebote em 0,60 s e eco do poço. Tudo o que tocava na queda é cortado no instante do golpe.
+- **Sons antigos:** saíram o vento e o baque reaproveitados; o grito baixou. Os sons novos subiram.
+- **Vídeo:** `Prologo_Elevador_v3`.
+
+### Versão 4: vozes da Clear (2026-12-23)
+O usuário aprovou o elevador e pediu grito e respiração que não se repitam em outros momentos.
+
+- **Vozes só deste momento** (`SoundEffects/Elevator/Elevator_Clear*.wav`): susto no tranco, grito da queda (perde o ar, grita de novo e a batida corta), gemido com tosse e respiração no chão, esforço em dois arrancos ao se levantar.
+- **Custo:** 100 créditos do ElevenLabs (2 versões de cada).
+- **Ainda repetido em outros atos, por decisão do usuário nesta rodada:** `ClearScream_Grab` segue ligado no Apartamento, no Navio e na Estrada, além do agarrão.
+- **Vídeo:** `Prologo_Elevador_v4`.

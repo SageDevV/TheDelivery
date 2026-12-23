@@ -25,6 +25,7 @@ namespace TheDelivery.EditorTools
         private static readonly (string id, string source, string mat)[] Specs =
         {
             ("phone_cafe", "Assets/_Project/Models/Cafe/Tables.fbx#Phone", "Assets/_Project/Models/Cafe/Tables_Mat.mat"),   // (2026-12-21) o celular da mesa do Ato 1
+            ("notes_cafe", "Assets/_Project/Models/Cafe/Tables.fbx#StudyNotes", "Assets/_Project/Models/Cafe/Tables_Mat.mat"),   // (2026-12-22) as anotações da Clear (estudo do Ato 1)
             ("food_bag", "Assets/_Project/Models/FoodBag.fbx", null),
             ("burger", "Assets/_Project/Prefabs/Food.prefab", null),
             ("key", "Assets/_Project/Models/Ship/CellProps/Key/Key.fbx", "Assets/_Project/Models/Ship/CellProps/Key/Key.mat"),

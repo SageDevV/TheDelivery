@@ -17,7 +17,13 @@ namespace TheDelivery.Narrative
         [SerializeField] private NightmareDirector director;
         [Tooltip("Fração do ambiente autorado usada no corredor (caminhada e fuga).")]
         [Range(0f, 1f)] [SerializeField] private float corridorFactor = 0.35f;
+        [Tooltip("Usa esta cor no corredor em vez da fração do ambiente autorado (penumbra neutra; o azul puro tingia o reboco).")]
+        [SerializeField] private bool useCorridorColor;
+        [SerializeField] private Color corridorColor = new Color(0.045f, 0.06f, 0.085f);
 
+        [Tooltip("Enquanto ela anda e foge, a lua não ilumina o corredor (é um prédio fechado: a luz atravessava as paredes e tingia as quinas de azul). As peças vão para a camada de luz 2, a das luminárias; nas cutscenes voltam à 1.")]
+        [SerializeField] private bool shutMoonOut;
+        private Renderer[] pieces;
         private Color authored;
         private bool dimmed;
 
@@ -31,10 +37,11 @@ namespace TheDelivery.Narrative
         {
             if (director == null) return;
             var b = director.CurrentBeat;
-            bool corridor = b == NightmareBeat.None || b == NightmareBeat.Corridor || b == NightmareBeat.TheGrowl || b == NightmareBeat.TheChase;
+            bool corridor = b == NightmareBeat.None || b == NightmareBeat.Elevator || b == NightmareBeat.Corridor || b == NightmareBeat.TheGrowl || b == NightmareBeat.TheChase;
             if (corridor && !dimmed)
             {
-                RenderSettings.ambientLight = authored * corridorFactor;
+                RenderSettings.ambientLight = useCorridorColor ? corridorColor : authored * corridorFactor;
+                if (shutMoonOut) { pieces ??= GetComponentsInChildren<Renderer>(true); SetLayer(2u); }
                 dimmed = true;
             }
             else if (!corridor)
@@ -48,7 +55,14 @@ namespace TheDelivery.Narrative
         {
             if (!dimmed) return;
             RenderSettings.ambientLight = authored;
+            if (shutMoonOut) SetLayer(1u);
             dimmed = false;
+        }
+
+        private void SetLayer(uint mask)
+        {
+            if (pieces == null) return;
+            foreach (var r in pieces) if (r != null) r.renderingLayerMask = mask;
         }
 
         private void OnDisable() => Restore();

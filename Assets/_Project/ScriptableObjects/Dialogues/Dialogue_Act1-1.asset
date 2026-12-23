@@ -14,23 +14,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TheDelivery.Narrative.DialogueData
   lines:
   - speaker: Marina
-    text: "Oi! Desculpa o atraso, o \xF4nibus demorou uma eternidade."
+    text: "Ufa... meia hora e minha cabe\xE7a j\xE1 t\xE1 fritando."
     extraHold: 0
-  - speaker: "Voc\xEA (Clear)"
-    text: "Tranquilo. Tava s\xF3 revisando pra prova de algoritmos. Acabei cochilando."
-    extraHold: 0
+    sfx: {fileID: 0}
   - speaker: Marina
     text: "Aquela prova vai ser um massacre. Voc\xEA entendeu recurs\xE3o?"
     extraHold: 0
+    sfx: {fileID: 0}
   - speaker: "Voc\xEA (Clear)"
     text: "Mais ou menos. As \xE1rvores bin\xE1rias ainda me confundem."
     extraHold: 0
+    sfx: {fileID: 0}
   - speaker: Marina
     text: Relaxa, a gente revisa junto no fim de semana.
     extraHold: 0
+    sfx: {fileID: 0}
   - speaker: "Voc\xEA (Clear)"
     text: "Fechado. Obrigada por vir at\xE9 aqui."
     extraHold: 0
+    sfx: {fileID: 0}
   - speaker: Marina
     text: "Imagina! Preciso ir agora, mas a gente se fala. Se cuida, t\xE1"
     extraHold: 0
+    sfx: {fileID: 0}

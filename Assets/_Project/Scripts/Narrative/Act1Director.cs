@@ -25,8 +25,10 @@ namespace TheDelivery.Narrative
         Conversation = 4,  // Beat 4: conversa (ambas sentadas)
         MarinaLeaves = 5,  // Beat 5: Marina vai embora e some
         ClearLeaves = 6,   // Beat 6: Clear levanta e sai -> transição p/ o Journey (a rua)
-        WaitForMarina = 7  // Beat 2b (2026-11-30): já ligou e convidou a Marina; espera ela chegar. Número 7 só para
+        WaitForMarina = 7, // Beat 2b (2026-11-30): já ligou e convidou a Marina; espera ela chegar. Número 7 só para
                            // não renumerar os saves antigos — no fluxo vem entre FreeRoam e MarinaArrives.
+        Study = 8          // Beat 4b (2026-12-22): depois do cumprimento, as duas estudam meia hora (CafeStudySession); no
+                           // fluxo vem entre Conversation e MarinaLeaves, e termina com o resto da conversa.
     }
 
     /// <summary>
@@ -138,6 +140,10 @@ namespace TheDelivery.Narrative
         [SerializeField] private float marinaArriveThreshold = 0.4f;
 
         [Header("Beat 4 - Conversa")]
+        [Tooltip("O cumprimento quando a Marina senta (2026-12-22): ela chega, as duas se falam e ela chama para estudar. Vazio = sem estudo, só a cafeDialogue.")]
+        [SerializeField] private DialogueData greetingDialogue;
+        [Tooltip("O estudo das duas (2026-12-22): pegar as anotações, ler meia hora junto com a Marina. Vazio = sem estudo.")]
+        [SerializeField] private CafeStudySession studySession;
         [Tooltip("A conversa da cafeteria (Marina + Você).")]
         [SerializeField] private DialogueData cafeDialogue;
         [Tooltip("Pensamento sutil incentivando sentar, se a Clear demorar (opcional).")]
@@ -257,6 +263,7 @@ namespace TheDelivery.Narrative
                 Act1Beat.MarinaLeaves  => BeatMarinaLeaves(),
                 Act1Beat.ClearLeaves   => BeatClearLeaves(),
                 Act1Beat.WaitForMarina => BeatWaitForMarina(),
+                Act1Beat.Study         => BeatStudy(),
                 _ => null,
             };
         }
@@ -551,6 +558,7 @@ namespace TheDelivery.Narrative
             while (!picked)
             {
                 idle += Time.deltaTime;
+                UpdateSeatedStandHint();
                 if (callReminderInterval > 0f && idle >= callReminderInterval && callMarinaThought != null &&
                     (ThoughtSystem.Instance == null || !ThoughtSystem.Instance.IsShowing))
                 {
@@ -579,6 +587,7 @@ namespace TheDelivery.Narrative
             while (!called)
             {
                 idle += Time.deltaTime;
+                UpdateSeatedStandHint();
                 if (callReminderInterval > 0f && idle >= callReminderInterval && !InventoryMenu.IsOpen && !ItemShowcase.IsShowing &&
                     (ThoughtSystem.Instance == null || !ThoughtSystem.Instance.IsShowing))
                 {
@@ -617,6 +626,7 @@ namespace TheDelivery.Narrative
         {
             // (2026-12-21) a ligação agora vem do inventário e pode ser feita sentada: devolve o que estava antes
             bool couldMove = playerController.CanMove, lookWas = playerController.CanLookOverride;
+            UpdateSeatedStandHint(false);
             playerController.CanMove = false;
             playerController.CanLookOverride = false;
             if (playerInteraction != null) playerInteraction.InteractionEnabled = false;
@@ -647,17 +657,53 @@ namespace TheDelivery.Narrative
 
         // --- BEAT 2b: WaitForMarina ---------------------------------------
 
-        /// <summary>Depois da ligação: o próximo objetivo (esperar a Marina), e ela chega depois de
-        /// <see cref="marinaArrivalDelay"/>. Um save feito aqui volta direto à espera, sem refazer a ligação.</summary>
+        /// <summary>Depois da ligação: a Marina chega depois de <see cref="marinaArrivalDelay"/>. Um save feito aqui volta
+        /// direto à espera, sem refazer a ligação.
+        /// (2026-12-22, pedido) Enquanto ela não chega, a Clear ANDA LIVRE pela cafeteria: não precisa ficar parada na
+        /// mesa. Se ligou sentada, a cadeira continua dona do controle (CanMove=true aqui deixaria o corpo andar
+        /// escondido com a câmera presa no assento, e ela parecia travada); o aviso "Aperte espaço para levantar"
+        /// mostra a saída. Quando a Marina entra, um pensamento chama a Clear de volta à mesa (ver BeatMarinaArrives).</summary>
         private IEnumerator BeatWaitForMarina()
         {
             ShowMarinaPhone(false);   // o celular já está no bolso
             if (marinaCallPhone != null) marinaCallPhone.Disarm();
-            playerController.CanMove = true;
+            if (clearChair == null || !clearChair.IsSeated) playerController.CanMove = true;
             if (playerInteraction != null) playerInteraction.InteractionEnabled = true;
-            yield return ShowThoughtAndWait(afterCallThought);
-            yield return new WaitForSeconds(marinaArrivalDelay);
+            if (afterCallThought != null)
+            {
+                ShowThought(afterCallThought);
+                yield return null;
+                while (ThoughtSystem.Instance != null && ThoughtSystem.Instance.IsShowing) { UpdateSeatedStandHint(); yield return null; }
+            }
+            for (float waited = 0f; waited < marinaArrivalDelay; waited += Time.deltaTime)
+            {
+                UpdateSeatedStandHint();
+                yield return null;
+            }
+            UpdateSeatedStandHint(false);
             AdvanceToBeat(Act1Beat.MarinaArrives);
+        }
+
+        /// <summary>Sentada nos beats livres (antes e depois da ligação), o aviso de levantar fica na tela: ela pode sair
+        /// da mesa quando quiser. Some com o inventário, a vitrine, um diálogo ou a ligação.</summary>
+        private void UpdateSeatedStandHint(bool allow = true)
+        {
+            if (standUpPrompt == null || clearChair == null) return;
+            // o aviso ocupa o mesmo lugar da legenda: espera o pensamento acabar (como no despertar)
+            bool show = allow && clearChair.IsSeated && clearChair.CanStandUp && !InventoryMenu.IsOpen && !ItemShowcase.IsShowing &&
+                        (DialogueSystem.Instance == null || !DialogueSystem.Instance.IsShowing) &&
+                        (ThoughtSystem.Instance == null || !ThoughtSystem.Instance.IsShowing);
+            if (standUpPrompt.activeSelf != show) standUpPrompt.SetActive(show);
+        }
+
+        // Quando o pensamento de "vou sentar com ela" apareceu por último (Time.time; -1 = nunca).
+        private float lastSitCueAt = -1f;
+
+        private void ShowSitCue()
+        {
+            if (sitDownThought == null) return;
+            ShowThought(sitDownThought);
+            lastSitCueAt = Time.time;
         }
 
         /// <summary>Mostra/esconde o celular da mesa (renderers e colisores; o objeto segue ativo).</summary>
@@ -690,6 +736,8 @@ namespace TheDelivery.Narrative
 
             marina.gameObject.SetActive(true);
             PlayDoorBell(marinaSpawnPoint);
+            // (2026-12-22) a Clear pode estar andando pela cafeteria: o sino e o pensamento a chamam de volta à mesa
+            if (clearChair != null && !clearChair.IsSeated) ShowSitCue();
             // Um frame para o NavMeshAgent registrar na malha após reativar.
             yield return null;
 
@@ -718,31 +766,79 @@ namespace TheDelivery.Narrative
         /// </summary>
         private IEnumerator BeatConversation()
         {
-            // Espera a Clear sentar (nudge opcional após sitNudgeDelay).
-            bool nudged = false;
-            float waited = 0f;
-            while (clearChair != null && !clearChair.IsSeated)
+            yield return WaitClearSeated();
+
+            // (2026-12-22) com o estudo: primeiro o cumprimento, depois as duas estudam (BeatStudy), e o resto da
+            // conversa vem depois da meia hora.
+            if (studySession != null && greetingDialogue != null)
             {
-                waited += Time.deltaTime;
-                if (!nudged && sitDownThought != null && waited >= sitNudgeDelay)
-                {
-                    ShowThought(sitDownThought);
-                    nudged = true;
-                }
+                ShowFaceToFace(greetingDialogue);
                 yield return null;
+                yield return new WaitUntil(() => DialogueSystem.Instance == null || !DialogueSystem.Instance.IsShowing);
+                AdvanceToBeat(Act1Beat.Study);
+                yield break;
             }
 
-            // Ambas sentadas: a conversa começa. A Marina NÃO é regirada para encarar a Clear —
-            // ela mantém a pose do marinaSitPoint (ver Marina.FaceDirection).
-            // Conversa PRESENCIAL (2026-12-12): close no rosto da Marina + texto digitado com clique.
-            if (DialogueSystem.Instance != null && cafeDialogue != null && marina != null)
-                DialogueSystem.Instance.ShowFaceToFace(cafeDialogue, marina.transform);
-            else
-                ShowDialogue(cafeDialogue);
+            ShowFaceToFace(cafeDialogue);
             yield return null;
             yield return new WaitUntil(() => DialogueSystem.Instance == null || !DialogueSystem.Instance.IsShowing);
 
             AdvanceToBeat(Act1Beat.MarinaLeaves);
+        }
+
+        // --- BEAT 4b: Study (2026-12-22) ----------------------------------
+
+        /// <summary>
+        /// As duas estudam meia hora (<see cref="CafeStudySession"/>): a Clear pega as anotações (vitrine de item
+        /// novo), lê com a Marina escrevendo do outro lado, e a tela escurece para "30 minutos depois". Então vem o
+        /// resto da conversa (a prova, a recursão, o fim de semana) e a Marina vai embora.
+        /// </summary>
+        private IEnumerator BeatStudy()
+        {
+            EnsureMarinaSeated();
+            yield return WaitClearSeated();
+            if (studySession != null)
+                yield return studySession.Run(playerController, clearChair, playerInteraction);
+            ShowFaceToFace(cafeDialogue);
+            yield return null;
+            yield return new WaitUntil(() => DialogueSystem.Instance == null || !DialogueSystem.Instance.IsShowing);
+            AdvanceToBeat(Act1Beat.MarinaLeaves);
+        }
+
+        /// <summary>Salto de beat/retomada direto no estudo: a Marina já está sentada no lugar dela.</summary>
+        private void EnsureMarinaSeated()
+        {
+            if (marina == null || marinaSitPoint == null || marina.gameObject.activeSelf) return;
+            marina.transform.SetPositionAndRotation(marinaSitPoint.position, marinaSitPoint.rotation);
+            marina.gameObject.SetActive(true);
+            marina.Sit(marinaSitPoint);
+        }
+
+        /// <summary>Conversa PRESENCIAL (2026-12-12): close no rosto da Marina + texto digitado com clique. A Marina NÃO
+        /// é regirada para encarar a Clear — ela mantém a pose do marinaSitPoint (ver Marina.FaceDirection).</summary>
+        private void ShowFaceToFace(DialogueData dialogue)
+        {
+            if (DialogueSystem.Instance != null && dialogue != null && marina != null)
+                DialogueSystem.Instance.ShowFaceToFace(dialogue, marina.transform);
+            else
+                ShowDialogue(dialogue);
+        }
+
+        /// <summary>Espera a Clear sentar. Pensamento de incentivo opcional depois de sitNudgeDelay e, se ela continuar
+        /// andando por aí (2026-12-22: depois da ligação ela anda livre), de novo a cada callReminderInterval.</summary>
+        private IEnumerator WaitClearSeated()
+        {
+            float waited = 0f;
+            while (clearChair != null && !clearChair.IsSeated)
+            {
+                waited += Time.deltaTime;
+                bool due = lastSitCueAt < 0f ? waited >= sitNudgeDelay
+                                              : callReminderInterval > 0f && Time.time - lastSitCueAt >= callReminderInterval;
+                if (due && sitDownThought != null && !InventoryMenu.IsOpen && !ItemShowcase.IsShowing &&
+                    (ThoughtSystem.Instance == null || !ThoughtSystem.Instance.IsShowing))
+                    ShowSitCue();
+                yield return null;
+            }
         }
 
         // --- BEAT 5: MarinaLeaves -----------------------------------------
@@ -753,6 +849,8 @@ namespace TheDelivery.Narrative
         /// </summary>
         private IEnumerator BeatMarinaLeaves()
         {
+            // (2026-12-22) o estudo já passou (salto/retomada também): ela leva o caderno e a caneta
+            if (studySession != null) { studySession.ApplyAfterStudy(); studySession.MarinaPacksUp(); }
             if (marinaSpawnPoint != null)
             {
                 marina.WalkTo(marinaSpawnPoint.position);
@@ -783,6 +881,9 @@ namespace TheDelivery.Narrative
         /// </summary>
         private IEnumerator BeatClearLeaves()
         {
+            // (2026-12-22) salto/retomada depois do estudo; ao levantar, o caderno volta para a mochila
+            if (studySession != null) { studySession.ApplyAfterStudy(); studySession.ClearPacksUp(); }
+
             // Levanta da cadeira, se estiver sentada, e espera a transição terminar.
             if (clearChair != null && clearChair.IsSeated)
             {
