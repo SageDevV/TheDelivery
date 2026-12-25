@@ -184,7 +184,7 @@ namespace TheDelivery.Narrative
 
             ShowThought(abyssThought);
 
-            yield return new WaitForSeconds(Mathf.Max(0f, abyssHoldDuration));
+            yield return LookIntoAbyss(Mathf.Max(0f, abyssHoldDuration));
 
             // --- 2. O agarrão ---
             // A criatura APARECE parada, na pose do primeiro quadro: o StageGrab segura o
@@ -315,6 +315,28 @@ namespace TheDelivery.Narrative
         /// a criatura aparecendo torta se ele tivesse parado olhando de lado. O olhar,
         /// aliás, já foi nivelado no início do beat.
         /// </summary>
+        /// <summary>
+        /// ELA OLHA PARA BAIXO: na parada da beira a cabeça desce até o abismo, fica, e volta ao nível. Termina
+        /// exatamente na pose em que começou (o giro para a criatura e a coreografia do agarrão partem dela).
+        /// </summary>
+        private IEnumerator LookIntoAbyss(float duration)
+        {
+            Transform cam = playerController.CameraHolder;
+            if (cam == null || duration < 1.5f) { yield return new WaitForSeconds(duration); yield break; }
+            for (float t = 0f; t < duration; t += Time.deltaTime)
+            {
+                float down = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 1.35f, t));
+                float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(duration - 0.85f, duration - 0.05f, t));
+                float k = down - up;
+                // a respiração curta de quem está na ponta: o corpo balança um nada enquanto ela olha
+                float sway = Mathf.Sin(t * 2.3f) * 0.7f * k;
+                cam.localRotation = Quaternion.Euler(abyssLookPitch * k + sway, 0f, sway * 0.8f);
+                yield return null;
+            }
+            cam.localRotation = Quaternion.identity;
+            playerController.SyncCameraState(0f, cam.localPosition.y);
+        }
+
         private void StageGrab()
         {
             // Antes de qualquer return: o que este método liga precisa ser desligado pelo

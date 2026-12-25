@@ -2,6 +2,7 @@ using System.Collections;
 using TheDelivery.Core;
 using TheDelivery.FX;
 using TheDelivery.Interaction;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
@@ -75,6 +76,8 @@ namespace TheDelivery.UI
 
         private void Start()
         {
+            if (DemoBuild.On) { StartCoroutine(DemoBackdrop()); return; }
+
             string sceneName = backdropScene.ToString();
             Scene already = SceneManager.GetSceneByName(sceneName);
             if (already.IsValid() && already.isLoaded)
@@ -91,6 +94,53 @@ namespace TheDelivery.UI
                 Debug.LogError($"[MainMenuBackdrop] Não consegui carregar \"{sceneName}\" (está no Build Settings?). " +
                                "O menu segue sem cenário.", this);
                 StartCoroutine(Reveal(1f)); // mantém a cobertura opaca: melhor fundo preto que tela vazia
+            }
+        }
+
+        /// <summary>
+        /// DEMO: a Apartment não vai na build. O fundo é o corredor do pesadelo (Resources/DemoMenuBackdrop), em aproximação lenta,
+        /// com uma lâmpada que falha: é a mesma FlickeringLight que o MainMenuAtmosphere procura, então título, música e estalo
+        /// reagem como no menu de sempre.
+        /// </summary>
+        private IEnumerator DemoBackdrop()
+        {
+            var tex = Resources.Load<Texture2D>("DemoMenuBackdrop");
+            if (tex == null || cover == null) { yield return Reveal(1f); yield break; }
+
+            var holder = new GameObject("DemoBackdrop", typeof(RectTransform)).GetComponent<RectTransform>();
+            holder.SetParent(cover.transform.parent, false);
+            holder.SetSiblingIndex(cover.transform.GetSiblingIndex());      // atrás da cobertura
+            holder.anchorMin = Vector2.zero; holder.anchorMax = Vector2.one; holder.offsetMin = holder.offsetMax = Vector2.zero;
+            var ignore = holder.gameObject.AddComponent<LayoutElement>(); ignore.ignoreLayout = true;
+            var pic = new GameObject("Picture", typeof(RectTransform)).AddComponent<RawImage>();
+            pic.transform.SetParent(holder, false); pic.texture = tex; pic.raycastTarget = false; pic.rectTransform.anchorMin = pic.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+
+            // o que é, sem depender do nome da janela
+            MenuTheme theme = MenuTheme.Load();
+            var tag = new GameObject("DemoTag", typeof(RectTransform)).AddComponent<TextMeshProUGUI>(); tag.transform.SetParent(holder, false);
+            if (theme != null && theme.typewriterFont != null) tag.font = theme.typewriterFont;
+            tag.text = "DEMONSTRAÇÃO  —  PRÓLOGO: O PESADELO"; tag.fontSize = 22f; tag.characterSpacing = 3f; tag.color = theme != null ? theme.typewriter : Color.gray; tag.alignment = TextAlignmentOptions.BottomRight; tag.raycastTarget = false; tag.textWrappingMode = TextWrappingModes.NoWrap;
+            var tr = tag.rectTransform; tr.anchorMin = tr.anchorMax = tr.pivot = new Vector2(1f, 0f); tr.sizeDelta = new Vector2(900f, 40f); tr.anchoredPosition = new Vector2(-60f, 48f);
+
+            StartCoroutine(Reveal(0.12f));
+            // O MainMenuAtmosphere guarda a posição do título no quadro em que acha a lâmpada: antes disso o menu precisa estar arrumado.
+            for (int i = 0; i < 4; i++) yield return null;
+
+            var lamp = new GameObject("DemoLamp", typeof(Light)); lamp.transform.SetParent(transform, false);
+            lamp.GetComponent<Light>().cullingMask = 0;
+            var flicker = lamp.AddComponent<FlickeringLight>();
+            var hall = new GameObject("MenuShadowFigure"); hall.transform.SetParent(transform, false);     // de onde sai o cantarolar no escuro
+            if (menuCamera != null) hall.transform.position = menuCamera.transform.position + menuCamera.transform.forward * 9f - Vector3.up * 1.6f;
+
+            float level = 1f, ratio = (float)tex.width / tex.height;
+            for (float t = 0f; ; t += Time.unscaledDeltaTime)
+            {
+                Rect r = holder.rect; float w = Mathf.Max(r.width, r.height * ratio), zoom = 1.04f + 0.05f * (0.5f - 0.5f * Mathf.Cos(t * 0.10f));
+                pic.rectTransform.sizeDelta = new Vector2(w, w / ratio) * zoom;
+                pic.rectTransform.anchoredPosition = new Vector2(Mathf.PerlinNoise(t * 0.18f, 0.1f) - 0.5f, Mathf.PerlinNoise(0.7f, t * 0.18f) - 0.5f) * 14f;
+                level = Mathf.MoveTowards(level, flicker.Level, Time.unscaledDeltaTime * 14f);
+                float k = Mathf.Lerp(0.06f, 1f, level); pic.color = new Color(k, k, k, 1f);
+                yield return null;
             }
         }
 

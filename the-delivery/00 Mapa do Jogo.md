@@ -32,7 +32,7 @@ flowchart LR
 ## Mecânica principal e lore por ato
 | Ato | Mecânica principal | A história em uma linha |
 |---|---|---|
-| [[Prólogo - O Pesadelo\|Prólogo]] | **A corrida** | No sonho, uma criatura a persegue num corredor sem saída, a ergue pelo pescoço e a arremessa no abismo |
+| [[Prólogo - O Pesadelo\|Prólogo]] | **A corrida** | No sonho, uma criatura a persegue por um labirinto de corredores até a sala de um ritual, onde a ergue sem tocá-la e a larga sobre o símbolo da ordem |
 | [[Ato 1 - A Cafeteria\|Ato 1]] | **A conversa** (sentar e conversar) | Ela acorda na cafeteria, conversa com a Marina sobre a prova e decide ir para casa |
 | [[Interlúdio - A Caminhada\|Interlúdio]] | **A caminhada** (perda de controle no encontro) | A cidade se apaga no caminho, e um estranho avisa que "sempre começa igual" e que ela vai poder escolher |
 | [[Ato 2 - A Recepção\|Ato 2]] | **Investigação** | O porteiro sumiu, e o zelador Jef a chama pelo nome, que ela nunca disse |
@@ -111,7 +111,7 @@ O número do enum **não** é a ordem da história: ele é fixo por causa da ser
 | [[Direção e combustível\|Direção e gasolina]] |  |  |  |  |  |  |  | ● | ○ |
 | [[Transmissão pelo rádio\|Rádio (transmissão)]] |  |  |  |  |  |  |  | ● |  |
 
-No Prólogo a "captura" é o ataque em tela cheia da criatura, que leva ao mesmo corte da queda (não há Game Over).
+No Prólogo a "captura" é o ataque em tela cheia da criatura, que corta direto para ela acordando na Cafeteria (não há Game Over).
 
 ## Personagens
 Ver [[Personagens]].

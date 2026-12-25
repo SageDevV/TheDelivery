@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: RitualFloor
+  m_Shader: {fileID: 4800000, guid: f9029f53cce1808418613f7f2995cbb4, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _FLOOR
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _A:
+        m_Texture: {fileID: 2800000, guid: 8df7b47ee66bbd448826dbbed5b8949e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _AM:
+        m_Texture: {fileID: 2800000, guid: b8a4dfa9c3fd3df4b956f7ccf061ba86, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _AN:
+        m_Texture: {fileID: 2800000, guid: 5d7f3e589f8b4984caa12a29d8dda0c9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _B:
+        m_Texture: {fileID: 2800000, guid: fdc91f820e86d6f4caca92169b879f6e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BM:
+        m_Texture: {fileID: 2800000, guid: 04be01462d415444aaa9e25032e8e5f5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BN:
+        m_Texture: {fileID: 2800000, guid: ddfa0e4340844ce4ba0873dc67516158, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Blood:
+        m_Texture: {fileID: 2800000, guid: f743cf76570efa94c96289a88558136d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BloodN:
+        m_Texture: {fileID: 2800000, guid: 64172d6c9a0bf8941bf9b9fe1b4c4a0e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mask:
+        m_Texture: {fileID: 2800000, guid: a26af2178b0fe604f8a8b863eeab1f14, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _ASize: 4.5
+    - _BSize: 2
+    - _BloodSize: 7.8
+    - _Floor: 1
+    - _Relief: 1
+    m_Colors:
+    - _ATint: {r: 1.95, g: 2.2, b: 2.42, a: 1}
+    - _BTint: {r: 0.6, g: 0.73, b: 0.93, a: 1}
+    - _Dust: {r: 0.125, g: 0.118, b: 0.105, a: 1}
+    - _Frame: {r: 106.678085, g: 334.43927, b: 30, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

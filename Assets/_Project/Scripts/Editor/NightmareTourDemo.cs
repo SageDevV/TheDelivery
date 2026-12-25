@@ -45,15 +45,17 @@ namespace TheDelivery.EditorTools
         private static readonly (string label, float z, float lz, float lx, float pitch, float secs)[] Shots =
         {
             ("Spawn: o corredor à frente", 833f, 700f, 0f, 2f, 3.5f),
-            ("O elevador atrás dela (andar 3)", 829f, 900f, 0f, -8f, 3f),
+            ("O elevador atrás dela (andar 3)", 590.8f, 661.8f, 0f, -8f, 3f),
             ("Zona 1: portas 301, 302, 303", 826f, 790f, 0.6f, 4f, 3f),
             ("Zona 2: 302, 302, 302", 735f, 650f, 0f, 2f, 3f),
             ("Zona 2: a parede de cartazes", 577f, 573f, 1.6f, 4f, 4f),
             ("Zona 3: portas altas e tortas", 470f, 380f, 0f, -4f, 3f),
             ("Zona 3: garras e rachaduras", 509.5f, 506f, 1.6f, -4f, 3f),
             ("Zona 3: as folhas e o caderno", 409f, 405.9f, 0.5f, 45f, 3f),
-            ("A beira", 323f, 300f, 0f, 18f, 3.5f),
-            ("O abismo lá embaixo", 317.5f, 250f, 0f, 55f, 3f),
+            ("O fim do corredor de longe", 345f, 300f, 0f, 0f, 3f),
+            ("A beira", 323f, 300f, 0f, 10f, 3.5f),
+            ("Na ponta, olhar nivelado", 316.2f, 250f, 0f, 0f, 3f),
+            ("O abismo lá embaixo", 316.2f, 250f, 0f, 46f, 3f),
         };
 
         private static IEnumerator Script(DemoFrameRecorder rec)

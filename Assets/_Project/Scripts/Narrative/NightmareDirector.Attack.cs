@@ -49,6 +49,7 @@ namespace TheDelivery.Narrative
         /// </summary>
         private IEnumerator BeatTheAttack()
         {
+            caught = true;
             StopPursuit();
 
             // Controle travado: é cutscene. Sem isto o jogador continuaria andando com um

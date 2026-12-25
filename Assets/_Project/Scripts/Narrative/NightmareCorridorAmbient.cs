@@ -23,9 +23,19 @@ namespace TheDelivery.Narrative
 
         [Tooltip("Enquanto ela anda e foge, a lua não ilumina o corredor (é um prédio fechado: a luz atravessava as paredes e tingia as quinas de azul). As peças vão para a camada de luz 2, a das luminárias; nas cutscenes voltam à 1.")]
         [SerializeField] private bool shutMoonOut;
+        [Tooltip("Outras raízes que são corredor (o labirinto).")]
+        [SerializeField] private Transform[] otherRoots = new Transform[0];
         private Renderer[] pieces;
         private Color authored;
         private bool dimmed;
+        private bool released;
+
+        /// <summary>O agarrão guarda e devolve a luz ambiente: ela tem de estar com o valor original ANTES disso.</summary>
+        public void ReleaseForRedWorld()
+        {
+            released = true;
+            Restore();
+        }
 
         private void Start()
         {
@@ -37,11 +47,13 @@ namespace TheDelivery.Narrative
         {
             if (director == null) return;
             var b = director.CurrentBeat;
-            bool corridor = b == NightmareBeat.None || b == NightmareBeat.Elevator || b == NightmareBeat.Corridor || b == NightmareBeat.TheGrowl || b == NightmareBeat.TheChase;
+            bool corridor = b == NightmareBeat.None || b == NightmareBeat.Elevator || b == NightmareBeat.Corridor || b == NightmareBeat.TheGrowl || b == NightmareBeat.TheChase || b == NightmareBeat.TheWake || b == NightmareBeat.TheRitual
+                // a parada na beira ainda é o corredor: a luz original (roxa) só volta quando o mundo fica vermelho
+                || (b == NightmareBeat.TheGrab && !director.RedWorldActive && !released);
             if (corridor && !dimmed)
             {
                 RenderSettings.ambientLight = useCorridorColor ? corridorColor : authored * corridorFactor;
-                if (shutMoonOut) { pieces ??= GetComponentsInChildren<Renderer>(true); SetLayer(2u); }
+                if (shutMoonOut) { pieces ??= Pieces(); SetLayer(2u); }
                 dimmed = true;
             }
             else if (!corridor)
@@ -57,6 +69,13 @@ namespace TheDelivery.Narrative
             RenderSettings.ambientLight = authored;
             if (shutMoonOut) SetLayer(1u);
             dimmed = false;
+        }
+
+        private Renderer[] Pieces()
+        {
+            var all = new System.Collections.Generic.List<Renderer>(GetComponentsInChildren<Renderer>(true));
+            foreach (var o in otherRoots) if (o != null) all.AddRange(o.GetComponentsInChildren<Renderer>(true));
+            return all.ToArray();
         }
 
         private void SetLayer(uint mask)

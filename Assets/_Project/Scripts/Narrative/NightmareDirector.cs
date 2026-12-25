@@ -25,7 +25,9 @@ namespace TheDelivery.Narrative
         TheAttack = 4, // Beat 4: ALCANÇADA — o ataque em tela cheia (o outro fim possível)
         TheGrab = 5,   // Beat 5: a parada, a criatura a pegando pelo pescoço, e a queda do alto
         TheCut = 6, // Beat 6: o impacto -> corte para a Cafeteria
-        Elevator = 7   // Beat 0 (2026-12-23): a cabine que despenca. ABRE o ato; o número é 7 para não deslocar os beats já gravados na cena e nos saves
+        Elevator = 7,  // Beat 0 (2026-12-23): a cabine que despenca. ABRE o ato; o número é 7 para não deslocar os beats já gravados na cena e nos saves
+        TheWake = 8,   // Entre a fuga e a pegada (2026-12-24): a porta, as que choram, o pentagrama e a última porta
+        TheRitual = 9 // O fim novo (2026-12-24): a criatura na última porta, a telecinese, o pentagrama. O agarrão (5) ficou só na tecla de debug
     }
 
     /// <summary>
@@ -344,6 +346,9 @@ namespace TheDelivery.Narrative
                  "as de trás primeiro, então o escuro vem junto com a criatura, e voltar deixa de ser uma opção antes " +
                  "mesmo de o jogador cogitá-la. A ordem do array É a coreografia. Opcional.")]
         [SerializeField] private Light[] corridorLights;
+
+        [Tooltip("O labirinto (bifurcações, portas, luz que guia). Com ele, o escuro e a criatura seguem o caminho; sem ele, o corredor é reto.")]
+        [SerializeField] private TheDelivery.FX.NightmareMaze maze;
         /// <summary>
         /// Se &gt; 0, cada luz do <see cref="corridorLights"/> apaga quando fica esta distância (m) ATRÁS da Clear no
         /// sentido da fuga (rumo ao <c>abyssPoint</c>) — o escuro anda colado nela, por mais irregular que seja o
@@ -503,6 +508,9 @@ namespace TheDelivery.Narrative
                  "É o silêncio que faz o susto existir: a perseguição some, o corredor acabou, e por alguns segundos " +
                  "não acontece nada. Curto demais e o aparecimento vira continuação da corrida em vez de ruptura.")]
         [SerializeField] private float abyssHoldDuration = 3f;
+
+        [Tooltip("Quanto ela olha para baixo na parada da beira (graus). 0 = olhar nivelado.")]
+        [Range(0f, 70f)] [SerializeField] private float abyssLookPitch = 46f;
         [Tooltip("Pensamento exibido durante a parada (ex.: \"Não tem saída.\"). É a única coisa na tela nesses segundos. " +
                  "Opcional — sem ele a parada continua, só muda.")]
         [SerializeField] private ThoughtData abyssThought;
@@ -1598,8 +1606,13 @@ namespace TheDelivery.Narrative
 
         private void Start()
         {
-            PrepareRedWorld(); // o céu do mundo vermelho fica pronto muito antes do agarrão (GrabRedWorld.cs)
-            PrepareMoon(); // texturas da lua e do chão do fim do mundo (GrabMoon.cs)
+            // O final antigo (agarrão, mundo vermelho, lua) só existe na tecla de debug: numa build ele não é alcançável, e os
+            // shaders que ele monta por código nem vão junto. Só prepara onde ele pode acontecer.
+            if (ritual == null || wake == null || Application.isEditor || Debug.isDebugBuild)
+            {
+                PrepareRedWorld(); // o céu do mundo vermelho fica pronto muito antes do agarrão (GrabRedWorld.cs)
+                PrepareMoon(); // texturas da lua e do chão do fim do mundo (GrabMoon.cs)
+            }
             TheDelivery.FX.JumpscareAudio.Preload(lookBackStingSound); // o susto da virada carregado de antemão: sem atraso no golpe
             if (playerController == null)
             {
@@ -1676,6 +1689,7 @@ namespace TheDelivery.Narrative
                 dreamVolume.SetActive(true);
 
             PlaceAtSpawn();
+            if (DemoBuild.TakeRetry()) PlaceBeforeGrowl();
 
             ValidateChaseSpeeds();
 
@@ -1744,6 +1758,8 @@ namespace TheDelivery.Narrative
             NightmareBeat.TheGrab   => BeatTheGrab(),
             NightmareBeat.TheCut    => BeatTheCut(),
             NightmareBeat.Elevator  => BeatElevator(),
+            NightmareBeat.TheWake   => BeatTheWake(),
+            NightmareBeat.TheRitual => BeatTheRitual(),
             _ => null,
         };
 
@@ -1751,7 +1767,7 @@ namespace TheDelivery.Narrative
         protected override void OnBeatExit(NightmareBeat beat)
         {
             if (playerInteraction != null)
-                playerInteraction.InteractionEnabled = beat == NightmareBeat.Corridor;
+                playerInteraction.InteractionEnabled = beat == NightmareBeat.Corridor || (maze != null && beat == NightmareBeat.TheChase) || beat == NightmareBeat.TheWake; // na fuga há portas para abrir
 
             // o elevador: em qualquer beat que não seja o dele, a cabine está aberta e destruída (Elevator.cs)
             if (beat != NightmareBeat.Elevator) EndElevator();
@@ -1765,6 +1781,8 @@ namespace TheDelivery.Narrative
             // parar aqui sempre não tira som de lugar nenhum.
             StopWind();
             StopGripLoop();
+            if (CurrentBeat == NightmareBeat.TheWake && beat != NightmareBeat.TheGrab && beat != NightmareBeat.TheRitual && wake != null) wake.End();
+            if (CurrentBeat == NightmareBeat.TheRitual && beat != NightmareBeat.TheCut) EndRitual();
 
             // E o aviso da corrida sai da tela na troca, sempre. Ser ALCANÇADA interrompe a
             // fuga no meio (o DriveCreature manda direto para o ataque), e a coroutine da
@@ -1884,7 +1902,11 @@ namespace TheDelivery.Narrative
 
             yield return new WaitForSeconds(Mathf.Max(0f, cutHoldDuration));
 
-            if (GameManager.Instance != null)
+            if (caught && DemoBuild.On && GameManager.Instance != null)
+            {
+                GameManager.Instance.RetryNightmare(); // na demo, ser pega não pode encerrar o jogo antes do ritual
+            }
+            else if (GameManager.Instance != null)
             {
                 GameManager.Instance.GoToAct(GameAct.Act1, GameScene.Cafeteria);
             }
@@ -1897,6 +1919,7 @@ namespace TheDelivery.Narrative
                 // largada no chão e a criatura de pé em cima dela, para sempre.
                 RestoreWorld();
                 EndGrab();
+                EndRitual();
 
                 // E as pálpebras, pelo mesmo motivo: no caminho real elas morrem junto com a
                 // cena, mas aqui a cena fica — e o teste avulso terminaria numa tela preta
@@ -2771,6 +2794,18 @@ namespace TheDelivery.Narrative
         /// Põe o player no <see cref="spawnPoint"/>, no início do corredor. Sem o ponto
         /// atribuído ele fica onde estiver na cena.
         /// </summary>
+        private bool caught;     // a criatura a alcançou (BeatTheAttack)
+
+        /// <summary>DEMO, nova tentativa: poucos metros antes do rosnado, com as portas do trecho já vencido fora do caminho.</summary>
+        private void PlaceBeforeGrowl()
+        {
+            if (maze == null || growlPoint == null) return;
+            float s = Mathf.Max(0f, maze.PathS(growlPoint.position) - 9f);
+            maze.SkipTo(s, out Vector3 at, out float yaw);
+            PlaceAt(at, yaw);
+            Debug.Log($"[NightmareDirector] Demo: nova tentativa, {s:0} m caminho adentro.", this);
+        }
+
         private void PlaceAtSpawn()
         {
             if (spawnPoint == null)

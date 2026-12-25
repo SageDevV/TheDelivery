@@ -280,6 +280,18 @@ namespace TheDelivery.Core
                 return;
             }
 
+            // Demo com "-beat N" na linha de comando: direto ao trecho, para teste.
+            if (DemoBuild.On)
+            {
+                int beat = DemoBuild.TakeStartBeat();
+                if (beat > 0)
+                {
+                    StartNewGame();
+                    pendingStartBeat = beat;
+                    return;
+                }
+            }
+
             CurrentAct = GameAct.None;
             StartCoroutine(TransitionToScene(GameScene.MainMenu));
         }
@@ -450,6 +462,14 @@ namespace TheDelivery.Core
                 return false;
             }
 
+            // DEMO: o pesadelo é o jogo inteiro; em vez do próximo ato, o cartão de fim e o menu.
+            if (DemoBuild.On)
+            {
+                Debug.Log($"[GameManager] Demo: fim ({CurrentAct}); em vez de {act}, cartão de fim e menu.", this);
+                StartCoroutine(DemoEnding());
+                return true;
+            }
+
             GameAct previous = CurrentAct;
             pendingStartBeat = 0;
             CurrentAct = act;
@@ -462,6 +482,50 @@ namespace TheDelivery.Core
             autosaveOnArrival = true;
             StartCoroutine(TransitionToScene(scene));
             return true;
+        }
+
+        /// <summary>
+        /// DEMO: a criatura alcançou a Clear. No jogo completo isso acorda ela na Cafeteria; aqui encerraria a demonstração antes do
+        /// final, então vem a tela de morte e a fuga recomeça poucos metros antes do rosnado.
+        /// </summary>
+        public void RetryNightmare()
+        {
+            if (!transitionRunning) StartCoroutine(DemoRetry());
+        }
+
+        private IEnumerator DemoRetry()
+        {
+            transitionRunning = true;
+            TheDelivery.UI.PauseMenu.CanPause = false;
+            yield return Fade(1f);
+            yield return TheDelivery.UI.DemoEndScreen.Caught(transform);
+            transitionRunning = false;
+            TheDelivery.UI.PauseMenu.CanPause = true;
+            CurrentAct = GameAct.ActNightmare;
+            DemoBuild.Retry = true;
+            pendingStartBeat = 1;
+            yield return TransitionToScene(GameScene.Nightmare);
+        }
+
+        /// <summary>Fim da demo: preto, som do pesadelo sumindo, cartão, menu. Roda aqui (persistente) pelo mesmo motivo do GoToAct.</summary>
+        private IEnumerator DemoEnding()
+        {
+            transitionRunning = true;
+            TheDelivery.UI.PauseMenu.CanPause = false;
+            yield return Fade(1f);
+            float volume = AudioListener.volume;
+            for (float t = 0f; t < 1.2f; t += Time.unscaledDeltaTime) { AudioListener.volume = Mathf.Lerp(volume, 0f, t / 1.2f); yield return null; }
+            AudioListener.volume = 0f;
+
+            yield return TheDelivery.UI.DemoEndScreen.Show(transform);
+
+            transitionRunning = false;
+            TheDelivery.UI.PauseMenu.CanPause = true;
+            AudioListener.pause = true;     // o menu solta a pausa quando abre; até lá, nada do pesadelo volta a soar
+            AudioListener.volume = 1f;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            ReturnToMainMenu();
         }
 
         /// <summary>

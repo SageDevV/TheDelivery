@@ -192,6 +192,14 @@ float GroundFogNoiseRaw(float3 positionWS, GroundFogNoiseContext context)
     float2 windOffset = context.windOffset;
     float2 verticalOffset = positionWS.y * _VerticalNoiseShear * float2(0.37, -0.21);
     float2 largeUV = (positionWS.xz + windOffset) / max(_LargeNoiseScale, 0.001) + verticalOffset;
+    // TheDelivery (ruído de 256): num corredor reto a grade do ruído fica paralela às paredes e as falhas saem com
+    // bordas retas; a amostra larga é girada e entortada por uma onda mais larga ainda
+    if (_NoiseTextureSize > 200.0)
+    {
+        float2 turned = float2(largeUV.x * 0.829 - largeUV.y * 0.559, largeUV.x * 0.559 + largeUV.y * 0.829);
+        float2 bend = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, turned.yx * 0.43 + 0.31, context.largeLod).gb - 0.5;
+        largeUV = turned + bend * 0.42;
+    }
     float3 firstSample = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, largeUV, context.largeLod).rgb;
 
     // Cheap domain warp prevents the two layers from looking like sliding textures.
@@ -627,6 +635,10 @@ float4 GroundFogFrag(GroundFogVaryings input) : SV_Target
 
             float3 lighting = ambientLighting * ambientVisibility +
                 directLighting * sunVisibility;
+            // TheDelivery: volume (só com o ruído de 256): os vales entre as ondas da névoa ficam mais escuros que as cristas
+            if (_NoiseTextureSize > 200.0)
+                lighting *= lerp(0.5, 1.12, smoothstep(0.0, 0.8, (samplePositionWS.y - _TerrainOrigin.y) / max(_GroundFogHeight, 0.1)))
+                    * lerp(0.62, 1.12, saturate(integratedRawDensity / max(_Density, 0.001)));
             lighting = max(lighting, float3(0.04, 0.04, 0.04));
 
             float sampleAlpha = 1.0 - exp(-integratedDensity * stepLength);

@@ -66,6 +66,10 @@ namespace TheDelivery.UI
         [Min(0f)]
         [SerializeField] private float pulseSpeed = 6f;
 
+        /// <summary>Some de imediato enquanto uma cena toma a tela (sustos do pesadelo).</summary>
+        public static bool Hidden { get; set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ResetHidden() => Hidden = false;
+
         private CanvasGroup canvasGroup;
         private float shownFill = 1f;
         private float fullIdleTime;
@@ -104,6 +108,11 @@ namespace TheDelivery.UI
         {
             StaminaSystem stamina = StaminaSystem.Instance;
             float dt = Time.unscaledDeltaTime;
+            if (Hidden)
+            {
+                canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, 0f, 10f * dt);
+                return;
+            }
 
             if (stamina == null)
             {

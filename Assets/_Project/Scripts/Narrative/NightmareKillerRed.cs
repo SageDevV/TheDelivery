@@ -69,6 +69,7 @@ namespace TheDelivery.Narrative
             var beat = director != null ? director.CurrentBeat : NightmareBeat.None;
 
             if (started && beat == NightmareBeat.Corridor) { ResetColors(); return; }   // debug: o pesadelo recomeçou
+            if (beat == NightmareBeat.TheWake || beat == NightmareBeat.TheRitual) { if (started) ResetColors(); return; }   // a porta bateu e a criatura ficou para trás: a cor original volta no escuro
             if (frozen) return;
             if (!started)
             {

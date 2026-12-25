@@ -71,6 +71,42 @@ float PeriodicFbm(float u, float v, int seed)
     return total > 0.0 ? value / total : 0.0;
 }
 
+// TheDelivery: ruído de GRADIENTE para texturas de 256 (o de valor, em células de um texel, virava retângulos quando
+// o contraste da camada rastejante recortava a névoa). Texturas menores seguem com o ruído original do plugin.
+float2 Gradient2(int x, int y, int seed)
+{
+    float angle = Hash01(x, y, seed) * 6.2831853;
+    return float2(cos(angle), sin(angle));
+}
+
+float PeriodicGradientNoise(float u, float v, int cells, int seed)
+{
+    float2 p = float2(u, v) * cells;
+    int2 i = (int2)floor(p);
+    float2 f = p - i;
+    float2 s = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(Gradient2(Mod(i.x, cells), Mod(i.y, cells), seed), f);
+    float b = dot(Gradient2(Mod(i.x + 1, cells), Mod(i.y, cells), seed), f - float2(1.0, 0.0));
+    float c = dot(Gradient2(Mod(i.x, cells), Mod(i.y + 1, cells), seed), f - float2(0.0, 1.0));
+    float d = dot(Gradient2(Mod(i.x + 1, cells), Mod(i.y + 1, cells), seed), f - float2(1.0, 1.0));
+    return lerp(lerp(a, b, s.x), lerp(c, d, s.x), s.y);
+}
+
+float SmoothFbm(float u, float v, int seed)
+{
+    float value = 0.0, amplitude = 0.55, total = 0.0;
+    int cells = 4;
+    [unroll]
+    for (int octave = 0; octave < 5; octave++)
+    {
+        value += PeriodicGradientNoise(u, v, cells, seed + octave * 1013) * amplitude;
+        total += amplitude;
+        amplitude *= 0.52;
+        cells *= 2;
+    }
+    return saturate(0.5 + value / total * 1.5);
+}
+
 float ExpandNoiseRange(float value)
 {
     // FBM averages several octaves and naturally clusters around 0.5.
@@ -85,6 +121,11 @@ void CSGenerateNoise(uint3 id : SV_DispatchThreadID)
 
     float u = id.x / (float)_NoiseResolution;
     float v = id.y / (float)_NoiseResolution;
+    if (_NoiseResolution >= 256)
+    {
+        _NoiseWrite[id.xy] = float4(SmoothFbm(u, v, _NoiseSeed), SmoothFbm(u, v, _NoiseSeed + 9176), SmoothFbm(u, v, _NoiseSeed - 4319), 1.0);
+        return;
+    }
     float a = ExpandNoiseRange(PeriodicFbm(u, v, _NoiseSeed));
     float b = ExpandNoiseRange(PeriodicFbm(u, v, _NoiseSeed + 9176));
     float c = ExpandNoiseRange(PeriodicFbm(u, v, _NoiseSeed - 4319));

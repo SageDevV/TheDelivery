@@ -172,3 +172,6 @@ LightingData.asset     binary
 
 # Malha juntada do preenchimento urbano do Ato 7 (~1 GB em YAML): fora do limite de 100 MB do GitHub
 Assets/_Project/Meshes/Act7/Act7Infill.asset lfs
+
+# malhas de personagem em alta do pesadelo: até 82 MB em texto, perto do limite do GitHub
+Assets/_Project/Models/Generated/Nightmare/NhSkin_*.asset lfs

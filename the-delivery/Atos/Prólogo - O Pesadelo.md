@@ -240,7 +240,7 @@ Meta do usuário: Ato 1 e Pesadelo com realismo de jogo AAA, em rodadas até ele
 - **Luz:** luminária de dois tubos à vista, com sombra; metade das calhas fica apagada (antes brilhavam sem iluminar). A lua não atravessa mais as paredes. Penumbra neutra no lugar do azul puro.
 - **Névoa:** rasteira baixada de 1,3 para 0,5 m a pedido do usuário (23/12: "mais rasteira"); densidade e cor mantidas; o clarão em volta da lâmpada caiu (1,6 → 0,6) e os passos 112 → 72.
 - **Desempenho (1080p, Editor):** ~65 → ~57 fps.
-- **A fazer:** a beira do abismo (laje e ferragem simples, muito escura) e as portas.
+- **A fazer:** as portas. (A beira do abismo foi refeita em 2026-12-23, ver a seção dela.)
 
 Ordem: NightmareFinishSetup → NightmareVolumetricFogSetup → `NightmareRealismSetup`. Fontes: `Blender/nightmare_photoreal.py`, `Blender/build_nightmare_arch.py`. Vídeo: `Prologo_Realismo_v1`.
 
@@ -288,3 +288,205 @@ O usuário aprovou o elevador e pediu grito e respiração que não se repitam e
 - **Custo:** 100 créditos do ElevenLabs (2 versões de cada).
 - **Ainda repetido em outros atos, por decisão do usuário nesta rodada:** `ClearScream_Grab` segue ligado no Apartamento, no Navio e na Estrada, além do agarrão.
 - **Vídeo:** `Prologo_Elevador_v4`.
+
+## A beira do abismo (refeita em 2026-12-23)
+Antes, os 3 segundos de *"Acabou o corredor"* eram praticamente tela preta: a laje era uma fila de dentes e não havia nada além dela.
+
+- **O corredor arrebentado:** a tinta quebra antes, o tijolo sai em fiadas partidas, o concreto mostra o agregado e a ferragem torta (`Blender/build_nightmare_abyss.py`; concreto do Poly Haven, CC0).
+- **O abismo:** 9 pedaços do próprio corredor à deriva, 6 com a lâmpada ainda acesa (algumas falhando), sumindo no fundo. Luar frio na beira, contra o vermelho da fuga; névoa caindo pela borda.
+- **Ela olha para baixo** (46°) e volta, dentro dos mesmos 3 s; termina na pose de antes, e o agarrão não mudou.
+- A luz ambiente roxa original só volta quando o mundo fica vermelho.
+- **Névoa rasteira:** as falhas saíam retangulares (ruído em células, numa textura de 64). Agora ruído suave de 256, girado em relação às paredes. Só no pesadelo: os Atos 5 a 7 usam 64 e seguem como estavam.
+- **Ordem dos instaladores:** Finish → VolumetricFog → Realism → **NightmareAbyssSetup** → Elevator. O Finish recria a laje antiga (`BrokenEdge`); o Abyss a retira.
+- **Desempenho em 1080p:** 60 a 72 fps na beira; 50 no instante em que ela olha para baixo.
+- **Vídeo:** `Prologo_Abismo`.
+- **Poças do corredor:** deixaram de mostrar o contorno quadrado sob luz forte (brilho preservado desligado em `NmPuddle0` a `2`). Ajuste feito depois do vídeo.
+
+## O labirinto (2026-12-23)
+
+O corredor reto virou um percurso com decisões (354 m: 154 de caminhada, 200 de fuga).
+
+- **A luz mostra o caminho.** Em cada uma das 4 bifurcações, uma lâmpada acende do lado certo. Na fuga o mundo fica vermelho e só ela continua branca. Na última bifurcação ela hesita.
+- **Portas entre as seções (5).** Na caminhada batem e trancam atrás dela; a terceira vira parede quando ela não está olhando. Na fuga a criatura as arrebenta, a última emperra, e abrir devolve fôlego.
+- **O corredor que mente.** O mesmo trecho três vezes: uma porta entreaberta se fecha devagar; na repetição ela bate, e um telefone toca atrás de outra; na terceira tudo está de cabeça para baixo, com as luminárias brotando do chão.
+- **O que despenca:** 4 armários tombam e 4 lâmpadas caem. A criatura perde tempo arremessando os móveis.
+- **Becos:** porta com batidas, parede de cartazes da Helena, porta alta demais, cadeira virada para a parede. No beco a criatura avança mais devagar por alguns segundos.
+- Beira do abismo, agarrão e queda não mudaram.
+- Pendente: sons próprios no ElevenLabs (hoje provisórios, reaproveitados do projeto).
+
+## Alta definição (2026-12-24)
+
+Todos os objetos do corredor ganharam polígonos, definição e textura.
+
+- **Paredes, piso e teto:** relevo real na malha (tessellation, `LitTess`), fotos 4K; some a partir de 6 m, já na névoa.
+- **Refeitos no Blender:** portas 301/302/303, batentes, quadros com retratos, cartazes da Helena, bilhetes, folha "ACORDA", relógio, extintor, marcas de garra, rachaduras, pilares, vigas, canos, luminárias, entulho e móveis (`build_nightmare_hd.py`, `build_nightmare_arch.py`, `nightmare_hd_textures.py`, `nightmare_hd_cards.py`).
+- **Criatura e Clear:** malha 4 vezes mais densa, só nesta cena, com poros no relevo.
+- **Longe usa versão leve** de portas e batentes.
+- **Instalador:** `NightmareHDSetup`, sempre depois do labirinto.
+- **Desempenho em 1080p:** corredor 47 fps (a cena antiga, medida do mesmo jeito no mesmo dia, 51 a 52); beira 49 a 71; elevador 68. Texturas 871 MB.
+- **Ficou de fora:** cidade ao fundo do abismo e modelo do elevador; o rosto da Clear segue com a textura antiga.
+- **Vídeo:** `Prologo_AltaDefinicao`.
+
+## Sombras e respiração (2026-12-24)
+
+- **Sombras andando.** Dois tipos: vultos pretos, de borda esfumaçada, e sombras na parede sem ninguém que as projete. Aparecem nas 4 bifurcações, nos becos, nos corredores e na reta final. No corredor invertido, a sombra anda de cabeça para baixo.
+- **Regra de leitura:** as sombras vão sempre para o lado errado; a luz branca continua dizendo a verdade.
+- **Luz:** a lâmpada comum enfraquece enquanto um vulto passa; na fuga, uma contraluz vermelha recorta os das bifurcações.
+- **Respiração da criatura.** Lenta de longe, ofegante de perto, abafada quando há parede no meio; o peito acompanha. A trilha da fuga baixou (0,9 para 0,6) para ela aparecer.
+- **Instalador:** `NightmareShadesSetup`, depois do labirinto.
+- **Desempenho:** corredor 46 fps (antes 47).
+- **Pendente no ElevenLabs (já aprovado):** versão própria da respiração de perto (hoje é uma remixagem da de longe) e os 9 sons do labirinto; a fila gratuita estava cheia.
+- **Vídeo:** `Prologo_SombrasRespiracao`.
+
+## Dois sustos no trajeto (refeitos em 2026-12-24)
+
+A primeira versão (mulher atrás da porta e criatura no teto) foi recusada: pouco profissional perto do cenário, e quem assusta devem ser **só as entidades das sombras**, nunca a criatura.
+
+- **A entidade.** Forma de gente, alta e magra, braços e dedos um pouco compridos. **Toda preta e sem rosto**: a cabeça é lisa, sem olhos, nariz, boca ou orelhas, e nenhuma luz pega nela. O que se vê é a silhueta. (Refeita em 2026-12-24 a pedido; a versão com órbitas e mandíbula e uma versão disforme foram descartadas.)
+- **Contraluz.** Como ela é preta, a luz não apaga mais durante o bote: pisca por 0,1 s e volta estourada atrás dela, e o corpo se recorta contra a névoa clara. O corpo é desenhado depois da névoa (`ShadeOverFog`), senão ficaria cinza a poucos metros.
+- **Sem aviso (2026-12-24, 3ª rodada).** As aparições antecipadas foram cortadas: mostrar a entidade antes prepara o jogador, e aí ele não se assusta. Ela aparece **uma única vez** em cada susto, já no bote. Entre a luz piscar e o grito passam 0,23 s.
+- **Mais terror (2026-12-24, 5ª rodada).** Ela não atravessa mais a Clear: ela **pega**. Continua sem nenhum aviso antes do bote; o terror vem depois do golpe.
+- **1. Diante da porta (caminhada, a uns 34% do trajeto).** A luz pisca e ela já está saltando. As mãos batem, a Clear cai de costas e o grito corta seco no baque. No silêncio ela está em cima, de quatro, e torce a cabeça em três estalos, com a luz falhando em cada um. A mão desce sobre o rosto, a luz morre e volta no **segundo bote**. Escuro, corredor vazio, o fôlego; a Clear olha para os lados e se levanta. São uns 7 s sem controle, e nada mais ameaça o jogador nesse tempo.
+- **2. De dentro da parede (reta final da fuga, a uns 80%).** Ela sai da parede, agarra a cabeça da Clear e a esfrega na parede oposta por quase 1 s. O jogador mantém o controle e a criatura que persegue espera 1,6 s.
+- **Acabamento.** Fumaça preta saindo da borda do corpo, mãos com a pele entre os dedos corrigida (esticava em pontas quando a mão abria).
+- **Sons novos** (`Nightmare_ShadeDown`, `Nightmare_ShadeDrag`): remixagem de sons que o jogo já tinha, sem crédito.
+- **Vídeo atual:** `Prologo_SustoMaisTerror`.
+- Uma vez cada, só se a câmera estiver voltada para lá.
+- **Som:** sem silêncio longo antes; o golpe é o som próprio dela (ver abaixo).
+- **Modelo:** `Blender/build_shade_entity.py`. **Instalador:** `NightmareScaresSetup`, por último, depois das sombras.
+- **Animação refeita (2026-12-24, 2ª rodada).** O corpo ganhou dedos articulados e um bote feito do zero para cada susto.
+- **Som próprio da entidade (ElevenLabs, 2026-12-24).** Só ela tem: um grito que despenca do agudo para o grave (`Nightmare_ShadeScream`), nascendo junto com o bote, e estalos de osso secos (`Nightmare_ShadeBones`), um só, colado no grito. O golpe-base do jogo não toca mais nesses dois sustos. A barra de fôlego some enquanto ela está na tela.
+
+## O final novo: as que choram, o pentagrama e a última porta (2026-12-24)
+
+Pedido do usuário, construído no mesmo dia. **Aguardando avaliação.** Beat novo `TheWake = 8`, entre a fuga e a pegada. Tudo é contínuo: não há corte nem teletransporte.
+
+1. **A fuga acaba numa porta (D6)**, 262 m depois do elevador. Ela abre e passa; a porta bate, a criatura esmurra o outro lado quatro vezes e desiste. Escuro total por alguns segundos.
+2. **O corredor das que choram** (49 × 5,4 m). Pedido do usuário depois da primeira versão, que tinha 28 entidades: *superlotação*, com sensação de perigo ao passar. Agora são **285**, ombro a ombro, com uma única fresta sinuosa.
+   - Seis poses, todas de cabeça baixa: mãos no rosto, braços caídos, abraçada em si, mãos juntas, segurando a cabeça, mão estendida.
+   - O corpo cede quando ela encosta e o passo cai até a metade. Em cinco pontos um par fecha a fresta e ela tem que empurrar.
+   - As mais próximas param de se mexer e de chorar enquanto ela passa.
+   - Fora da vista, as que ficaram para trás se viram para ela e fecham a fresta. **Nenhuma ataca.**
+   - A luz acende à frente e apaga atrás.
+3. **A sala** (26 × 25 × 8,6 m): um único ponto de luz sobre o pentagrama de sangue, 22 TVs em volta com chuvisco (depois 663). Quando ela pisa no centro, as TVs apagam e a luz da última porta acende no fundo.
+4. **A última porta (D7)** abre na beira do abismo. Ela anda sozinha até a marca, e o desfecho é o de sempre (agarrão, arremesso, queda), sem mudança. *(Trocado no mesmo dia: ver "Ajustes do final" abaixo.)*
+
+**Som.** A trilha do ato cai quase a zero quando a porta bate e volta na última porta. Os 9 sons de portas, móveis e lâmpadas do labirinto agora são do ElevenLabs (71 créditos). **Faltam, aguardando OK (~400 créditos):** 3 choros, 8 pedidos de ajuda sussurrados, chuvisco das TVs e zumbido da sala. Enquanto isso o corredor usa um sussurro antigo do projeto e as TVs estão mudas.
+
+**Testes.** Fuga inteira, caminhada e final sem exceções. Desempenho: 90 fps de média no corredor (1% pior: 62) e 141 na sala.
+
+**Arquivos.** `Blender/build_shade_mourner.py` (roda dentro do `build_shade_entity.py` com `MOURN=1`), `Blender/build_wake_props.py`, `NightmareMazeSetup.Wake.cs`, `NightmareWakeSetup.cs` (agora o ÚLTIMO instalador), `NightmareWake.cs`, `NightmareDirector.Wake.cs`, `TvStatic.shader`. Testes: `mournshow`, `mournstills`, `mournend`, `mournfps`. Vídeo: `Prologo_FinalNovo`.
+
+## Ajustes do final: desabamento, choro, TVs e telecinese (2026-12-24)
+
+Pedido do usuário em 4 itens, construído no mesmo dia. **Aguardando avaliação.** O agarrão, o arremesso e a queda na beira **não fazem mais parte do caminho do jogador**: o código continua e só abre pela tecla 5 (debug).
+
+1. **A entrada desaba.** A criatura esmurra a porta (luz vermelha vaza por baixo), a Clear se vira e recua sem controle, o teto abre e a laje cai em três levas. A poeira sobe com os destroços, avança pelo corredor e passa por ela. Quando baixa, a porta está soterrada. O controle volta em 7,5 s.
+2. **Algumas choram.** 18 das 285 choram em laço, sacudindo o corpo; outras pedem ajuda quando ela passa. *(Som trocado na segunda rodada, abaixo.)*
+3. **As TVs.** De 22 para **663**, em 227 pilhas de até 9, em anéis que crescem até virar paredão. 26 queimadas. Chuvisco visível de qualquer distância; oito pontos de chiado.
+4. **O fim novo (beat `TheRitual = 9`, 27 s, sem controle).**
+   - A última porta abre e a criatura está ali. Ergue o braço e aponta o **indicador**: a Clear sai do chão, com cacos e TVs levitando em volta.
+   - Com um golpe do dedo ela é arremessada de costas até o meio do pentagrama. As TVs morrem todas juntas.
+   - Silêncio. As 38 velas acendem sozinhas, dando a volta no círculo. As TVs voltam cada vez mais fortes.
+   - Ela se debate e grita; a visão dela vira chuvisco até tomar tudo e desliga como uma TV de tubo. Corta para a cafeteria.
+
+**Correção técnica.** A névoa era desenhada por cima da poeira e recortava os objetos em branco. Poeira, chamas e fios agora são desenhados depois dela (`OverFog.cs`).
+
+**Testes.** Percurso inteiro até a cafeteria sem exceções. Desempenho: 83 fps no corredor (1% pior: 53) e 130 na sala (97).
+
+**Arquivos.** Blender: `build_ritual_actors.py`, `build_ritual_props.py`, `build_ritual_dust.py`. Jogo: `NightmareRitual.cs`, `NightmareCollapse.cs`, `NightmareTvWall.cs`, `OverFog.cs`, `DustLamps.cs`, `NightmareDirector.Ritual.cs`, `NightmareWakeSetup.Ritual.cs`. Testes: `ritualend`, `collapseshow`. Vídeo: `Prologo_RitualTelecinese`.
+
+### Segunda rodada: pedaços que surgiam, vozes e música (2026-12-24)
+
+Três ajustes pedidos pelo usuário. **Aguardando avaliação.**
+
+1. **Pedaços surgindo na frente dela (corrigido).** O monte que soterra a porta era ligado pronto dentro da nuvem, 130 cacos nasciam no ar e as lajes já apareciam abaixo do forro. Agora nada é ligado à vista: tudo espera acima do forro e cai pelo rombo, e cada peça do monte despenca até o lugar dela. O teste `collapseshow` tem um verificador que acusa pedaço que surge, some ou salta: 0 casos em 64 pedaços e 97 cacos. Em tempo real: 69 fps, pior quadro 41 ms.
+2. **Vozes das entidades.** Regra do usuário: **nenhuma voz reaproveitada do projeto e nenhuma frase em português na cena**. A remontagem das falas do beco foi apagada e o sussurro antigo saiu. Até os sons novos chegarem, elas estão **mudas**. O código já espera: 20 que choram (`Nightmare_Weep_01..04`), as que cochicham (`Nightmare_Whisper_01..03`) e gemidos sem palavra quando ela passa rente (`Nightmare_Moan_01..03`). O choro não silencia mais perto dela.
+3. **A criatura na última porta.** Sem som de susto: entra só música pesada, que cresce com a porta, prende antes do golpe do dedo, afunda na queda e volta com as velas. Provisória: `NightmareDarkAmbient` mais lenta. A definitiva será `Nightmare_RitualScore`.
+
+Vídeo: `Prologo_AjustesFinal`.
+
+### Vozes novas e trilha do ritual (2026-12-24)
+
+Aprovado pelo usuário e gerado no ElevenLabs. **Aguardando avaliação.** Vídeo: `Prologo_VozesETrilha`.
+
+- **Instalados (7 de 11, 623 créditos):** `Nightmare_Weep_01` (mulher) e `_02` (homem), `Nightmare_Whisper_01` e `_02`, `Nightmare_Moan_01` e `_02`, `Nightmare_RitualScore` (30 s). Nenhum tem palavra.
+- **Faltam 4 (já aprovados, uns 126 créditos):** `Nightmare_Weep_03`, `_04`, `Nightmare_Whisper_03`, `Nightmare_Moan_03`. O plano gratuito recusou por excesso de gerações, sem cobrar. Basta gerar, salvar em SoundEffects e rodar o NightmareWakeSetup.
+- **No corredor:** 20 choram e 10 cochicham, cada uma num tom diferente. Ficou cerca de 10 dB mais intenso que antes.
+- **A trilha** entra com a porta, estoura no golpe do dedo, some quando ela cai e recomeça a subida com as velas até o último grito.
+
+### Avaliação das vozes e do ritual (2026-12-24)
+
+- **Gemido feminino rejeitado** (`Nightmare_Moan_01`, lamento agudo colado no ouvido): saiu do jogo. Os próximos gemidos devem ser graves e contidos.
+- **Impacto da queda rejeitado (caricato):** eram três sons antigos somados, com um estrondo de cinema. Por enquanto toca só a queda de corpo. O novo (`Nightmare_BodyImpact`) deve ser um corpo de verdade batendo na pedra.
+- **Velas:** tocavam o clique do isqueiro do Ato 7. Saiu. Os novos (`Nightmare_CandleIgnite_01..03`, `Nightmare_CandleLoop`) devem ser chama pegando no pavio. Até lá, as velas acendem mudas.
+- **Trocados no mesmo dia (ElevenLabs, 78 créditos). Aguardando avaliação.** Vídeo: `Prologo_ImpactoEVelas`.
+  - `Nightmare_BodyImpact`: corpo na pedra, tronco e depois o braço. O grito e a música somem 0,1 s antes, então a pancada fica sozinha; depois, silêncio até as velas.
+  - `Nightmare_PsiBlow`: o golpe da telecinese agora é um deslocamento de ar. O tom grave gerado era artificial e longo; foi encurtado e coberto com sopro de chama.
+  - `Nightmare_CandleIgnite_01..03` e `Nightmare_CandleLoop`: chama pegando no pavio e chamas baixas ao fundo.
+  - **Faltam 5, já aprovados (uns 140 créditos):** 2 gemidos graves (`Nightmare_Moan_01` e `_03`), `Nightmare_Weep_03`, `_04` e `Nightmare_Whisper_03`. O plano gratuito recusou de novo por excesso de gerações.
+
+### A sala da ordem: o Receptor e a aparelhagem (2026-12-24)
+
+O usuário escolheu o símbolo **O Receptor** e pediu a sala cheia de conceitos tecnológicos (cabos). **Aguardando avaliação.** Vídeo: `Prologo_SalaDaOrdem`.
+
+**O universo:** existe a **estática**. A ordem pratica **tecnomancia analógica**: TV de tubo, antena, válvula, fita, rádio. Nada digital, nada de ocultismo genérico.
+
+**O Receptor** é o pentagrama invertido visto como aparelho: as duas pontas de cima são antenas em V, o círculo é um dial, a linha do meio é o sinal que vira chuvisco, o centro é uma tela se apagando e a base é o símbolo de terra. Vetor em `Docs/OrderSigil/O_Receptor.svg`.
+
+Onde aparece:
+- Pintado em sangue no piso do ritual (no lugar do pentagrama antigo).
+- Nas TVs: na calma, um lampejo raro numa tela qualquer; no ritual, por onde o pulso passa.
+- Dentro do chuvisco da visão dela, três vezes nos últimos segundos.
+- Queimado no fósforo da tela depois que tudo se apaga, antes da cafeteria.
+- Estampado em vermelho nas colunas e nos transmissores; desenhado no osciloscópio durante a fúria.
+
+A aparelhagem:
+- **Cabos:** mais de 1.400 trechos, 4,4 km. Saem das TVs da frente, viram troncos e se prendem em terminais de porcelana nas pontas do símbolo. No alto, descem em tenda até as pilhas.
+- **Quatro transmissores** nas pontas do símbolo: válvulas, osciloscópio, ponteiros, painel de ligação e gravador de rolo com fita derramada no pé.
+- **Antena de quadro** de cinco lados em fio de cobre, pendurada sobre o símbolo.
+- Antenas em V e espinhas de peixe nas TVs, cornetas nas colunas, malha de terra na base.
+- **O sinal:** a estática corre pelos cabos em direção ao símbolo. Quando a criatura puxa, a fita volta de ré; na fúria, dispara. As válvulas esfriam devagar depois que as telas morrem.
+
+Técnico: `NightmareWakeSetup.Tech.cs`, `NightmareWires`, `NightmareRitualTech`, `RitualCable.shader`, `RitualDial.shader`, `Blender/build_order_sigil.py`, `Blender/build_ritual_tech.py`. O instalador recusa cabo que tape as câmeras de cima ou o caminho dela. Sala a 129 fps, igual a antes. Sem som novo: os aparelhos ainda são mudos.
+
+### A sala do ritual em alta definição (2026-12-24)
+
+Pedido: aumentar o realismo das texturas da sala, tudo em alta definição e nada lowpoly. **Aguardando avaliação.** Vídeo: `Prologo_RealismoDaSala`.
+
+- **Televisores refeitos:** seis modelos (madeira anos 70, cinza, monitor de estúdio, creme portátil, preto portátil e um sem carcaça, com o tubo e a bobina à mostra), cada um com três níveis de detalhe e textura 4K. São 643 na sala, com vidro e chuvisco fino.
+- **Piso:** concreto escaneado com manchas, poças e rachaduras. O sangue tem espessura e reflete as velas.
+- **Transmissores, antenas e cornetas:** metal gasto em três atlas 4K, válvulas e fiação legíveis de perto.
+- **Colunas, entulho e velas:** malhas densas com quebra de concreto de verdade e armação exposta.
+- **Chão habitado:** 534 restos da montagem (cacos de tela, válvulas, parafusos, ferro de solda, bacia e pincel do sangue, esquemas com O Receptor).
+- **Corrigido no caminho:** partes das TVs vistas por trás ficavam transparentes na Unity (faces viradas para dentro). O kit do Blender agora confere isso sozinho (`K.orient`).
+- **Desempenho:** corredor 68 fps e sala 108 fps em média (antes: 74–85 e 125–129).
+
+Técnico: `NightmareWakeSetup.Room.cs`, `NightmareScatter`, `NightmareTvWall`, `RitualStone/RitualProp/RitualWax.shader`, `Blender/build_ritual_tvs.py`, `build_ritual_litter.py`, `build_ritual_stone.py`, `build_ritual_candles.py`, `pack_scans.py`.
+
+**Descartado (2026-12-24):** a ideia de um artefato energizado pelo ritual. A sala fica com o símbolo, os cabos e as TVs.
+
+## Demonstração (24/12/2026)
+
+Build só com o Prólogo, para mostrar o pesadelo sozinho: `Builds/Windows_Demo/The Delivery Demo.exe` e `Builds/The_Delivery_Demo.zip`.
+
+- **Menu:** o corredor do pesadelo ao fundo, com a lâmpada falhando. Só "Novo Jogo" e "Sair".
+- **Ser alcançada pela criatura:** no jogo completo a Clear acorda na Cafeteria. Na demo aparece "VOCÊ MORREU" e a fuga recomeça perto do rosnado, para ninguém perder o ritual.
+- **Fim:** depois do símbolo da ordem, o cartão "Fim da demonstração" e a volta ao menu.
+- **Save:** separado do jogo completo.
+- **Pendência:** fluidez em 1080p na RTX 3050: corredor ~42 quadros por segundo, entidades ~52, ritual ~30.
+
+## TVs sem apoio na sala do ritual (24/12/2026)
+
+Nas duas fileiras de trás, 105 pilhas de TVs começavam a quase 2 m do chão, sem nada embaixo, e dava para ver andando pela sala. Agora toda pilha vem desde o chão (1.165 TVs no total) e a fileira de fora também tem colisão. O ritual não mudou. A montagem da cena passou a avisar se alguma TV ficar no ar.
+
+## Fechado por ora (25/12/2026)
+
+O usuário encerrou o trabalho no Prólogo: não mexer mais nele até ele pedir. O foco volta ao jogo completo; a demo fica guardada como está.
+
+O que ficou em aberto, para quando o ato for retomado:
+
+- **Vozes das entidades:** faltam 5 gravações já aprovadas (dois gemidos, dois choros e um cochicho). A cena funciona sem elas.
+- **Sons das máquinas da sala do ritual:** 5 sons propostos, sem aprovação.
+- **Fluidez do ritual:** ~30 quadros por segundo em 1080p na RTX 3050.
+- **Visual:** rosto da Clear, cabine do elevador e cena da captura (fundo vermelho liso) estão abaixo do resto.

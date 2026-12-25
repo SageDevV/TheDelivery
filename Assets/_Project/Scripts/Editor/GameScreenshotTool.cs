@@ -16,6 +16,9 @@ namespace TheDelivery.EditorTools
     [InitializeOnLoad]
     public static class GameScreenshotTool
     {
+        /// <summary>O roteiro terminou antes do tempo pedido no marcador: fecha o Play já.</summary>
+        internal static bool FinishNow;
+
         private const string MarkerPath = "Temp/GameScreenshot.pending";
         private const string OutputPath = "Temp/GameScreenshot.png";
         private const string DefaultScene = "Assets/Scenes/Boot.unity";
@@ -114,6 +117,7 @@ namespace TheDelivery.EditorTools
             if (state == 1 && EditorApplication.isPlaying)
             {
                 playStartedAt = EditorApplication.timeSinceStartup;
+                FinishNow = false;
                 SessionState.SetInt(KeyState, 2);
                 string prepArg = SessionState.GetString(KeyPrep, "");
                 if (!string.IsNullOrEmpty(prepArg))
@@ -128,7 +132,7 @@ namespace TheDelivery.EditorTools
             {
                 if (playStartedAt < 0)
                     playStartedAt = EditorApplication.timeSinceStartup;
-                if (EditorApplication.timeSinceStartup - playStartedAt < SessionState.GetFloat(KeyDelay, DefaultDelay))
+                if (!FinishNow && EditorApplication.timeSinceStartup - playStartedAt < SessionState.GetFloat(KeyDelay, DefaultDelay))
                     return;
 
                 ScreenCapture.CaptureScreenshot(OutputPath);

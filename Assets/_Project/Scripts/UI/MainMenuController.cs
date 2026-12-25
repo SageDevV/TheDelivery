@@ -72,6 +72,21 @@ namespace TheDelivery.UI
 
         private void Start()
         {
+            // DEMO: só o pesadelo, sem save para continuar nem outros atos para escolher.
+            if (DemoBuild.On)
+            {
+                if (loadGameButton != null) loadGameButton.gameObject.SetActive(false);
+                if (actsButton != null) actsButton.gameObject.SetActive(false);
+                foreach (Button b in new[] { newGameButton, quitButton })
+                {
+                    if (b == null) continue;
+                    Navigation n = b.navigation; n.mode = Navigation.Mode.Vertical; b.navigation = n;
+                }
+                if (newGameButton != null && EventSystem.current != null)
+                    EventSystem.current.SetSelectedGameObject(newGameButton.gameObject);
+                return;
+            }
+
             RefreshLoadButton();
 
             // Foco inicial: com save, "Carregar Jogo" (continuar é o mais provável); sem, "Novo Jogo".

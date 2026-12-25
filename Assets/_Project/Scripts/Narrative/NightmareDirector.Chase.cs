@@ -48,11 +48,12 @@ namespace TheDelivery.Narrative
             // corredor sem número mágico no Inspector.
             float startDistance = Mathf.Max(0.01f, PlanarDistance(playerController.transform.position, abyssPoint.position));
 
-            while (!PlayerReached(abyssPoint))
+            while (!ChaseEnded)
             {
                 float remaining = PlanarDistance(playerController.transform.position, abyssPoint.position);
                 float progress = Mathf.Clamp01(1f - remaining / startDistance);
-                if (extinguishBehindDistance > 0f)
+                if (maze != null) { /* o labirinto apaga pelo caminho andado */ }
+                else if (extinguishBehindDistance > 0f)
                     ExtinguishBehind(corridorLights, playerController.transform.position, abyssPoint.position, extinguishBehindDistance);
                 else
                     ExtinguishInSequence(corridorLights, progress);
@@ -70,7 +71,7 @@ namespace TheDelivery.Narrative
             // FILA: o beat seguinte abre com ela parada, e a frase cabe ali.
             ReleaseGrowlThought();
 
-            AdvanceToBeat(NightmareBeat.TheGrab);
+            AdvanceToBeat(wake != null ? NightmareBeat.TheWake : NightmareBeat.TheGrab);
         }
 
         /// <summary>
@@ -283,10 +284,15 @@ namespace TheDelivery.Narrative
             Vector3 toPlayer = body.position - creature.position;
             toPlayer.y = 0f;
             float distance = toPlayer.magnitude;
+            Vector3 toTarget = toPlayer;
+            if (maze != null) { toTarget = maze.CreatureTarget(creature.position) - creature.position; toTarget.y = 0f; }
 
-            FaceCreatureToPlayer(instant: false);
+            if (maze != null && toTarget.sqrMagnitude > 0.0001f)
+                creature.rotation = Quaternion.RotateTowards(creature.rotation, Quaternion.LookRotation(toTarget.normalized, Vector3.up), creatureTurnSpeed * Time.deltaTime);
+            else
+                FaceCreatureToPlayer(instant: false);
 
-            if (HasCaughtPlayer(distance))
+            if (HasCaughtPlayer(distance) && (maze == null || maze.Sees(creature.position, body.position)))
             {
                 if (catchEndsDream)
                 {
@@ -302,7 +308,7 @@ namespace TheDelivery.Narrative
             }
             else
             {
-                float step = creatureSpeed * Time.deltaTime;
+                float step = creatureSpeed * Time.deltaTime * (maze != null ? maze.CreaturePace : 1f);
 
                 // O TETO DO PASSO É DIFERENTE NOS DOIS MODOS, e é isso que faz o contato
                 // funcionar: por distância ele para NA Catch Distance, e por contato precisa
@@ -310,10 +316,10 @@ namespace TheDelivery.Narrative
                 // Distance, a criatura travaria antes de encostar e o bote nunca dispararia.
                 // Ali o limite passa a ser o pivô do jogador, para um deltaTime grande não
                 // atravessar a Clear inteira num frame.
-                step = Mathf.Min(step, UseContactCatch() ? distance : distance - catchDistance);
+                step = Mathf.Min(step, maze != null ? toTarget.magnitude : UseContactCatch() ? distance : distance - catchDistance);
 
                 if (step > 0f)
-                    creature.position += toPlayer.normalized * step;
+                    creature.position += toTarget.normalized * step;
             }
 
             UpdateChaseAudio(distance);

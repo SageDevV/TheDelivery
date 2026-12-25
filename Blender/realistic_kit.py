@@ -11,6 +11,7 @@ Tudo em metros, Z para cima. Cada peça recebe um material deste kit; no fim, to
 desembrulhadas juntas (UV smart project, ilhas sem sobreposição) e assadas na mesma textura.
 """
 import bpy, bmesh, math, os
+from mathutils import Vector
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _PHOTO_DIR = os.path.join(_REPO_ROOT, "Assets", "_Project", "Materials", "Highway", "Photo")
@@ -35,6 +36,11 @@ _PHOTO_MEAN_LIN = {
 }
 
 _PHOTO_CACHE = {}
+
+# Raio do desgaste nas quinas e alcance da sujeira de canto (m). Feitos para objetos de metros; aparelho pequeno pede WEAR_R .004 e AO_D .05,
+# senão a quina vira um halo claro e largo.
+WEAR_R = 0.024
+AO_D = 0.32
 
 # ----------------------------------------------------------------------------------- cena
 def reset_scene():
@@ -390,7 +396,7 @@ def material(name, base, rough=0.5, metal=0.0, *, dirt=0.0, dirt_color=(0.14, 0.
     if eff_dirt > 0 or eff_ground > 0:
         ao = _n(nt, 'ShaderNodeAmbientOcclusion', -600, 350)
         ao.samples = 8
-        _in(ao, 'Distance').default_value = 0.32
+        _in(ao, 'Distance').default_value = AO_D
         cav = _math(nt, 'SUBTRACT', 1.0, ao.outputs['AO'])
         cav = _math(nt, 'MULTIPLY', cav, 1.9 * eff_dirt)
         z = sep.outputs['Z']
@@ -436,7 +442,7 @@ def material(name, base, rough=0.5, metal=0.0, *, dirt=0.0, dirt_color=(0.14, 0.
     if wear > 0:
         bv = _n(nt, 'ShaderNodeBevel', -600, -500)
         bv.samples = 6
-        _in(bv, 'Radius').default_value = 0.024
+        _in(bv, 'Radius').default_value = WEAR_R
         geo = _n(nt, 'ShaderNodeNewGeometry', -600, -700)
         dot = _n(nt, 'ShaderNodeVectorMath', -400, -600)
         dot.operation = 'DOT_PRODUCT'
@@ -703,3 +709,33 @@ def export_fbx(path):
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, apply_scale_options='FBX_SCALE_UNITS',
                              axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', path_mode='STRIP',
                              embed_textures=False, bake_space_transform=True)
+
+
+def orient(ob, samples=14, seed=1):
+    """Vira para fora cada pedaço solto da peça: vale o lado de onde se enxerga (raios que escapam). O Blender desenha os dois lados e esconde
+    a face virada; a Unity não a desenha. Serve também para funis e molduras, cujo lado certo é o de dentro."""
+    from mathutils.bvhtree import BVHTree
+    import random as _r
+    g = _r.Random(seed); bm = bmesh.new(); bm.from_mesh(ob.data); bm.normal_update(); bm.faces.ensure_lookup_table(); tree = BVHTree.FromBMesh(bm, epsilon=0.0)
+    size = max((v.co - bm.verts[:][0].co).length for v in bm.verts) * 2; seen = [False] * len(bm.faces); turned = 0; flip = []
+    dirs = [Vector((g.gauss(0, 1), g.gauss(0, 1), g.gauss(0, 1))).normalized() for _ in range(64)]
+    for f0 in bm.faces:
+        if seen[f0.index]: continue
+        isl = []; st = [f0]; seen[f0.index] = True
+        while st:
+            f = st.pop(); isl.append(f)
+            for e in f.edges:
+                for k in e.link_faces:
+                    if not seen[k.index]: seen[k.index] = True; st.append(k)
+        pick = isl if len(isl) <= samples else g.sample(isl, samples); vote = 0.0
+        for f in pick:
+            c = f.calc_center_median(); n = f.normal; w = f.calc_area() ** .5
+            for s in (1, -1):
+                o = c + n * (s * 2e-5); op = 0
+                for d in g.sample(dirs, 12):
+                    d = d if d.dot(n) * s > 0 else -d
+                    if tree.ray_cast(o, d, size)[0] is None: op += 1
+                vote += s * op * w
+        if vote < 0: flip += isl; turned += 1
+    if flip: bmesh.ops.reverse_faces(bm, faces=flip)
+    bm.to_mesh(ob.data); bm.free(); ob.data.update(); print('orient', ob.name, 'pedaços virados', turned, 'faces', len(flip), flush=True); return ob

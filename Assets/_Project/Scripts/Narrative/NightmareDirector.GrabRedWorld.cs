@@ -20,6 +20,9 @@ namespace TheDelivery.Narrative
         private Material redSkyMat;
         private bool redSkyReady, redSkyBuilding;
         private bool redWorldActive;
+
+        /// <summary>O mundo vermelho do agarrão está no ar (o cenário está escondido).</summary>
+        public bool RedWorldActive => redWorldActive;
         private readonly List<Renderer> redWorldHidden = new List<Renderer>();
         private Material savedSkybox;
         private bool savedFog;
@@ -119,6 +122,8 @@ namespace TheDelivery.Narrative
                 var it = BuildRedSky();
                 while (it.MoveNext()) { }
             }
+            var corridorAmbient = FindFirstObjectByType<NightmareCorridorAmbient>();
+            if (corridorAmbient != null) corridorAmbient.ReleaseForRedWorld();
             redWorldActive = true;
             redSkySpin = 0f;
 

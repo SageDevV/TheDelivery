@@ -53,6 +53,9 @@ namespace TheDelivery.EditorTools
         // camada rastejante (Pure): até a canela (era 1,3 m; pedido de 23/12/2026: "mais rasteira", para o piso aparecer)
         internal const float CreepHeight = 0.5f, CreepDensity = 0.6f, CreepWind = 0.9f, CreepDistance = 28f;   // o plugin cortava em 0,3; patch "TheDelivery" libera até 1,5
 
+        // 256 = ruído suave (patch no compute do plugin): com 64 as falhas da névoa saíam retangulares
+        internal const int CreepNoise = 256;
+
         static NightmareVolumetricFogSetup() { EditorApplication.update += Poll; }
 
         private static void Poll()
@@ -273,7 +276,7 @@ namespace TheDelivery.EditorTools
             // ~0,45 m) + filtro de ruído mínimo e mip bias negativo — o ruído fica nítido e o vento mostra ela rastejando.
             // cobertura baixa: o ruído ABRE buracos onde passa da cobertura (sonda NoisePattern com 0,55: quase nenhum
             // buraco, véu liso); com 0,3 cerca de metade vira vão e sobram fiapos
-            F("noiseTextureResolution", 64); F("largeNoiseScale", 4.5f); F("detailNoiseScale", 1.8f);
+            F("noiseTextureResolution", CreepNoise); F("largeNoiseScale", 4.5f); F("detailNoiseScale", 1.8f);
             F("noiseAmount", 1f); F("noiseFloor", 0.4f); F("noiseContrast", 2.0f); F("noiseStrength", 3f); F("noiseCoverage", 0.42f);
             F("noiseHeightDistortion", 0.7f); F("verticalNoiseShear", 0.035f);
             F("noiseFilterScale", 0.25f); F("noiseMipBias", -1f);

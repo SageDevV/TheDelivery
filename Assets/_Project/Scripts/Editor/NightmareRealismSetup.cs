@@ -18,6 +18,7 @@ namespace TheDelivery.EditorTools
         // foco do sonho: era 0 → 1,6 m (tudo borrado além de um braço). Vinheta era 0,55 e aberração 0,35.
         const float DofStart = 5f, DofEnd = 26f, DofRadius = 0.7f, Vig = 0.42f, Aberration = 0.12f;
         const float LampK = 9f, LampRange = 17f, FillK = 0.34f, Scatter = 0.6f;   // Scatter: claridade da névoa em volta da lâmpada (era 1,6: virava uma bola branca)
+        internal const float LampPower = LampK;
         static StringBuilder log; static System.Random rng;
         static float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
         static NightmareRealismSetup() => EditorApplication.update += () =>
@@ -31,19 +32,38 @@ namespace TheDelivery.EditorTools
         static readonly Dictionary<string, (Color c, float m, float s)> Plain = new Dictionary<string, (Color, float, float)>
         {
             ["NmEnamel"] = (new Color(0.62f, 0.63f, 0.60f), 0f, 0.5f), ["NmBlack"] = (new Color(0.10f, 0.10f, 0.105f), 0f, 0.45f), ["NmSteel"] = (new Color(0.55f, 0.55f, 0.56f), 1f, 0.55f), ["NmRed"] = (new Color(0.42f, 0.08f, 0.06f), 0f, 0.4f),
-            ["NmCopper"] = (new Color(0.80f, 0.45f, 0.28f), 1f, 0.6f), ["NmRubble"] = (new Color(0.52f, 0.49f, 0.44f), 0f, 0.06f), ["NmTube"] = (new Color(0.75f, 0.77f, 0.78f), 0f, 0.7f),
+            ["NmCopper"] = (new Color(0.80f, 0.45f, 0.28f), 1f, 0.6f), ["NmRubble"] = (new Color(0.52f, 0.49f, 0.44f), 0f, 0.06f), ["NmRust"] = (new Color(0.30f, 0.17f, 0.11f), 0.3f, 0.22f), ["NmTube"] = (new Color(0.75f, 0.77f, 0.78f), 0f, 0.7f),
         };
+        const string Hd = Tx + "HD/";
+        /// <summary>Mapas 4K (nightmare_hd_textures.py). Reboco e petróleo dividem o relevo; o que era cor lisa ganha foto.</summary>
+        static readonly Dictionary<string, (string color, string normal, string height)> Hi = new Dictionary<string, (string, string, string)>
+        {
+            ["NmPlaster"] = ("NhPlaster", "NhWall", "NhWall"), ["NmPetrol"] = ("NhPetrol", "NhWall", "NhWall"), ["NmPlasterPeel"] = ("NhPlasterPeel", "NhPeel", "NhPeel"), ["NmPetrolPeel"] = ("NhPetrolPeel", "NhPeel", "NhPeel"), ["NmFloor"] = ("NhFloor", "NhFloor", "NhFloor"), ["NmFloorDirty"] = ("NhFloorDirty", "NhFloor", "NhFloor"),
+        };
+        /// <summary>Material simples → foto (tinge a foto com a cor; repetições por metro).</summary>
+        internal static readonly Dictionary<string, (string tex, Color tint, float tile)> Photo = new Dictionary<string, (string, Color, float)>
+        {
+            ["NmEnamel"] = ("NhEnamel", new Color(0.95f, 0.95f, 0.92f), 1f), ["NmBlack"] = ("NhBlack", Color.white, 2f), ["NmSteel"] = ("NhSteel", Color.white, 2f), ["NmRed"] = ("NhRed", Color.white, 1.5f), ["NmCopper"] = ("NhSteel", new Color(0.95f, 0.52f, 0.32f), 3f), ["NmRubble"] = ("NhRubble", new Color(0.66f, 0.64f, 0.60f), 1.2f), ["NmRust"] = ("NhRust", Color.white, 1.3f), ["NmGilt"] = ("NhGilt", Color.white, 1.6f), ["NmDoor"] = ("NhDoor", Color.white, 1f), ["NmFrame"] = ("NhFrame", Color.white, 1f), ["NmBrass"] = ("NhBrass", Color.white, 2f),
+        };
+        internal static Texture2D THd(string n, int max, bool normal, bool linear) { foreach (var e in new[] { ".jpg", ".png" }) if (File.Exists(Hd + n + e)) return CafeRealismSetup.Import(Hd + n + e, max, normal, linear, true); log?.AppendLine("SEM HD " + n); return null; }
+        /// <summary>A mesma tinta com relevo em polígonos (TheDelivery/LitTess), para paredes, piso e teto em grade.</summary>
+        internal static Material TessMat(string n)
+        {
+            var src = Mat(n); string p = Mats + n + "Tess.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (!m) { m = new Material(src); AssetDatabase.CreateAsset(m, p); }
+            var sh = Shader.Find("TheDelivery/LitTess"); if (!sh) throw new System.Exception("falta o shader LitTess"); m.shader = src.shader; m.CopyPropertiesFromMaterial(src); m.shader = sh; m.SetTexture("_ParallaxMap", THd(Hi[n].height + "_Height", 2048, false, true)); m.SetFloat("_Parallax", n.StartsWith("NmFloor") ? 0.0055f : n.EndsWith("Peel") ? 0.012f : 0.010f); EditorUtility.SetDirty(m); return m;
+        }
         internal static Texture2D T(string n, int max, bool normal, bool linear)
         {
             foreach (var p in new[] { Tx + n + ".png", Dir + "NightmareArch_textures/" + n + ".png", Dir + "NightmareArch_textures/" + n + ".jpg" }) if (File.Exists(p)) return CafeRealismSetup.Import(p, max, normal, linear, true);
             return null;
         }
-        static Material Mat(string n)
+        internal static Material Mat(string n)
         {
             var m = CafePhotorealSetup.Create(Mats + n + ".mat", Shader.Find("Universal Render Pipeline/Lit")); m.SetColor("_BaseColor", Color.white); m.SetFloat("_Metallic", 0f);
             // corredor escuro e fechado: o reflexo do céu da cena não pode acender o piso molhado; quem brilha são as luminárias
             m.SetFloat("_EnvironmentReflections", 0f); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-            if (Plain.TryGetValue(n, out var q)) { m.SetColor("_BaseColor", q.c); m.SetFloat("_Metallic", q.m); m.SetFloat("_Smoothness", q.s); }
+            if (Photo.TryGetValue(n, out var f)) { var fc = THd(f.tex + "_BaseColor", 2048, false, false); m.SetTexture("_BaseMap", fc); m.SetTexture("_MainTex", fc); m.SetTexture("_BumpMap", THd(f.tex + "_Normal", 2048, true, true)); m.SetFloat("_BumpScale", n == "NmRubble" ? 0.55f : 1f); m.EnableKeyword("_NORMALMAP"); m.SetTexture("_MetallicGlossMap", THd(f.tex + "_MS", 1024, false, true)); m.SetFloat("_Smoothness", 1f); m.EnableKeyword("_METALLICSPECGLOSSMAP"); m.SetColor("_BaseColor", f.tint); }
+            else if (Plain.TryGetValue(n, out var q)) { m.SetColor("_BaseColor", q.c); m.SetFloat("_Metallic", q.m); m.SetFloat("_Smoothness", q.s); }
             else if (n == "NmWood")
             {
                 const string W = "Assets/_Project/Models/Cafe/CafeDecor_textures/WoodDark_"; m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(W + "BaseColor.png")); m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(W + "Normal.png")); m.EnableKeyword("_NORMALMAP");
@@ -51,12 +71,12 @@ namespace TheDelivery.EditorTools
             }
             else
             {
-                var c = T(n + "_BaseColor", 2048, false, false); if (!c) log.AppendLine("SEM COR " + n); m.SetTexture("_BaseMap", c); m.SetTexture("_MainTex", c);
-                var nm = T(n + "_Normal", 2048, true, true); if (nm) { m.SetTexture("_BumpMap", nm); m.SetFloat("_BumpScale", 1f); m.EnableKeyword("_NORMALMAP"); }
-                var s = T(n + "_MS", 1024, false, true); if (s) { m.SetTexture("_MetallicGlossMap", s); m.SetFloat("_Smoothness", 1f); m.EnableKeyword("_METALLICSPECGLOSSMAP"); }
+                bool hd = Hi.TryGetValue(n, out var hi); var c = hd ? THd(hi.color + "_BaseColor", 4096, false, false) : T(n + "_BaseColor", n.StartsWith("Nm_") ? 4096 : 2048, false, false); if (!c) log.AppendLine("SEM COR " + n); m.SetTexture("_BaseMap", c); m.SetTexture("_MainTex", c);
+                var nm = hd ? THd(hi.normal + "_Normal", 4096, true, true) : T(n + "_Normal", n.StartsWith("Nm_") ? 4096 : 2048, true, true); if (nm) { m.SetTexture("_BumpMap", nm); m.SetFloat("_BumpScale", 1f); m.EnableKeyword("_NORMALMAP"); }
+                var s = T(n + "_MS", 2048, false, true); if (s) { m.SetTexture("_MetallicGlossMap", s); m.SetFloat("_Smoothness", 1f); m.EnableKeyword("_METALLICSPECGLOSSMAP"); }
                 var o = T(n + "_Occlusion", 1024, false, true); if (o) { m.SetTexture("_OcclusionMap", o); m.EnableKeyword("_OCCLUSIONMAP"); }
             }
-            float tile = n switch { "NmPlaster" => 1f, "NmPlasterPeel" => 2f / 1.8f, "NmPetrol" => 0.6f, "NmPetrolPeel" => 1.2f / 1.8f, "NmFloor" => 0.5f, "NmFloorDirty" => 0.5f, "NmWood" => 0.55f, "NmPipe" => 0.8f, _ => 1f }; m.SetTextureScale("_BaseMap", Vector2.one * tile);
+            float tile = n switch { "NmPlaster" => 1f, "NmPlasterPeel" => 2f / 1.8f, "NmPetrol" => 0.6f, "NmPetrolPeel" => 1.2f / 1.8f, "NmFloor" => 0.5f, "NmFloorDirty" => 0.5f, "NmWood" => 0.55f, "NmPipe" => 0.8f, _ => Photo.TryGetValue(n, out var ft) ? ft.tile : 1f }; m.SetTextureScale("_BaseMap", Vector2.one * tile);
             if (n.StartsWith("NmPl") || n.StartsWith("NmPet") || n.StartsWith("NmFloor"))
             {
                 var mc = T(n.StartsWith("NmFloor") ? "NmFloor_Macro" : "NmWall_Macro", 1024, false, true); m.SetTexture("_DetailAlbedoMap", mc); m.SetTextureScale("_DetailAlbedoMap", Vector2.one * (n.StartsWith("NmFloor") ? 0.17f : n.StartsWith("NmPl") ? 0.31f : 0.19f)); m.SetFloat("_DetailAlbedoMapScale", 1f); m.EnableKeyword("_DETAIL_MULX2");
@@ -65,7 +85,7 @@ namespace TheDelivery.EditorTools
             {
                 m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f); m.SetFloat("_SrcBlend", 1f); m.SetFloat("_DstBlend", 10f); m.SetFloat("_SrcBlendAlpha", 1f); m.SetFloat("_DstBlendAlpha", 10f); m.SetFloat("_ZWrite", 0f); m.SetFloat("_BlendModePreserveSpecular", 1f);
                 m.SetOverrideTag("RenderType", "Transparent"); m.renderQueue = 3000 - 200; m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
-                if (n.StartsWith("NmDrip")) { m.SetFloat("_BlendModePreserveSpecular", 0f); m.DisableKeyword("_ALPHAPREMULTIPLY_ON"); m.SetFloat("_SrcBlend", 5f); }
+                /* sem brilho preservado: sob luz forte (o luar da beira) o plano inteiro da poça refletia, como um quadrado */ m.SetFloat("_BlendModePreserveSpecular", 0f); m.DisableKeyword("_ALPHAPREMULTIPLY_ON"); m.SetFloat("_SrcBlend", 5f);
             }
             if (n == "NmTube") { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(0.82f, 0.92f, 1f) * 7f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive; }
             EditorUtility.SetDirty(m); return m;
@@ -153,7 +173,7 @@ namespace TheDelivery.EditorTools
 
             // portas, quadros e cartazes: cópia do material sem o reflexo do céu (azulava as portas no mundo vermelho); o original é dos Atos 3/4
             foreach (var r in fin.GetComponentsInChildren<MeshRenderer>(true)) { var ms = r.sharedMaterials; bool ch = false; for (int i = 0; i < ms.Length; i++) { var m0 = ms[i]; if (!m0 || m0.name.StartsWith("Nm") || !m0.HasProperty("_EnvironmentReflections")) continue; string p = Mats + "NmCopy_" + m0.name + ".mat"; var c = AssetDatabase.LoadAssetAtPath<Material>(p); if (!c) { c = new Material(m0); AssetDatabase.CreateAsset(c, p); } c.SetFloat("_EnvironmentReflections", 0f); c.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); ms[i] = c; ch = true; } if (ch) { r.sharedMaterials = ms; EditorUtility.SetDirty(r); } }
-            foreach (var pf in sc.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<BKPureNature.PureVolumetricFog>(true)).Where(p => p.name == "RasteiraPure")) { var ps = new SerializedObject(pf); var gh = ps.FindProperty("groundFogHeight"); log.AppendLine($"rasteira: altura {gh.floatValue} → {NightmareVolumetricFogSetup.CreepHeight} m"); gh.floatValue = NightmareVolumetricFogSetup.CreepHeight; ps.ApplyModifiedPropertiesWithoutUndo(); }
+            foreach (var pf in sc.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<BKPureNature.PureVolumetricFog>(true)).Where(p => p.name == "RasteiraPure")) { var ps = new SerializedObject(pf); var gh = ps.FindProperty("groundFogHeight"); log.AppendLine($"rasteira: altura {gh.floatValue} → {NightmareVolumetricFogSetup.CreepHeight} m"); gh.floatValue = NightmareVolumetricFogSetup.CreepHeight; ps.FindProperty("noiseTextureResolution").intValue = NightmareVolumetricFogSetup.CreepNoise; ps.ApplyModifiedPropertiesWithoutUndo(); }
             var amb = new SerializedObject(fin.GetComponent<NightmareCorridorAmbient>()); amb.FindProperty("useCorridorColor").boolValue = true; amb.FindProperty("shutMoonOut").boolValue = true; amb.FindProperty("corridorColor").colorValue = new Color(0.065f, 0.08f, 0.105f); amb.ApplyModifiedPropertiesWithoutUndo();
             foreach (var c in sc.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Camera>(true))) { var d = c.GetUniversalAdditionalCameraData(); d.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; d.antialiasingQuality = AntialiasingQuality.High; EditorUtility.SetDirty(d); PrefabUtility.RecordPrefabInstancePropertyModifications(d); }
             // passos da névoa: 112 → 72 (é o item mais caro da cena; a diferença some no desfoque dela)
