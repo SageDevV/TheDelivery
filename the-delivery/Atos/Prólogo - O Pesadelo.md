@@ -633,3 +633,7 @@ Pedido do usuário: "1. Quando a criatura aparecer, na testa da criatura deve ab
 **Vídeo:** `Prologo_SufocoContinuo_HQ.mp4` (Área de Trabalho). **Aguardando avaliação.**
 
 **Sons próprios do olho e da estática (25/12/2026):** seis sons novos do ElevenLabs, aprovados pelo usuário (26 créditos), no lugar dos provisórios: `Nightmare_EyeOpen` (a pele se descolando), `Nightmare_EyeLock` (o olho trava nela com o baque magnético de uma TV de tubo desmagnetizando) e `Nightmare_StaticZap_01` a `_04` (descargas das TVs). **Vídeo:** `Prologo_SonsDoOlho_HQ.mp4` (Área de Trabalho). **Aguardando avaliação.**
+
+**Avaliação do usuário (25/12/2026):** "O som de sufocamento deve ser um áudio único de sofrimento. Não vários em paralelos ou um som único repetido várias vezes."
+
+**O que mudou:** a versão emendada saiu. `Nightmare_ClearStrangle.wav` agora é uma tomada só do ElevenLabs (40 créditos, duas tentativas; a primeira tinha silêncios e foi descartada): um gemido de agonia contínuo, que perde o ar no fim e vira o grito no golpe. O suspiro dela quando o olho trava foi retirado, e a respiração da criatura recua enquanto ela sufoca. **Vídeo:** `Prologo_SofrimentoUnico_HQ.mp4` (Área de Trabalho). **Aprovado em 25/12/2026.**

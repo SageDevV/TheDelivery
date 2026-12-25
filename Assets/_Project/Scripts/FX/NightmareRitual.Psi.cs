@@ -44,7 +44,7 @@ namespace TheDelivery.FX
         private void Eye_(float dt)
         {
             if (eye == null || !creature.gameObject.activeSelf) return; if (!eye.Awake_) { if (T < WakeAt) return; eye.Wake(); if (bones.Length > 1) Say(bones[1], 0.50f, 0.62f); }
-            if (!saidTear && eye.Age > 0.56f) { saidTear = true; Say(lidTear != null ? lidTear : bones.Length > 2 ? bones[2] : null, 0.85f, lidTear != null ? 1f : 0.70f); Kick(0.10f); } if (!saidLock && eye.Age > StalkerEye.Lock - 0.02f) { saidLock = true; Say(lidLock, 0.80f); Say(gasp, 0.55f, 1.10f); Kick(0.22f); }
+            if (!saidTear && eye.Age > 0.56f) { saidTear = true; Say(lidTear != null ? lidTear : bones.Length > 2 ? bones[2] : null, 0.85f, lidTear != null ? 1f : 0.70f); Kick(0.10f); } if (!saidLock && eye.Age > StalkerEye.Lock - 0.02f) { saidLock = true; Say(lidLock, 0.80f); Kick(0.22f); }
             // olha para a cara dela: na porta, a câmera; depois, a cabeça. O olho acha primeiro; o crânio vem atrás
             Vector3 at = T < InAt ? cam.transform.position : head.position; float turn = T < InAt ? 0.66f * S(StalkerEye.Lock - 0.05f, StalkerEye.Lock + 0.75f, eye.Age) : T < flickAt ? 0.50f : 0.50f * (1f - S(flickAt, landAt, T)) + 0.35f * S(13.4f, 14.4f, T); if (turn > 0f) creatureHead.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(eye.Facing, at - eye.Centre), turn) * creatureHead.rotation;
             eye.Tick(dt, at, T < InAt ? S(4.20f, 4.55f, T) : T < flickAt + 0.10f ? 1f : T < landAt ? 0.55f : T < offAt ? Mathf.Lerp(0.45f, 0.16f, S(14f, 15.5f, T)) : 0f);
