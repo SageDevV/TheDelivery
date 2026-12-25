@@ -11,7 +11,7 @@ namespace TheDelivery.EditorTools
     [InitializeOnLoad]
     public static class NightmareWakeShow
     {
-        static NightmareWakeShow() => GameScreenshotTool.PlayReady += p => { if (p != "mournstills" && p != "techstills" && p != "mournshow" && p != "mournfps" && p != "mournend" && p != "ritualend" && p != "collapseshow" && p != "tvtour" && p != "tvwalk") return; say = null; endOnly = p == "mournend"; var rec = new GameObject("DemoFrameRecorder").AddComponent<DemoFrameRecorder>(); Object.DontDestroyOnLoad(rec.gameObject); rec.RenderActiveCamera = true; rec.StartCoroutine(Run(rec, p)); };
+        static NightmareWakeShow() => GameScreenshotTool.PlayReady += p => { if (p != "mournstills" && p != "techstills" && p != "mournshow" && p != "mournfps" && p != "mournend" && p != "ritualend" && p != "ritualthrow" && p != "collapseshow" && p != "tvtour" && p != "tvwalk" && p != "cocoonstills" && p != "ritualfps" && p != "ritualfpsoff") return; say = null; endOnly = p == "mournend"; var rec = new GameObject("DemoFrameRecorder").AddComponent<DemoFrameRecorder>(); Object.DontDestroyOnLoad(rec.gameObject); rec.RenderActiveCamera = true; rec.Direct = !p.StartsWith("ritualfps") && p != "mournfps"; rec.StartCoroutine(Run(rec, p)); };
         static StringBuilder log; static float t0; static NightmareDirector dir; static PlayerController pc; static NightmareMaze mz;
         static System.Action<string> say; static void Ev(string s) { if (say != null) { say(s); return; } log.AppendLine($"{Time.time - t0,6:F1}  {s}"); Debug.Log("[MournShow] " + s); if (Directory.Exists(DemoFrameRecorder.OutputDir)) File.WriteAllText(Path.Combine(DemoFrameRecorder.OutputDir, "log.txt"), log.ToString()); }
         static Vector3 P(float u, float d) => new Vector3(mz.Path[0].x + u, mz.Path[0].y + 0.05f, mz.Path[0].z - d);
@@ -23,15 +23,19 @@ namespace TheDelivery.EditorTools
             ("fim do corredor", .5f, F + 31f, 180, 0), ("boca da sala", 0, R - 1.5f, 180, 0), ("entrando na sala", 0, R + 2.5f, 180, 4), ("beira do círculo", 0, R + 7.2f, 180, 22), ("TVs de lado", -1.6f, R + 9f, 230, 8), ("TV de perto", -2.6f, R + 11.3f, 270, 16), ("sala de lado", 9f, R + 8f, 235, 4), ("última porta", 0, R + 21f, 180, 0),
             ("transmissor do lado", 3.3f, R + 10f, 90, 14), ("transmissor do fundo", 1.55f, R + 14.7f, 137, 8), ("o terminal", 2.3f, R + 10.3f, 95, 42), ("a antena de quadro", 0f, R + 7f, 180, -42), ("olhando para cima", 0f, R + 11.5f, 180, -80), ("cabos na entrada", .6f, R + 3.2f, 170, 26), ("coluna", 4f, R + 8.5f, 62, -18),
         };
+        static readonly (string n, float u, float d, float yaw, float pitch)[] CocoonStops =
+        {
+            ("da porta da sala", 0, R + 1.2f, 180, -4), ("no meio do caminho", .3f, R + 5f, 180, -18), ("beira do círculo", 0, R + 7.4f, 180, -38), ("de lado", 3.4f, R + 9.6f, 241, -40), ("quase embaixo", -1.1f, R + 10.3f, 137, -60), ("embaixo", .2f, R + 11.1f, 190, -78), ("por trás", -.8f, R + 15.2f, 13, -36), ("a ponta de baixo", .55f, R + 11.0f, 228, -52),
+        };
 
         static IEnumerator Run(DemoFrameRecorder rec, string prep)
         {
             log = new StringBuilder(); yield return new WaitForSeconds(1f); dir = Object.FindFirstObjectByType<NightmareDirector>(); pc = Object.FindFirstObjectByType<PlayerController>(); mz = Object.FindFirstObjectByType<NightmareMaze>(); t0 = Time.time;
             while (dir.CurrentBeat != NightmareBeat.Corridor) yield return null; yield return new WaitForSeconds(0.6f);
-            if (prep == "mournstills" || prep == "techstills")
+            if (prep == "mournstills" || prep == "techstills" || prep == "cocoonstills")
             {
-                dir.AdvanceToBeat(NightmareBeat.TheWake); yield return new WaitForSeconds(7.5f); pc.CanMove = false; pc.CanLookOverride = false; var stops = prep == "techstills" ? Stops.Skip(7).ToArray() : Stops; rec.Begin(stops.Length * 1.6f + 1f, 24, true); t0 = Time.time;
-                foreach (var s in stops) { Tp(P(s.u, s.d), s.yaw, s.pitch); Ev(s.n + $": {dir.Wake.Along:F1} m"); yield return new WaitForSeconds(1.6f); }
+                dir.AdvanceToBeat(NightmareBeat.TheWake); yield return new WaitForSeconds(7.5f); pc.CanMove = false; pc.CanLookOverride = false; float hold = prep == "cocoonstills" ? 4.2f : 1.6f; var stops = prep == "cocoonstills" ? CocoonStops : prep == "techstills" ? Stops.Skip(7).ToArray() : Stops; rec.Begin(stops.Length * hold + 1f, 24, true); t0 = Time.time;
+                foreach (var s in stops) { Tp(P(s.u, s.d), s.yaw, s.pitch); Ev(s.n + $": {dir.Wake.Along:F1} m"); yield return new WaitForSeconds(hold); }
                 rec.FinishEarly(); yield return Close(); yield break;
             }
             if (prep == "tvtour")
@@ -51,7 +55,14 @@ namespace TheDelivery.EditorTools
                 }
                 Ev($"passo {i} de {way.Count}, andou {walked:F0} m, olho dentro de TV em {inside} de {frames} quadros"); InputSystem.QueueStateEvent(stick, new GamepadState()); InputSystem.RemoveDevice(stick); pc.WalkSpeed = slow; rec.FinishEarly(); yield return Close(); yield break;
             }
-            if (prep == "ritualend") { dir.AdvanceToBeat(NightmareBeat.TheRitual); while (!dir.Ritual.Running) yield return null; rec.Begin(40f, 24, true); t0 = Time.time; yield return WaitEnd(dir); rec.FinishEarly(); yield return Close(); yield break; }
+            if (prep.StartsWith("ritualfps"))   // desempenho do ritual, plano a plano (Temp/RitualFps.txt); "ritualfpsoff": sem o casulo
+            {
+                QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; var by = typeof(NightmareRitual).GetField("shotName", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); if (prep.EndsWith("off")) foreach (var x in dir.Wake.Cocoon.GetComponentsInChildren<Renderer>(true)) x.enabled = false;
+                dir.AdvanceToBeat(NightmareBeat.TheRitual); while (!dir.Ritual.Running) yield return null; var got = new List<(string s, float dt, float T)>(); var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.DefaultHDR); while (dir.CurrentBeat == NightmareBeat.TheRitual && got.Count < 9000) { foreach (var c in Camera.allCameras) if (c.targetTexture == null) c.targetTexture = rt; yield return null; got.Add(((string)by.GetValue(dir.Ritual) ?? "-", Time.unscaledDeltaTime, dir.Ritual.T)); }
+                File.WriteAllText("Temp/RitualFps.txt", $"{prep}: média {got.Count / got.Sum(q => q.dt):F0} fps em 1920x1080\n" + string.Join("\n", got.GroupBy(q => q.s).Select(g => $"  {g.Count() / g.Sum(q => q.dt),4:F0} fps, pior {g.Max(q => q.dt) * 1000f,4:F0} ms  {g.Key}")) + "\n  quadros mais lentos (relógio: ms): " + string.Join("  ", got.Skip(3).OrderByDescending(q => q.dt).Take(12).OrderBy(q => q.T).Select(q => $"{q.T:F2}: {q.dt * 1000f:F0}")));  GameScreenshotTool.FinishNow = true; yield break;
+            }
+            if (prep == "ritualthrow") { dir.AdvanceToBeat(NightmareBeat.TheRitual); while (!dir.Ritual.Running) yield return null; rec.Begin(24f, 24, true); t0 = Time.time; while (dir.Ritual.Running && dir.Ritual.T < 17.9f) yield return null; rec.FinishEarly(); yield return Close(); yield break; }   // da porta até ela esticada no símbolo
+            if (prep == "ritualend") { dir.AdvanceToBeat(NightmareBeat.TheRitual); while (!dir.Ritual.Running) yield return null; rec.Begin(52f, 24, true); t0 = Time.time; yield return WaitEnd(dir); rec.FinishEarly(); yield return Close(); yield break; }
             if (endOnly)
             {   // da sala até o fim do agarrão
                 dir.AdvanceToBeat(NightmareBeat.TheWake); yield return new WaitForSeconds(6.8f); Tp(P(0, R - 1.5f), 180, 0); yield return new WaitForSeconds(0.6f); rec.Begin(95f, 24, true); t0 = Time.time; var pd = InputSystem.AddDevice<Gamepad>("WakeGamepad"); yield return Cross(pd, dir, pc, mz, Ev, false); InputSystem.RemoveDevice(pd); yield return WaitEnd(dir); Ev("fim"); rec.FinishEarly(); yield return Close(); yield break;

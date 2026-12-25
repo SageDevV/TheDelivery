@@ -142,6 +142,18 @@ namespace TheDelivery.Player
         /// <summary>Sem <see cref="RenderCamera"/>: grava a câmera LIGADA de maior depth em cada quadro
         /// (segue cortes de câmera de cutscene, como o take em 3ª pessoa do agarrão).</summary>
         public bool RenderActiveCamera;
+        /// <summary>Grava o próprio quadro do jogo: a câmera ativa já desenha num alvo do tamanho pedido, em vez de desenhar de novo. É o que mantém certos os
+        /// vetores de movimento (desfoque de movimento) quando a Game View não é 16:9.</summary>
+        public bool Direct; private readonly List<Camera> lent = new List<Camera>();
+        private void LateUpdate()
+        {
+            if (!Direct || !RenderActiveCamera) return; EnsureTarget(); lent.Clear(); foreach (var c in Camera.allCameras) if (c.targetTexture == null || c.targetTexture == renderTarget) { c.targetTexture = renderTarget; lent.Add(c); }
+        }
+        private void EnsureTarget()
+        {
+            if (renderTarget != null && renderTarget.width == RenderSize.x && renderTarget.height == RenderSize.y) return;
+            if (renderTarget != null) renderTarget.Release(); renderTarget = new RenderTexture(RenderSize.x, RenderSize.y, 24, RenderTextureFormat.ARGB32);
+        }
         public Vector2Int RenderSize = new Vector2Int(1920, 1080);
         private RenderTexture renderTarget;
         private readonly List<Canvas> overlayCanvases = new List<Canvas>();
@@ -157,6 +169,7 @@ namespace TheDelivery.Player
         /// </summary>
         private Texture2D CaptureFromCamera()
         {
+            bool ready = Direct && lent.Count > 0; foreach (var c in lent) if (c != null) c.targetTexture = null; lent.Clear();
             Camera cam = RenderCamera;
             if (cam == null || !cam.isActiveAndEnabled)
             {
@@ -166,12 +179,10 @@ namespace TheDelivery.Player
             }
             if (cam == null) return null;
 
-            if (renderTarget == null || renderTarget.width != RenderSize.x || renderTarget.height != RenderSize.y)
-            {
-                if (renderTarget != null) renderTarget.Release();
-                renderTarget = new RenderTexture(RenderSize.x, RenderSize.y, 24, RenderTextureFormat.ARGB32);
-            }
+            EnsureTarget();
 
+            if (!ready)
+            {
             var prevTarget = cam.targetTexture;
             cam.targetTexture = renderTarget;
             // limpa de preto: uma câmera com recorte (tela larga) não pinta as faixas
@@ -179,6 +190,7 @@ namespace TheDelivery.Player
             RenderTexture.active = renderTarget; GL.Clear(true, true, Color.black); RenderTexture.active = prevActive;
             cam.Render();
             cam.targetTexture = prevTarget;
+            }
 
             overlayCanvases.Clear();
             foreach (var cv in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude))

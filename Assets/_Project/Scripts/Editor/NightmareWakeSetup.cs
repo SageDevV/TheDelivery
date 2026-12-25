@@ -56,7 +56,7 @@ namespace TheDelivery.EditorTools
         {
             Directory.CreateDirectory(Dir); AssetDatabase.Refresh();
             { var im = (ModelImporter)AssetImporter.GetAtPath(Fbx); if (!im) throw new System.Exception("falta " + Fbx); im.animationType = ModelImporterAnimationType.Generic; im.materialImportMode = ModelImporterMaterialImportMode.None; im.importCameras = im.importLights = false; im.meshCompression = ModelImporterMeshCompression.Off; im.animationCompression = ModelImporterAnimationCompression.Optimal; var cl = im.defaultClipAnimations; foreach (var c in cl) { c.loopTime = true; c.name = c.name.Split('|').Last(); } im.clipAnimations = cl; im.SaveAndReimport(); }
-            ImportRitual();
+            ImportRitual(); ImportCocoon();
             var sc = EditorSceneManager.GetActiveScene(); if (sc.path != ScenePath) { if (sc.isDirty) throw new System.Exception("cena aberta com mudanças: " + sc.path); sc = EditorSceneManager.OpenScene(ScenePath); }
             foreach (var g in sc.GetRootGameObjects().Where(o => o.name == "NightmareWake")) Object.DestroyImmediate(g);
             var roots = sc.GetRootGameObjects(); var mz = roots.SelectMany(g => g.GetComponentsInChildren<NightmareMaze>(true)).First(); var dir = roots.SelectMany(g => g.GetComponentsInChildren<NightmareDirector>(true)).First(); var ds = new SerializedObject(dir); var ob = mz.transform.Find("Wake"); if (!ob) throw new System.Exception("sem a obra: rode antes o NightmareMazeSetup");
@@ -97,7 +97,7 @@ namespace TheDelivery.EditorTools
 
             // ---------------- a poeira, a entrada que desaba e o ritual
             { var m = new Material(Shader.Find("TheDelivery/DustPuff")); m.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "RitualDust.png")); dustMat = Keep(m, Dir + "RitualDust.mat"); }
-            var roof = roots.SelectMany(g => g.GetComponentsInChildren<MeshRenderer>(true)).FirstOrDefault(r => r.TryGetComponent<MeshFilter>(out var q) && q.sharedMesh && q.sharedMesh.name == "NZ_Ceiling"); Ref("collapse", Collapse(d6, roof)); var rit = Ritual(wk, dir, ds, wall, sp); ds.FindProperty("ritual").objectReferenceValue = rit; var tech = Tech(cen, tvs, rit.transform.Find("Velas")); Ref("tech", tech);
+            var roof = roots.SelectMany(g => g.GetComponentsInChildren<MeshRenderer>(true)).FirstOrDefault(r => r.TryGetComponent<MeshFilter>(out var q) && q.sharedMesh && q.sharedMesh.name == "NZ_Ceiling"); Ref("collapse", Collapse(d6, roof)); var rit = Ritual(wk, dir, ds, wall, sp); ds.FindProperty("ritual").objectReferenceValue = rit; DoorGrab(rit, d7); Psi(rit); var coc = Cocoon(cen); var tech = Tech(cen, tvs, rit.transform.Find("Velas"), coc); Ref("tech", tech);
 
             // ---------------- as superfícies: piso (com o Receptor, símbolo da ordem, dentro do concreto), colunas, miudezas e, por último, o reflexo
             Floor(roots); Columns(ob); Litter(cen, rit.transform.Find("Velas")); { var rp = Reflection(roots, sp, rit.transform); Set(tech, (one, many, x) => one("room", rp)); }

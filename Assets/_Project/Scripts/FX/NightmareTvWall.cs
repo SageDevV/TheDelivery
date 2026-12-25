@@ -27,7 +27,7 @@ namespace TheDelivery.FX
         private static readonly int OnId = Shader.PropertyToID("_On"), GainId = Shader.PropertyToID("_Gain"), StaggerId = Shader.PropertyToID("_Stagger"), RageId = Shader.PropertyToID("_Rage"), PullId = Shader.PropertyToID("_Pull"), PulseOId = Shader.PropertyToID("_PulseO"), PulseRId = Shader.PropertyToID("_PulseR"), PulseKId = Shader.PropertyToID("_PulseK");
         private readonly List<GameObject> made = new List<GameObject>(); private readonly List<Mesh> madeMeshes = new List<Mesh>(); private Material[] live = new Material[0];   // as carcaças e, por último, a tela
         public int Count => stack.Length + loose.Length; public long Triangles { get; private set; }
-        public Transform[] Loose => loose; public IReadOnlyList<GameObject> Made => made;
+        public Transform[] Loose => loose; public IReadOnlyList<Tv> Stack => stack; public IReadOnlyList<GameObject> Made => made;
 
         private void OnEnable() { Clear(); Triangles = 0; if (screen != null && meshes.Length > 0 && meshes[0] != null) Build(); }
         private void OnDisable() => Clear();

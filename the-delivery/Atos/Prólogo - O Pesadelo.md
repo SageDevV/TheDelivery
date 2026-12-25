@@ -464,7 +464,7 @@ Pedido: aumentar o realismo das texturas da sala, tudo em alta definição e nad
 
 Técnico: `NightmareWakeSetup.Room.cs`, `NightmareScatter`, `NightmareTvWall`, `RitualStone/RitualProp/RitualWax.shader`, `Blender/build_ritual_tvs.py`, `build_ritual_litter.py`, `build_ritual_stone.py`, `build_ritual_candles.py`, `pack_scans.py`.
 
-**Descartado (2026-12-24):** a ideia de um artefato energizado pelo ritual. A sala fica com o símbolo, os cabos e as TVs.
+**Descartado (2026-12-24), retomado em 25/12:** a ideia de um artefato energizado pelo ritual. Ver "O Casulo", no fim desta nota.
 
 ## Demonstração (24/12/2026)
 
@@ -490,3 +490,146 @@ O que ficou em aberto, para quando o ato for retomado:
 - **Sons das máquinas da sala do ritual:** 5 sons propostos, sem aprovação.
 - **Fluidez do ritual:** ~30 quadros por segundo em 1080p na RTX 3050.
 - **Visual:** rosto da Clear, cabine do elevador e cena da captura (fundo vermelho liso) estão abaixo do resto.
+
+## O Casulo (25/12/2026)
+
+**Decisão do usuário:** o que os cabos da sala do ritual alimentam é **O Casulo**, o receptáculo do Deus da ordem. A criatura que persegue a Clear no pesadelo é **uma das manifestações desse Deus**. Energizado, o Casulo pulsa um vermelho claro. (Substitui a decisão de 24/12 de não ter artefato.)
+
+**Não há corpo dentro do Casulo.** O que chega até ele é a **consciência das vítimas**, transportada pelos cabos. A primeira versão tinha uma pessoa, um braço para fora e a sombra da criatura lá dentro; o usuário mandou tirar tudo: só o casulo, em vermelho.
+
+**O que é:** uma crisálida de 3,1 m feita de cerca de 1 km de fita magnética, suspensa no meio da antena, em cima do Receptor. Nele entram 24 cabos por plugues de porcelana e latão; 5 cabos de aço o seguram e 12 fitas saem dos rolos dos transmissores.
+
+**O caminho da consciência:** a luz que corre nos cabos vai da vítima, no símbolo, para as TVs, das TVs para a antena e da antena para dentro do Casulo.
+
+**Comportamento:**
+- **Sala, antes do ritual:** respira, balança as pontas de fita e pulsa enquanto as TVs estão ligadas. A luz do pulso desce por dentro dele e tinge os cabos, o teto e o chão.
+- **Quando a Clear pisa no símbolo:** as TVs morrem e o Casulo bate sozinho duas vezes no escuro, antes de a lâmpada da última porta acender.
+- **No ritual:** as batidas aceleram junto com o pulso das TVs.
+
+**Planos novos no ritual:** a Clear vista do alto, ao lado do Casulo; a energia subindo e ele acendendo; ele pulsando em cima dela; ele de frente, no auge; e, pelos olhos da Clear, ela deitada embaixo dele.
+
+**Desempenho do ritual em 1080p:** média de 50 fps; os planos mais pesados ficam perto de 31 a 33.
+
+**Vídeo:** `Prologo_Casulo_v2_HQ.mp4` (Área de Trabalho). O `Prologo_Casulo_HQ.mp4` é a versão antiga, com corpo, recusada.
+
+**Sons próprios (ElevenLabs, 25/12, aprovados pelo usuário):**
+- **Pulso:** um golpe elétrico grave junto com cada clarão, e uma segunda batida mais baixa logo depois. Quando as TVs morrem, só ele fica no silêncio.
+- **Fita esticando:** de tempos em tempos na sala, e nos planos do ritual com a câmera perto do Casulo.
+- **Energia:** sobe pelos cabos quando as TVs religam e chega ao topo com a segunda batida.
+- **Consciências:** um sopro sem palavras que vira estática; sai das TVs, sobe até a antena e entra no Casulo.
+
+Arquivos `SoundEffects/Nightmare_Cocoon*.wav`. Vídeo: `Prologo_CasuloSom_HQ.mp4`. O pulso, a fita e as consciências têm duas versões cada, que se alternam.
+
+
+Técnico: `Blender/build_ritual_cocoon.py`, `RitualCocoon.shader`, `NightmareCocoon.cs`, `NightmareWakeSetup.Cocoon.cs`; o ritual marca as batidas em `NightmareRitual.cs`. Preparos: `cocoonstills`, `ritualend`, `ritualfps`.
+
+## O arremesso, refeito (25/12/2026)
+
+Pedido: mais profissionalismo na animação da criatura jogando a Clear no ritual, mais cinema, movimento mais natural e câmera melhor.
+
+**A cena, plano a plano (cerca de 10 s):**
+1. **Pelos olhos dela:** a criatura se segura no batente com uma garra, ergue a outra mão e fecha os dedos até sobrar o indicador. A lente fecha nela aos poucos.
+2. **Os pés:** os tênis da Clear saem do chão em primeiro plano, com a criatura ao fundo.
+3. **Por cima do ombro dele:** ela pequena, presa no ar, com o Casulo atrás.
+4. **O dedo:** mão e boca de perto; ele a chama com o indicador.
+5. **O golpe:** ele recua, arma o corpo inteiro e chicoteia. O quadril vira primeiro, depois o tronco, o ombro e a mão. A câmera faz um arco para os dois não se cobrirem.
+6. **O voo:** a câmera corre ao lado dela, com um instante de câmera lenta.
+7. **A queda:** ela bate enrolada, as pernas passam por cima, desliza até perto da lente e para. Ele fica ao fundo, só silhueta, e some quando a luz falha.
+8. **Do alto:** uma força invisível puxa os braços e as pernas dela para as pontas do símbolo, e a câmera sobe até o Casulo.
+
+**Corpo da Clear:** o golpe a dobra no meio e o que é leve chega atrasado (cabeça, braços e pernas têm peso próprio). O voo segue a gravidade e o deslize perde velocidade por atrito.
+
+**Criatura:** ganhou mandíbula e cabelo que se mexem, e respira pesado depois do golpe.
+
+**Som:** o arrasto do corpo no chão usa um som já pago. Música, golpe e grito foram baixados para não estourar juntos.
+
+**Desempenho em 1080p:** média de 50 fps, igual a antes; os planos novos ficam entre 33 e 84.
+
+**Vídeo:** `Prologo_Arremesso_HQ.mp4` (Área de Trabalho), com o trecho antigo no fim para comparar.
+
+Técnico: `Blender/ritual_throw.py` (coreografia, chamado por `build_ritual_actors.py`), tempos e câmeras em `NightmareRitual.cs`. Preparo: `ritualthrow`.
+
+### Segunda rodada: mais hostil, mãos e dedos (25/12/2026)
+
+Avaliação do usuário: "Ainda não está perfeito. A criatura precisa ser mais hostil no arremesso. E os movimentos precisamos ser mais naturais, principalmente nos mãos e nos dedos".
+
+**Criatura mais hostil:**
+- Entra na sala pisando forte, com o braço esticado e as garras em gancho apontadas para a Clear.
+- Aperta o ar em cinco golpes de garra; a cada um a Clear se contorce e engasga.
+- No close, fecha a mão dedo por dedo até sobrar o indicador, com a boca aberta. Os fios de energia saem da ponta da garra e sobem, sem cobrir o rosto.
+- Arma o golpe com as duas garras e joga o corpo inteiro na diagonal.
+- Não descansa depois: avança mais três passos com ela no chão e ruge, iluminada de vermelho por baixo, até sumir.
+
+**Mãos e dedos (os dois personagens):**
+- As juntas dos dedos da Clear foram para os nós de verdade; antes a dobra ficava na base errada e a mão virava uma prancha.
+- Cada pedaço de pele passou a seguir o dedo certo.
+- Cada dedo tem o próprio tempo, atrasa quando a mão acelera, passa um pouco do ponto e volta. O pulso também tem atraso e limite.
+- A Clear agarra o pescoço, perde a pegada e segura de novo; no voo os dedos abrem; no chão a mão assenta aberta e o último dedo treme.
+- Buracos da malha original nas mãos foram fechados (7 faces na criatura, 2 na Clear).
+
+**Som:** rugido e aperto de garganta reaproveitam dois sons já pagos da própria criatura (`NightmareThrowRoar`, `NightmareChokeSqueeze`). Nenhum crédito gasto.
+
+**Vídeo:** `Prologo_Arremesso_v2_HQ.mp4` (Área de Trabalho). Avaliado em 25/12: ver a terceira rodada.
+
+### Terceira rodada: rugido inteiro, criatura de pé e ossos (25/12/2026)
+
+Avaliação do usuário:
+1. "Existe um corte rápido sobre a criatura quando a clear cai no símbolo, fazendo com que o áudio do rosnado seja interrompido abruptamente, junto com a aparição da criatura. Mantenha o áudio completo e mantenha a criatura em pé."
+2. "Existe alguns sons de estralo da criatura, utilize o som de ossos no lugar do som atual. Pois o som atual parece ser o mesmo som de ligar o isqueiro do ato 7."
+
+**O que mudou:**
+- **Rugidos:** os dois tocam até o fim. Antes o primeiro era cortado pela batida do corpo, e o segundo 0,75 s depois de começar, quando a criatura era apagada.
+- **Criatura:** não some mais. O plano da queda dura 2,5 s a mais: ela dá quatro passos, ruge, fecha a boca e fica de pé, torta, olhando a Clear. Continua na sala até o fim do ritual e aparece ao fundo quando a câmera sobe para o Casulo e quando a Clear vira a cabeça. A respiração dela volta depois do rugido.
+- **Luz:** o halo azul sobe com o avanço dela e fica atrás do peito e da cabeça; o vermelho pega só a cara e o peito.
+- **Estalos:** cada aperto da garra, o preparo do golpe, a mão na porta e a Clear sendo esticada usam ossos (`Nightmare_CreatureBones_01` a `04` e `Run`), recortados de `Nightmare_ShadeBones`, som já pago. Nenhum crédito gasto.
+- **Consertado de passagem:** a onda do golpe voltou a correr pelas TVs (tinha se perdido na segunda rodada).
+
+Todo o ritual depois da queda anda 2,5 s mais tarde; a duração de cada parte não mudou.
+
+**Vídeo:** `Prologo_Arremesso_v3_HQ.mp4` (Área de Trabalho). **Aguardando avaliação.**
+
+### A mão na porta (25/12/2026)
+
+Pedido do usuário: "Quando ele coloca a mão na porta pra se apoiar, ele poderia pegar na porta e ao fazer, emitir um impacto forte. Mas os dedos devem se entrelaçar na moldura da porta, junto com o estrondo e impacto visual."
+
+**O que mudou no primeiro plano do ritual:**
+- **Pegada:** a criatura puxa a garra do peito, abre os dedos e agarra a moldura 1,34 s depois de a porta abrir. Os quatro dedos dão a volta na madeira e o polegar fecha por baixo. A mão fica presa no lugar enquanto o corpo cai para a frente, e ela aperta mais duas vezes.
+- **Estrago:** no quadro da pancada a madeira racha no sentido do veio, as garras afundam, o reboco solta em placas e mostra o tijolo. As rachaduras correm pela parede em três quadros e aumentam quando ela aponta o dedo. O estrago continua lá nos planos seguintes.
+- **Impacto:** lascas, cacos de reboco, nuvem de poeira, tranco da câmera, a folha da porta treme e a luz das TVs estoura, apaga e volta engasgando.
+- **Câmera:** a Clear recua com o estrondo, olha para a mão e volta para a cara dele.
+- **Som:** estrondo novo (`Nightmare_DoorGrab`), mistura de três sons já pagos do projeto, mais ossos e rangido da madeira. Nenhum crédito gasto.
+
+**Arquivos:** `Blender/build_door_grab.py`, `Models/Nightmare/Wake/DoorGrab.fbx`, `NightmareRitual.Door.cs`, `NightmareWakeSetup.Door.cs`.
+
+**Vídeo:** `Prologo_MaoNaPorta_HQ.mp4` (Área de Trabalho). **Aguardando avaliação.**
+
+### O olho no crânio e a força da telecinese (25/12/2026)
+
+Pedido do usuário: "1. Quando a criatura aparecer, na testa da criatura deve abrir um olho no meio do crânio e ele deve olhar pra clear. 2. Utilize mais efeitos especiais quando ele usa a telecinese."
+
+**O olho:**
+- **Abertura:** depois de agarrar a porta, a testa lisa incha, uma fenda se descola aos trancos e o olho arregala. O globo aparece virado para dentro, desce, procura para um lado e para o outro e trava na Clear; a cabeça da criatura vira atrás dele. O relógio da cena quase para por 1,6 s para dar tempo de ver.
+- **Aparência:** esclera com veias, íris laranja em profundidade, a estática da ordem no fundo da pupila e a luz do corredor refletida na córnea. A pálpebra é a própria pele da criatura.
+- **Depois:** fica aberto até o fim do ritual, acompanha a Clear, a pupila fecha a cada aperto da garra e a íris acende quando ele usa a força.
+
+**A telecinese:**
+- Limalha de ferro se alinha em volta da Clear como num campo magnético e é varrida no golpe.
+- Descargas de estática saltam das TVs, com clarão e estalo.
+- 210 pedaços de entulho sobem e giram em torno dela; a cada aperto tudo é puxado para dentro.
+- No golpe, 18 TVs estouram em sequência, um anel de poeira corre pelo chão e a imagem rasga.
+
+**Som:** nenhum crédito gasto; o olho e as descargas usam sons já pagos do projeto, provisórios.
+
+**Desempenho:** 46 fps de média no ritual (era 45).
+
+**Arquivos:** `Blender/stalker_eye.py`, `StalkerEye.cs`, `NightmareRitual.Psi.cs`, `NightmareWakeSetup.Psi.cs`, `RitualEye.shader`, `PsiFiling.shader`, `PsiArc.shader`, `PsiKeep.hlsl`.
+
+**Vídeo:** `Prologo_OlhoETelecinese_HQ.mp4` (Área de Trabalho). **Aguardando avaliação.**
+
+**Avaliação do usuário (25/12/2026):** "Ficou bom, a única coisa que poderíamos mudar é esse som dela se sufocando quando ela é suspensa no ar. Não é um som contínuo... e deveria ser."
+
+**O que mudou:** o jogo tocava o mesmo suspiro curto três vezes, com silêncio no meio. Agora é uma tomada única de 5,3 s (`Nightmare_ClearStrangle.wav`), do instante em que ela sai do chão até o golpe, quando vira o grito. Os engasgos caem nos apertos da garra e o ar raspa na garganta o tempo todo. Montada com sons já pagos da voz dela; nenhum crédito gasto.
+
+**Vídeo:** `Prologo_SufocoContinuo_HQ.mp4` (Área de Trabalho). **Aguardando avaliação.**
+
+**Sons próprios do olho e da estática (25/12/2026):** seis sons novos do ElevenLabs, aprovados pelo usuário (26 créditos), no lugar dos provisórios: `Nightmare_EyeOpen` (a pele se descolando), `Nightmare_EyeLock` (o olho trava nela com o baque magnético de uma TV de tubo desmagnetizando) e `Nightmare_StaticZap_01` a `_04` (descargas das TVs). **Vídeo:** `Prologo_SonsDoOlho_HQ.mp4` (Área de Trabalho). **Aguardando avaliação.**

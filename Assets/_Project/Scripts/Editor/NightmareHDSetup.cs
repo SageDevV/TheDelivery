@@ -89,8 +89,30 @@ namespace TheDelivery.EditorTools
             m.shader = src.shader; m.CopyPropertiesFromMaterial(src); m.shaderKeywords = src.shaderKeywords; m.name = "Nh" + src.name; bool beast = src.name.Contains("Stalker");
             m.SetTexture("_DetailNormalMap", NightmareRealismSetup.THd("NhSkin_Normal", 1024, true, true)); m.SetFloat("_DetailNormalMapScale", beast ? 0.9f : 0.3f); if (!m.GetTexture("_DetailAlbedoMap")) { m.SetTextureScale("_DetailAlbedoMap", Vector2.one * (beast ? 26f : 15f)); m.SetFloat("_DetailAlbedoMapScale", 1f); } m.EnableKeyword("_DETAIL_MULX2"); EditorUtility.SetDirty(m); return m;
         }
+        static Vector3[] swollen, swollenN, swollenT;
+        /// <summary>A tangente gira junto com a normal: parada, o relevo da pele quebrava em lascas lisas onde a pálpebra dobra. Chamar depois de Bend.</summary>
+        static Vector3[] Turn(int s, Vector3[] dn, List<Vector3> n, List<Vector4> t)
+        {
+            var r = new Vector3[dn.Length]; var T = new Vector3[dn.Length];
+            for (int i = 0; i < r.Length; i++)
+            {
+                Vector3 bt = s == 0 ? (Vector3)t[i] : swollenT[i]; T[i] = bt; if (dn[i].sqrMagnitude < 1e-12f) continue; Vector3 N1 = s == 0 ? swollenN[i] : (swollenN[i] + dn[i]).normalized, N0 = s == 0 ? n[i] : swollenN[i]; Vector3 nt = Quaternion.FromToRotation(N0, N1) * bt; nt = Vector3.ProjectOnPlane(nt, N1);
+                if (nt.sqrMagnitude < 1e-8f) nt = Vector3.Cross(N1, Mathf.Abs(N1.y) < 0.9f ? Vector3.up : Vector3.right); T[i] = nt.normalized; r[i] = T[i] - bt;
+            }
+            if (s == 0) swollenT = T; return r;
+        }
+        /// <summary>Normais da forma: a primeira (Incha) parte do repouso; as das pálpebras partem dela inchada.</summary>
+        static Vector3[] Bend(List<Vector3> v, List<int[]> subs, int s, Vector3[] d, List<Vector3> n)
+        {
+            var p = new Vector3[v.Count]; for (int i = 0; i < p.Length; i++) p[i] = (s == 0 ? v[i] : swollen[i]) + d[i]; float q = 200000f / Mathf.Max(0.001f, new Bounds(v[0], Vector3.one).size.magnitude); var acc = new Vector3[p.Length]; var sum = new Dictionary<Vector3Int, Vector3>();
+            // ×1e6: o .normalized do Unity devolve ZERO abaixo de 1e-5, e os triângulos do olho têm milímetros (a normal zerada virava lasca lisa na pele)
+            foreach (var t in subs) for (int i = 0; i < t.Length; i += 3) { var f = Vector3.Cross((p[t[i + 1]] - p[t[i]]) * 1000f, (p[t[i + 2]] - p[t[i]]) * 1000f); acc[t[i]] += f; acc[t[i + 1]] += f; acc[t[i + 2]] += f; }
+            Vector3Int K(int i) => Vector3Int.RoundToInt(p[i] * q); for (int i = 0; i < p.Length; i++) { sum.TryGetValue(K(i), out var o); sum[K(i)] = o + acc[i]; } var N = new Vector3[p.Length]; for (int i = 0; i < p.Length; i++) N[i] = sum[K(i)].normalized;
+            var r = new Vector3[p.Length]; for (int i = 0; i < p.Length; i++) { bool on = d[i].sqrMagnitude > 1e-12f || s > 0 && (swollen[i] - v[i]).sqrMagnitude > 1e-12f; r[i] = on ? N[i] - (s == 0 ? n[i] : swollenN[i]) : Vector3.zero; } if (s == 0) { swollen = p; swollenN = N; } return r;
+        }
         /// <summary>Cada triângulo vira quatro, com os pontos novos na superfície curva (Phong): arredonda silhueta, dedos e dobras. Pesos de osso interpolados.</summary>
-        internal static Mesh Subdivide(Mesh m, string save)
+        /// <remarks>fine: arestas menores que isto, na pele que tem formas (o olho da criatura já vem fino do Blender), não são divididas. As normais das formas saem da malha deformada.</remarks>
+        internal static Mesh Subdivide(Mesh m, string save, float fine = 0f)
         {
             var v = m.vertices.ToList(); var n = m.normals.ToList(); var t = m.tangents.ToList(); var uv = m.uv.ToList(); var bw = m.boneWeights.ToList(); int c0 = v.Count;
             var sum = new Dictionary<Vector3Int, Vector3>(); Vector3Int K(Vector3 p) => Vector3Int.RoundToInt(p * (20000f / Mathf.Max(0.001f, m.bounds.size.magnitude))); for (int i = 0; i < c0; i++) { var k = K(v[i]); sum.TryGetValue(k, out var s); sum[k] = s + n[i]; } var g = new Vector3[c0]; for (int i = 0; i < c0; i++) g[i] = sum[K(v[i])].normalized;
@@ -99,19 +121,25 @@ namespace TheDelivery.EditorTools
                 var d = new Dictionary<int, float>(); void A(int i, float w) { if (w <= 0) return; d.TryGetValue(i, out var o); d[i] = o + w; } foreach (var x in new[] { a, b }) { A(x.boneIndex0, x.weight0); A(x.boneIndex1, x.weight1); A(x.boneIndex2, x.weight2); A(x.boneIndex3, x.weight3); }
                 var q = d.OrderByDescending(e => e.Value).ThenBy(e => e.Key).Take(4).ToArray(); float s = q.Sum(e => e.Value); var r = new BoneWeight(); if (q.Length > 0) { r.boneIndex0 = q[0].Key; r.weight0 = q[0].Value / s; } if (q.Length > 1) { r.boneIndex1 = q[1].Key; r.weight1 = q[1].Value / s; } if (q.Length > 2) { r.boneIndex2 = q[2].Key; r.weight2 = q[2].Value / s; } if (q.Length > 3) { r.boneIndex3 = q[3].Key; r.weight3 = q[3].Value / s; } return r;
             }
+            var moved = new bool[c0]; if (fine > 0f) for (int s = 0; s < m.blendShapeCount; s++) { var d0 = new Vector3[c0]; m.GetBlendShapeFrameVertices(s, 0, d0, null, null); for (int i = 0; i < c0; i++) moved[i] |= d0[i].sqrMagnitude > 1e-12f; }
             int Mid(int a, int b)
             {
+                if (fine > 0f && moved[a] && moved[b] && (v[a] - v[b]).sqrMagnitude < fine * fine) return -1;
                 long k = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a; if (mid.TryGetValue(k, out var i)) return i; var p = (v[a] + v[b]) * 0.5f; Vector3 P(int e) => p - g[e] * Vector3.Dot(p - v[e], g[e]); float w = Mathf.Clamp01(Vector3.Dot(g[a], g[b]) * 2f - 0.4f);   // vinco forte não infla
                 i = v.Count; v.Add(p + ((P(a) + P(b)) * 0.5f - p) * (0.75f * w)); n.Add((n[a] + n[b]).normalized); var tt = (Vector3)t[a] + (Vector3)t[b]; t.Add(new Vector4(tt.x, tt.y, tt.z, 0).normalized + new Vector4(0, 0, 0, t[a].w)); uv.Add((uv[a] + uv[b]) * 0.5f); bw.Add(Mix(bw[a], bw[b])); mid[k] = i; pa.Add(a); pb.Add(b); return i;
             }
-            var subs = new List<int[]>(); for (int s = 0; s < m.subMeshCount; s++) { var o = new List<int>(); var q = m.GetTriangles(s); for (int i = 0; i < q.Length; i += 3) { int a = q[i], b = q[i + 1], c = q[i + 2], x = Mid(a, b), y = Mid(b, c), z = Mid(c, a); o.AddRange(new[] { a, x, z, x, b, y, z, y, c, x, y, z }); } subs.Add(o.ToArray()); }
+            var subs = new List<int[]>(); for (int s = 0; s < m.subMeshCount; s++) { var o = new List<int>(); var q = m.GetTriangles(s); for (int i = 0; i < q.Length; i += 3) { int a = q[i], b = q[i + 1], c = q[i + 2], x = Mid(a, b), y = Mid(b, c), z = Mid(c, a); if (x >= 0 && y >= 0 && z >= 0) { o.AddRange(new[] { a, x, z, x, b, y, z, y, c, x, y, z }); continue; } for (int k = 0; k < 2 && !(x >= 0 && z < 0) && (x >= 0 || y >= 0 || z >= 0); k++) { (a, b, c, x, y, z) = (b, c, a, y, z, x); } if (x < 0) o.AddRange(new[] { a, b, c }); else if (y < 0) o.AddRange(new[] { a, x, c, x, b, c }); else o.AddRange(new[] { x, b, y, a, x, y, a, y, c }); } subs.Add(o.ToArray()); }
             var r2 = new Mesh { name = Path.GetFileNameWithoutExtension(save), indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; r2.SetVertices(v); r2.SetNormals(n); r2.SetTangents(t); r2.SetUVs(0, uv); r2.boneWeights = bw.ToArray(); r2.bindposes = m.bindposes; r2.subMeshCount = subs.Count; for (int s = 0; s < subs.Count; s++) r2.SetTriangles(subs[s], s); r2.bounds = m.bounds;
             for (int s = 0; s < m.blendShapeCount; s++) for (int f = 0; f < m.GetBlendShapeFrameCount(s); f++)
             {
                 var ds = new[] { new Vector3[c0], new Vector3[c0], new Vector3[c0] }; m.GetBlendShapeFrameVertices(s, f, ds[0], ds[1], ds[2]); for (int z = 0; z < 3; z++) { var o = new Vector3[v.Count]; System.Array.Copy(ds[z], o, c0); for (int i = 0; i < pa.Count; i++) o[c0 + i] = (o[pa[i]] + o[pb[i]]) * 0.5f; ds[z] = o; }
+                if (fine > 0f) { ds[1] = Bend(v, subs, s, ds[0], n); ds[2] = Turn(s, ds[1], n, t); }
                 r2.AddBlendShapeFrame(m.GetBlendShapeName(s), m.GetBlendShapeFrameWeight(s, f), ds[0], ds[1], ds[2]);
             }
-            var ex = AssetDatabase.LoadAssetAtPath<Mesh>(save); if (ex) { EditorUtility.CopySerialized(r2, ex); EditorUtility.SetDirty(ex); return ex; } AssetDatabase.CreateAsset(r2, save); return r2;
+            if (!AssetDatabase.LoadAssetAtPath<Mesh>(save)) { AssetDatabase.CreateAsset(r2, save); return r2; }
+            // Já existe: troca o conteúdo pelo disco e reimporta (o guid fica). CopySerialized perde os vértices quando a quantidade muda, e o corpo some.
+            string tmp = save.Replace(".asset", "_tmp.asset"); AssetDatabase.DeleteAsset(tmp); AssetDatabase.CreateAsset(r2, tmp); AssetDatabase.SaveAssetIfDirty(r2); string text = File.ReadAllText(tmp).Replace("m_Name: " + Path.GetFileNameWithoutExtension(tmp), "m_Name: " + Path.GetFileNameWithoutExtension(save)); File.WriteAllText(save, text); AssetDatabase.DeleteAsset(tmp);
+            AssetDatabase.ImportAsset(save, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport); var ex = AssetDatabase.LoadAssetAtPath<Mesh>(save); if (!ex || ex.vertexCount != v.Count) Debug.LogError("[HD] " + save + ": malha gravada com " + (ex ? ex.vertexCount : 0) + " vértices, esperava " + v.Count); return ex;
         }
     }
 }

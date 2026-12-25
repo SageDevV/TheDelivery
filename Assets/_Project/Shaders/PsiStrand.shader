@@ -2,7 +2,7 @@
 // uv.y é o lado; uv2.x é o número do fio, uv2.y 0 = do dedo até ela, 1 = em volta dela. Pretos, com um fio de brasa no meio.
 Shader "TheDelivery/PsiStrand"
 {
-    Properties { _From("Dedo", Vector) = (0,0,0,0) _To("Corpo", Vector) = (0,0,1,0) _Reach("Chegou até", Range(0,1)) = 1 _Hold("Volta do corpo", Range(0,1)) = 1 _Power("Força", Float) = 1 _Ember("Brasa", Color) = (1, 0.10, 0.045, 1) }
+    Properties { _From("Dedo", Vector) = (0,0,0,0) _To("Corpo", Vector) = (0,0,1,0) _Reach("Chegou até", Range(0,1)) = 1 _Hold("Volta do corpo", Range(0,1)) = 1 _Power("Força", Float) = 1 _Ember("Brasa", Color) = (1, 0.10, 0.045, 1) _Keep("Não cobrir", Vector) = (0,0,0,0) }
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent+20" "RenderType" = "Transparent" }
@@ -10,7 +10,8 @@ Shader "TheDelivery/PsiStrand"
             #pragma vertex vert
             #pragma fragment f
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            CBUFFER_START(UnityPerMaterial) float4 _From, _To; float _Reach, _Hold, _Power; half4 _Ember; CBUFFER_END
+            CBUFFER_START(UnityPerMaterial) float4 _From, _To, _Keep; float _Reach, _Hold, _Power; half4 _Ember; CBUFFER_END
+            #include "PsiKeep.hlsl"
             struct V { float4 pos : SV_POSITION; float4 uv : TEXCOORD0; float a : TEXCOORD1; };
             float H(float n) { return frac(sin(n * 91.7) * 43758.5453); } float N(float x) { float i = floor(x), f = frac(x); f = f * f * (3 - 2 * f); return lerp(H(i), H(i + 1), f); }
             float3 At(float s, float id, float ring)
@@ -21,8 +22,8 @@ Shader "TheDelivery/PsiStrand"
             }
             V vert(float3 p : POSITION, float2 uv : TEXCOORD0, float2 k : TEXCOORD1)
             {
-                V o; float3 a = At(uv.x, k.x, k.y), b = At(uv.x + 0.01, k.x, k.y), v = _WorldSpaceCameraPos - a; float3 sd = normalize(cross(b - a, v)); float w = (0.014 + 0.020 * H(k.x + 5)) * (0.55 + 0.45 * sin(uv.x * 11 - _Time.y * 14 + k.x)) * (0.7 + 0.5 * _Power); a += sd * uv.y * w; o.pos = TransformWorldToHClip(a); o.uv = float4(uv, k);
-                float tip = k.y > 0.5 ? sin(3.14159 * uv.x) * _Hold : smoothstep(_Reach + 0.02, _Reach - 0.10, uv.x) * smoothstep(0, 0.05, uv.x); o.a = tip * saturate(_Power * 1.5); return o;
+                V o; float3 a = Away(At(uv.x, k.x, k.y)), b = Away(At(uv.x + 0.01, k.x, k.y)), v = _WorldSpaceCameraPos - a; float3 sd = normalize(cross(b - a, v)); float w = (0.014 + 0.020 * H(k.x + 5)) * (0.55 + 0.45 * sin(uv.x * 11 - _Time.y * 14 + k.x)) * (0.7 + 0.5 * _Power); a += sd * uv.y * w; o.pos = TransformWorldToHClip(a); o.uv = float4(uv, k);
+                float tip = k.y > 0.5 ? sin(3.14159 * uv.x) * _Hold : smoothstep(_Reach + 0.02, _Reach - 0.10, uv.x) * smoothstep(0, 0.006, uv.x); o.a = tip * saturate(_Power * 1.5) * smoothstep(0.30, 1.0, length(v)); return o;
             }
             half4 f(V i) : SV_Target
             {

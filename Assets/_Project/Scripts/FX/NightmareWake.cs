@@ -42,7 +42,7 @@ namespace TheDelivery.FX
         /// <summary>O ritual manda na sala daqui em diante (NightmareRitual).</summary>
         public bool Ritual { get; private set; }
         private float rage, pull, ambienceRitual; private bool wave = true;
-        public NightmareCollapse Collapse => collapse; public NightmareTvWall Tvs => tvs; public Light Spot => spot; public GameObject[] ExitLamp => exitLamp;
+        public NightmareCocoon Cocoon => tech != null ? tech.Cocoon : null; public NightmareCollapse Collapse => collapse; public NightmareTvWall Tvs => tvs; public Light Spot => spot; public GameObject[] ExitLamp => exitLamp;
         public void Handover() { StopAllCoroutines(); Ritual = true; revealed = lit = true; if (!running) { running = true; clock = 0f; } if (spot != null) spot.enabled = true; foreach (var g in glows) g.enabled = true; foreach (var s in statics) if (s.clip != null && !s.isPlaying) s.Play(); if (hum != null && hum.clip != null && !hum.isPlaying) hum.Play(); }
         /// <summary>TVs ligadas, luz do teto, volume da sala, fúria do chuvisco, imagem puxada, trilha.</summary>
         public void Room(float tv, float light, float quiet, float fury, float pulled, float score) { tvWant = tv; dim = light; roomQuiet = quiet; rage = fury; pull = pulled; ambienceRitual = score; }
@@ -92,7 +92,7 @@ namespace TheDelivery.FX
         /// <summary>Tudo apagado e mudo: ninguém gasta nada ali enquanto a Clear está longe.</summary>
         private void Sleep()
         {
-            running = lit = revealed = Ritual = false; rage = pull = 0f; wave = true; if (collapse != null) collapse.ResetAll(); tvOn = tvWant = 0f; foreach (var l in lampLights) foreach (var q in l) q.enabled = false; if (spot != null) spot.enabled = false; foreach (var g in glows) g.enabled = false;
+            if (Cocoon != null) Cocoon.Quiet(); running = lit = revealed = Ritual = false; rage = pull = 0f; wave = true; if (collapse != null) collapse.ResetAll(); tvOn = tvWant = 0f; foreach (var l in lampLights) foreach (var q in l) q.enabled = false; if (spot != null) spot.enabled = false; foreach (var g in glows) g.enabled = false;
             foreach (var o in exitLamp) if (o != null) o.SetActive(false); foreach (var m in mourners) { m.said = false; if (m.body != null) m.body.gameObject.SetActive(false); if (m.cry != null) m.cry.Stop(); } foreach (var s in statics) s.Stop(); if (hum != null) hum.Stop(); Screens(0f);
         }
 
@@ -175,10 +175,10 @@ namespace TheDelivery.FX
         private bool fogged;
 
         private float dim = 1f;
-        /// <summary>Ela pisa no pentagrama: as TVs morrem juntas, a luz cai, e a luzinha da última porta acende no fundo.</summary>
+        /// <summary>Ela pisa no pentagrama: as TVs morrem juntas, a luz cai, o casulo bate sozinho em cima dela, e a luzinha da última porta acende no fundo.</summary>
         private IEnumerator Reveal()
         {
-            yield return new WaitForSeconds(0.9f); wave = false; tvWant = 0f; dim = 0.10f; roomQuiet = 0.35f; yield return new WaitForSeconds(1.5f);
+            yield return new WaitForSeconds(0.9f); wave = false; tvWant = 0f; dim = 0.10f; roomQuiet = 0.35f; yield return new WaitForSeconds(0.45f); if (Cocoon != null) Cocoon.Throb(0.95f); yield return new WaitForSeconds(1.55f); if (Cocoon != null) Cocoon.Throb(0.6f); yield return new WaitForSeconds(0.9f);
             if (lampBuzz.Length > 0 && exitLamp.Length > 0) AudioSource.PlayClipAtPoint(lampBuzz[lampBuzz.Length - 1], exitLamp[0].transform.position, 1f);
             foreach (float w in new[] { 0.07f, 0.16f, 0.05f, 0.10f, 0.05f }) { foreach (var o in exitLamp) if (o != null) o.SetActive(!o.activeSelf); yield return new WaitForSeconds(w); }
             foreach (var o in exitLamp) if (o != null) o.SetActive(true); yield return new WaitForSeconds(1.1f); wave = true; tvOn = 0f; tvWant = 1f; dim = 0.55f; roomQuiet = 0.8f;
